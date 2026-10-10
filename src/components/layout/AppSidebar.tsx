@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -28,6 +28,28 @@ import { cn } from '@/lib/utils';
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const [mounted, setMounted] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const syncTheme = () => {
+      setIsDarkMode(document.documentElement.classList.contains('dark'));
+    };
+    syncTheme();
+
+    window.addEventListener('folix-theme-change', syncTheme);
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    return () => {
+      window.removeEventListener('folix-theme-change', syncTheme);
+      observer.disconnect();
+    };
+  }, []);
 
   const mainNav = [
     { name: 'Home', href: '/', icon: House },
@@ -56,20 +78,36 @@ export function AppSidebar() {
     <aside className="w-56 shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
       {/* Brand Header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-border">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs">
+        <Link href="/" className="flex items-center group transition-opacity hover:opacity-90">
+          {mounted ? (
             <Image
-              src="/icon.png"
-              alt="Folix logo"
-              width={28}
-              height={28}
-              className="w-full h-full object-contain"
+              src={isDarkMode ? '/folix-logo-dark.png' : '/folix-logo-light.png'}
+              alt="Folix"
+              width={120}
+              height={36}
+              className="h-8 w-auto object-contain"
               priority
             />
-          </div>
-          <span className="font-semibold text-sm tracking-tight text-foreground">
-            Folix
-          </span>
+          ) : (
+            <>
+              <Image
+                src="/folix-logo-light.png"
+                alt="Folix"
+                width={120}
+                height={36}
+                className="folix-logo-light h-8 w-auto object-contain"
+                priority
+              />
+              <Image
+                src="/folix-logo-dark.png"
+                alt="Folix"
+                width={120}
+                height={36}
+                className="folix-logo-dark h-8 w-auto object-contain"
+                priority
+              />
+            </>
+          )}
         </Link>
       </div>
 

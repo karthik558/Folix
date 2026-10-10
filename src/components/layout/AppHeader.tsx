@@ -28,26 +28,37 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
-    const isDarkMode =
-      document.documentElement.classList.contains('dark') ||
-      window.matchMedia('(prefers-color-scheme: dark)').matches;
-    if (isDarkMode) {
-      document.documentElement.classList.add('dark');
-      setIsDark(true);
-    } else {
-      document.documentElement.classList.remove('dark');
-      setIsDark(false);
-    }
+    // Theme is initialized in layout.tsx head script
+    setIsDark(document.documentElement.classList.contains('dark'));
+
+    const syncTheme = () => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    };
+
+    window.addEventListener('folix-theme-change', syncTheme);
+    window.addEventListener('storage', syncTheme);
+    return () => {
+      window.removeEventListener('folix-theme-change', syncTheme);
+      window.removeEventListener('storage', syncTheme);
+    };
   }, []);
 
   const toggleTheme = () => {
-    if (isDark) {
-      document.documentElement.classList.remove('dark');
-      setIsDark(false);
-    } else {
+    const nextDark = !isDark;
+    if (nextDark) {
       document.documentElement.classList.add('dark');
+      try {
+        localStorage.setItem('folix_theme', 'dark');
+      } catch (e) {}
       setIsDark(true);
+    } else {
+      document.documentElement.classList.remove('dark');
+      try {
+        localStorage.setItem('folix_theme', 'light');
+      } catch (e) {}
+      setIsDark(false);
     }
+    window.dispatchEvent(new Event('folix-theme-change'));
   };
 
   const handleOpenBlank = async () => {

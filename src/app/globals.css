@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -151,3 +153,22 @@ body {
     display: none !important;
   }
 }
+
+/* Folix Brand Logo Light/Dark Switching */
+.folix-logo-light {
+  display: block !important;
+}
+.folix-logo-dark {
+  display: none !important;
+}
+
+html.dark .folix-logo-light,
+.dark .folix-logo-light {
+  display: none !important;
+}
+
+html.dark .folix-logo-dark,
+.dark .folix-logo-dark {
+  display: block !important;
+}
+
