@@ -13,7 +13,6 @@ import {
   Square,
   FileOutput,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import {
@@ -27,7 +26,6 @@ import {
 import { getPdfMetadata, createBlankPdf } from '@/lib/pdf/core';
 import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
 import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
-import confetti from 'canvas-confetti';
 
 interface PageCard {
   id: string;
@@ -187,10 +185,6 @@ export default function OrganizePage() {
       }
 
       downloadUint8Array(output, `organized_${fileName}`);
-
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Failed to export organized PDF.');
@@ -223,8 +217,8 @@ export default function OrganizePage() {
         <div className="flex-1 flex items-center justify-center p-6 canvas-bg">
           <div className="w-full max-w-xl bg-card border border-border rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6">
             <div className="text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-blue-500/20">
-                <Layers className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-xl bg-[#7C6CFF] text-white flex items-center justify-center mx-auto shadow-sm">
+                <Layers className="w-5 h-5" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 Visual Page Organizer
@@ -317,7 +311,7 @@ export default function OrganizePage() {
               <button
                 onClick={handleExport}
                 disabled={isProcessing}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 transition-all disabled:opacity-50"
+                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isProcessing ? 'Saving...' : 'Export PDF'}</span>
@@ -326,7 +320,7 @@ export default function OrganizePage() {
           </div>
 
           {/* Pages Grid */}
-          <div className="flex-1 p-6 sm:p-8 canvas-bg overflow-y-auto">
+          <div className="flex-1 p-6 sm:p-8 canvas-workspace overflow-y-auto">
             <div className="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
               {pages.map((page, idx) => {
                 const isSelected = selectedPages.has(idx);
@@ -335,10 +329,10 @@ export default function OrganizePage() {
                   <div
                     key={page.id}
                     onClick={() => toggleSelectPage(idx)}
-                    className={`group relative rounded-2xl border-2 p-3 cursor-pointer transition-all duration-150 ${
+                    className={`group relative rounded-xl border-2 p-3 cursor-pointer transition-all duration-150 ${
                       isSelected
-                        ? 'border-blue-500 bg-blue-500/10 shadow-lg shadow-blue-500/10 scale-[1.02]'
-                        : 'border-border hover:border-blue-500/40 bg-card shadow-sm'
+                        ? 'border-[#7C6CFF] bg-[#7C6CFF]/10 shadow-sm'
+                        : 'border-border hover:border-[#7C6CFF]/40 bg-card shadow-sm'
                     }`}
                   >
                     {/* Checkbox indicator */}
@@ -346,7 +340,7 @@ export default function OrganizePage() {
                       <div
                         className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
                           isSelected
-                            ? 'bg-blue-600 border-blue-600 text-white'
+                            ? 'bg-[#7C6CFF] border-[#7C6CFF] text-white'
                             : 'bg-white/80 border-slate-300 opacity-0 group-hover:opacity-100'
                         }`}
                       >

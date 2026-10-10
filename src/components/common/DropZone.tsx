@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { UploadCloud, File, AlertCircle, FilePlus, Sparkles } from 'lucide-react';
+import { UploadCloud, File, AlertCircle, FilePlus, FileText } from 'lucide-react';
 import { formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
 
@@ -13,6 +13,7 @@ interface DropZoneProps {
   title?: string;
   subtitle?: string;
   allowSample?: boolean;
+  compact?: boolean;
 }
 
 export function DropZone({
@@ -23,6 +24,7 @@ export function DropZone({
   title = 'Choose a PDF file or drag and drop here',
   subtitle = '100% private. Files never leave your browser.',
   allowSample = true,
+  compact = false,
 }: DropZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,11 +79,11 @@ export function DropZone({
     try {
       const sampleBytes = await createBlankPdf({
         pageCount: 3,
-        title: 'OpenPDF Studio Sample Document',
+        title: 'Project Contract Agreement',
       });
       const sampleBlob = new Blob([sampleBytes as unknown as BlobPart], { type: 'application/pdf' });
       const FileConstructor = typeof window !== 'undefined' ? window.File : (globalThis as any).File;
-      const sampleFile = new FileConstructor([sampleBlob], 'sample_document.pdf', {
+      const sampleFile = new FileConstructor([sampleBlob], 'Project_Contract.pdf', {
         type: 'application/pdf',
       });
       onFilesSelected([sampleFile as File]);
@@ -97,10 +99,12 @@ export function DropZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`relative group cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-12 text-center transition-all duration-200 ${
+        className={`relative group cursor-pointer rounded-xl border border-dashed transition-all ${
+          compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
+        } text-center ${
           isDragging
-            ? 'border-blue-500 bg-blue-500/10 scale-[1.01] shadow-xl shadow-blue-500/10'
-            : 'border-border hover:border-blue-500/50 hover:bg-secondary/40 bg-card/60'
+            ? 'border-[#7C6CFF] bg-[#7C6CFF]/10 shadow-sm'
+            : 'border-border hover:border-[#7C6CFF]/60 hover:bg-muted/40 bg-card'
         }`}
       >
         <input
@@ -112,28 +116,28 @@ export function DropZone({
           className="hidden"
         />
 
-        <div className="flex flex-col items-center justify-center space-y-4">
+        <div className="flex flex-col items-center justify-center space-y-3">
           <div
-            className={`w-16 h-16 rounded-2xl flex items-center justify-center transition-transform duration-200 group-hover:scale-110 ${
+            className={`w-12 h-12 rounded-lg flex items-center justify-center transition-transform ${
               isDragging
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/30'
-                : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                ? 'bg-[#7C6CFF] text-white'
+                : 'bg-[#7C6CFF]/10 text-[#7C6CFF] dark:text-[#8D7EFF]'
             }`}
           >
-            <UploadCloud className="w-8 h-8" />
+            <UploadCloud className="w-6 h-6 stroke-[2]" />
           </div>
 
-          <div className="space-y-1">
-            <h3 className="text-base sm:text-lg font-semibold text-foreground">
+          <div className="space-y-0.5">
+            <h3 className="text-sm sm:text-base font-semibold text-foreground">
               {title}
             </h3>
-            <p className="text-xs sm:text-sm text-muted-foreground">{subtitle}</p>
+            <p className="text-xs text-muted-foreground">{subtitle}</p>
           </div>
 
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
-              <FilePlus className="w-4 h-4 mr-1.5" />
-              Select {multiple ? 'Files' : 'File'}
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm transition-colors">
+              <FilePlus className="w-3.5 h-3.5 mr-1.5" />
+              Open PDF
             </span>
 
             {allowSample && (
@@ -143,10 +147,10 @@ export function DropZone({
                   e.stopPropagation();
                   handleLoadSample();
                 }}
-                className="inline-flex items-center px-3 py-2 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-xs sm:text-sm font-medium border border-border transition-colors"
+                className="inline-flex items-center px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors"
               >
-                <Sparkles className="w-3.5 h-3.5 mr-1.5 text-blue-500" />
-                Try Sample Document
+                <FileText className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
+                Sample Contract
               </button>
             )}
           </div>
@@ -154,7 +158,7 @@ export function DropZone({
       </div>
 
       {error && (
-        <div className="mt-3 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+        <div className="mt-2.5 p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
         </div>

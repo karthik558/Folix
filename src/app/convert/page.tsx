@@ -8,7 +8,6 @@ import {
   FileImage,
   ArrowRight,
   Download,
-  Sparkles,
   Layers,
   FilePlus,
   Check,
@@ -19,7 +18,6 @@ import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loade
 import { getPdfMetadata } from '@/lib/pdf/core';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 import JSZip from 'jszip';
-import confetti from 'canvas-confetti';
 
 type ConvertMode = 'images-to-pdf' | 'pdf-to-images' | 'text-to-pdf' | 'csv-to-pdf' | 'pdf-to-text';
 
@@ -66,9 +64,6 @@ export default function ConvertPage() {
     try {
       const pdfBytes = await imagesToPdf(selectedImages, { pageSize });
       downloadUint8Array(pdfBytes, 'converted_images.pdf');
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Could not convert images to PDF');
@@ -112,10 +107,6 @@ export default function ConvertPage() {
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       const baseName = pdfForImages.name.replace(/\.pdf$/i, '');
       downloadBlob(zipBlob, `${baseName}_images.zip`);
-
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Error rendering PDF pages to images');
@@ -202,7 +193,7 @@ export default function ConvertPage() {
               onClick={() => setMode(m.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
                 isActive
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  ? 'bg-[#7C6CFF] text-white shadow-sm'
                   : 'bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
               }`}
             >
@@ -270,7 +261,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertImagesToPdf}
                   disabled={isProcessing}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2"
+                  className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Generate Multi-Page PDF</span>
@@ -307,7 +298,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertPdfToImages}
                   disabled={isProcessing}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2 disabled:opacity-50"
                 >
                   <FileImage className="w-4 h-4" />
                   <span>{progressText || 'Extract All Pages to PNG ZIP'}</span>
@@ -345,7 +336,7 @@ export default function ConvertPage() {
             <button
               onClick={handleConvertTextToPdf}
               disabled={isProcessing}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2"
+              className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
             >
               <Download className="w-4 h-4" />
               <span>Generate Formatted PDF</span>
@@ -370,7 +361,7 @@ export default function ConvertPage() {
             <button
               onClick={handleConvertCsvToPdf}
               disabled={isProcessing}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2"
+              className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
             >
               <Table className="w-4 h-4" />
               <span>Generate Tabular PDF Report</span>

@@ -8,7 +8,7 @@ import {
   Layers,
   Save,
   RotateCcw,
-  Sparkles,
+  Plus,
   FileSpreadsheet,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
@@ -21,7 +21,6 @@ import {
 } from '@/lib/pdf/forms';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { FormFieldItem } from '@/types/pdf';
-import confetti from 'canvas-confetti';
 
 export default function FormsPage() {
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -109,10 +108,6 @@ export default function FormsPage() {
       const withFields = await addNewFormFields(pdfBytes, templateFields);
       setPdfBytes(withFields);
       await inspectAndLoadForm(withFields);
-
-      try {
-        confetti({ particleCount: 40, spread: 50, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Could not attach form fields to document');
@@ -131,9 +126,6 @@ export default function FormsPage() {
     try {
       const filledBytes = await fillFormFields(pdfBytes, formValues);
       downloadUint8Array(filledBytes, `filled_${fileName}`);
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Could not save form');
@@ -149,9 +141,6 @@ export default function FormsPage() {
       const filledBytes = await fillFormFields(pdfBytes, formValues);
       const flattened = await flattenForm(filledBytes);
       downloadUint8Array(flattened, `flattened_${fileName}`);
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Could not flatten form');
@@ -220,9 +209,9 @@ export default function FormsPage() {
               <button
                 onClick={handleAddTemplateFormFields}
                 disabled={isProcessing}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 inline-flex items-center gap-2"
+                className="px-4 py-2 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2"
               >
-                <Sparkles className="w-4 h-4" />
+                <Plus className="w-4 h-4" />
                 <span>Add Interactive Form Fields</span>
               </button>
             </div>
@@ -310,7 +299,7 @@ export default function FormsPage() {
                 <button
                   onClick={handleSaveFilled}
                   disabled={isProcessing}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center gap-2 disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   <span>Save & Download Filled Form</span>

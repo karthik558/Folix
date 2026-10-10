@@ -341,7 +341,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
             </button>
             <button
               onClick={handleApplySignature}
-              className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-1.5"
+              className="px-4 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-1.5"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Place Signature</span>

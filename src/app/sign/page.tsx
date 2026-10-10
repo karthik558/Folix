@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Lock,
   Layers,
-  Sparkles,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import {
@@ -21,7 +20,6 @@ import {
 import { getPdfMetadata } from '@/lib/pdf/core';
 import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
 import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
-import confetti from 'canvas-confetti';
 
 export default function SignPage() {
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -71,10 +69,6 @@ export default function SignPage() {
 
       setSignedResult(result);
       setPdfBytes(result.signedBytes);
-
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Failed to cryptographically sign document');
@@ -118,9 +112,6 @@ export default function SignPage() {
       });
 
       downloadUint8Array(updated, `signed_${fileName}`);
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err) {
       console.error(err);
       alert('Failed to place electronic signature');
@@ -174,7 +165,7 @@ export default function SignPage() {
               onClick={() => setActiveTab('crypto')}
               className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
                 activeTab === 'crypto'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+                  ? 'bg-[#7C6CFF] text-white shadow-md shadow-[#7C6CFF]/20'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -185,7 +176,7 @@ export default function SignPage() {
               onClick={() => setActiveTab('electronic')}
               className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
                 activeTab === 'electronic'
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  ? 'bg-[#7C6CFF] text-white shadow-md shadow-[#7C6CFF]/20'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -245,7 +236,7 @@ export default function SignPage() {
                     <button
                       onClick={handleCryptographicSign}
                       disabled={isProcessing}
-                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 flex items-center gap-2 disabled:opacity-50"
+                      className="px-5 py-2.5 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center gap-2 disabled:opacity-50"
                     >
                       <Key className="w-4 h-4" />
                       <span>{isProcessing ? 'Generating RSA Seal...' : 'Sign & Certify PDF'}</span>
@@ -332,7 +323,7 @@ export default function SignPage() {
               <button
                 onClick={handleElectronicSign}
                 disabled={isProcessing}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2"
+                className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 <span>Place Electronic Signature & Download</span>

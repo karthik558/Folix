@@ -6,7 +6,6 @@ import {
   Search,
   Download,
   Languages,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   FileText,
@@ -16,7 +15,6 @@ import { recognizeImageText, embedSearchableTextLayer } from '@/lib/pdf/ocr';
 import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
 import { getPdfMetadata } from '@/lib/pdf/core';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
-import confetti from 'canvas-confetti';
 
 export default function OcrPage() {
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -72,10 +70,6 @@ export default function OcrPage() {
       );
 
       setSearchablePdfBytes(searchable);
-
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err: any) {
       console.error(err);
       alert('Error during OCR recognition: ' + (err?.message || 'unknown'));
@@ -161,7 +155,7 @@ export default function OcrPage() {
               <button
                 onClick={handleRunOcr}
                 disabled={isProcessing}
-                className="w-full sm:w-auto px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <ScanText className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing OCR...' : 'Start Local OCR Engine'}</span>
@@ -179,7 +173,7 @@ export default function OcrPage() {
               <div className="w-full h-2 rounded-full bg-secondary overflow-hidden">
                 <div
                   style={{ width: `${progress}%` }}
-                  className="h-full bg-blue-600 transition-all duration-300 rounded-full"
+                  className="h-full bg-[#7C6CFF] transition-all duration-300 rounded-full"
                 />
               </div>
             </div>

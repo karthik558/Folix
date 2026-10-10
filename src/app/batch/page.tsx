@@ -22,7 +22,6 @@ import { mergePdfs } from '@/lib/pdf/organize';
 import { fileToUint8Array, downloadBlob, downloadUint8Array, formatFileSize } from '@/lib/utils';
 import { BatchItem } from '@/types/pdf';
 import JSZip from 'jszip';
-import confetti from 'canvas-confetti';
 
 type BatchOperation = 'compress' | 'sanitize' | 'watermark' | 'merge';
 
@@ -71,10 +70,6 @@ export default function BatchPage() {
 
         const merged = await mergePdfs(buffers);
         downloadUint8Array(merged, 'batch_merged_document.pdf');
-
-        try {
-          confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-        } catch {}
       } catch (err: any) {
         console.error(err);
         alert('Failed to batch merge: ' + (err?.message || 'unknown error'));
@@ -317,7 +312,7 @@ export default function BatchPage() {
               <button
                 onClick={handleStartBatch}
                 disabled={isProcessing || items.length === 0}
-                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2 disabled:opacity-50"
+                className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2 disabled:opacity-50"
               >
                 <Play className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing Queue...' : 'Start Batch Job'}</span>

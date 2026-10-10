@@ -4,265 +4,320 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  FileText,
-  FileEdit,
-  Layers,
-  Split,
-  Minimize2,
+  PenLine,
+  Repeat,
+  Files,
   PenTool,
+  Scissors,
+  Minimize2,
+  Layers,
   ScanText,
-  EyeOff,
-  FolderArchive,
-  ArrowRight,
   ShieldCheck,
-  Sparkles,
-  Command,
-  Plus,
-  CheckCircle2,
-  Lock,
-  Cpu,
+  Stamp,
+  FileOutput,
+  MoreHorizontal,
+  FileText,
+  Clock,
+  ArrowRight,
+  MoreVertical,
+  Star,
+  Trash2,
+  ExternalLink,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { usePdfStore } from '@/store/pdfStore';
-import { fileToUint8Array } from '@/lib/utils';
+import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
+import { fileToUint8Array, formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
 
 export default function HomePage() {
   const router = useRouter();
   const { loadDocument } = usePdfStore();
+  const { files: recentFiles, addFile, toggleStar, removeFile } = useRecentFilesStore();
 
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
     const bytes = await fileToUint8Array(file);
     await loadDocument(bytes, file.name);
+
+    addFile({
+      name: file.name,
+      size: file.size,
+      modified: 'Just now',
+      pageCount: 1,
+      isStarred: false,
+    });
+
     router.push('/editor');
   };
 
-  const handleOpenBlankDoc = async () => {
-    const blank = await createBlankPdf({ pageCount: 1, title: 'New Document' });
-    await loadDocument(blank, 'Untitled.pdf');
+  const handleOpenRecentFile = async (item: RecentFileItem) => {
+    // Generate/load document buffer
+    const blank = await createBlankPdf({
+      pageCount: item.pageCount || 4,
+      title: item.name.replace(/\.pdf$/i, ''),
+    });
+    await loadDocument(blank, item.name);
     router.push('/editor');
   };
 
-  const quickTools = [
+  // 4 Featured Action Cards matching screenshot
+  const featuredCards = [
     {
-      title: 'Studio Editor',
-      desc: 'Text overlays, shapes, drawings, stamps, annotations',
-      icon: FileEdit,
+      title: 'Edit PDF',
+      description: 'Modify text, images and pages',
       href: '/editor',
-      color: 'bg-blue-600',
-      badge: 'Flagship',
+      icon: PenLine,
+      bgGradient: 'from-[#7C6CFF] to-[#6855FA]',
     },
     {
-      title: 'Organize Pages',
-      desc: 'Visual grid: reorder, rotate, delete, duplicate, split',
-      icon: Layers,
-      href: '/organize',
-      color: 'bg-indigo-600',
-      badge: 'P0 Core',
+      title: 'Convert PDF',
+      description: 'To Word, Excel, PPT, Images and more',
+      href: '/convert',
+      icon: Repeat,
+      bgGradient: 'from-[#10B981] to-[#059669]',
     },
     {
       title: 'Merge PDF',
-      desc: 'Combine multiple documents into one in any order',
-      icon: Layers,
+      description: 'Combine multiple PDF files',
       href: '/tools/merge-pdf',
-      color: 'bg-violet-600',
-      badge: 'Popular',
+      icon: Files,
+      bgGradient: 'from-[#F59E0B] to-[#D97706]',
     },
     {
-      title: 'Split & Extract',
-      desc: 'Split by custom ranges or extract selected pages',
-      icon: Split,
-      href: '/tools/split-pdf',
-      color: 'bg-purple-600',
-      badge: 'Popular',
-    },
-    {
-      title: 'Compress & Optimize',
-      desc: 'Reduce file size with extreme or balanced presets',
-      icon: Minimize2,
-      href: '/tools/compress-pdf',
-      color: 'bg-cyan-600',
-      badge: 'Optimized',
-    },
-    {
-      title: 'Sign & Certify',
-      desc: 'Electronic signatures & cryptographic X.509 RSA seals',
-      icon: PenTool,
+      title: 'Sign PDF',
+      description: 'Add digital signatures',
       href: '/sign',
-      color: 'bg-emerald-600',
-      badge: 'PKI Ready',
+      icon: PenTool,
+      bgGradient: 'from-[#0EA5E9] to-[#0284C7]',
+    },
+  ];
+
+  // Popular Tools Row matching screenshot
+  const popularTools = [
+    {
+      name: 'Split PDF',
+      href: '/tools/split-pdf',
+      icon: Scissors,
+      iconColor: 'text-pink-500 bg-pink-500/10 dark:text-pink-400 dark:bg-pink-500/15',
     },
     {
-      title: 'Client-Side OCR',
-      desc: 'Optical character recognition with searchable PDF layer',
-      icon: ScanText,
+      name: 'Compress PDF',
+      href: '/tools/compress-pdf',
+      icon: Minimize2,
+      iconColor: 'text-sky-500 bg-sky-500/10 dark:text-sky-400 dark:bg-sky-500/15',
+    },
+    {
+      name: 'Organize Pages',
+      href: '/organize',
+      icon: Layers,
+      iconColor: 'text-emerald-500 bg-emerald-500/10 dark:text-emerald-400 dark:bg-emerald-500/15',
+    },
+    {
+      name: 'OCR (Scan & OCR)',
       href: '/ocr',
-      color: 'bg-amber-600',
-      badge: 'Local AI',
+      icon: ScanText,
+      iconColor: 'text-blue-500 bg-blue-500/10 dark:text-blue-400 dark:bg-blue-500/15',
     },
     {
-      title: 'True Redaction',
-      desc: 'Irreversibly sanitize and destroy underlying text streams',
-      icon: EyeOff,
-      href: '/tools/redact-pdf',
-      color: 'bg-rose-600',
-      badge: 'Zero-Leak',
+      name: 'Protect PDF',
+      href: '/tools/protect-pdf',
+      icon: ShieldCheck,
+      iconColor: 'text-indigo-500 bg-indigo-500/10 dark:text-indigo-400 dark:bg-indigo-500/15',
+    },
+    {
+      name: 'Add Watermark',
+      href: '/tools/watermark-pdf',
+      icon: Stamp,
+      iconColor: 'text-amber-500 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-500/15',
+    },
+    {
+      name: 'Compare PDF',
+      href: '/tools/inspect-pdf',
+      icon: FileOutput,
+      iconColor: 'text-violet-500 bg-violet-500/10 dark:text-violet-400 dark:bg-violet-500/15',
+    },
+    {
+      name: 'More Tools',
+      href: '/tools',
+      icon: MoreHorizontal,
+      iconColor: 'text-slate-500 bg-slate-500/10 dark:text-slate-400 dark:bg-slate-500/15',
     },
   ];
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden pt-12 pb-16 lg:pt-20 lg:pb-24 border-b border-border">
-        {/* Subtle Gradient Glow Behind Hero */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-tr from-blue-500/10 via-indigo-500/10 to-transparent blur-3xl pointer-events-none rounded-full" />
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Greeting & Welcome */}
+      <div className="space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          Hello, Welcome back!
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Your documents. Your control. Edit, convert, sign and secure PDFs in one place.
+        </p>
+      </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 shadow-sm animate-in fade-in duration-300">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Desktop-Class Acrobat-Alternative • 100% Free & Open-Source</span>
-          </div>
-
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground max-w-4xl mx-auto leading-tight">
-            The Professional PDF Studio That Respects Your{' '}
-            <span className="bg-gradient-to-r from-blue-600 to-indigo-500 bg-clip-text text-transparent">
-              Privacy.
-            </span>
-          </h1>
-
-          <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Edit, merge, compress, sign, redact, and OCR documents directly inside your browser. No subscriptions, no page limits, and zero server uploads.
-          </p>
-
-          {/* Central File Dropzone Action */}
-          <div className="max-w-2xl mx-auto pt-4">
-            <DropZone
-              onFilesSelected={handleFilesSelected}
-              title="Drop any PDF here to start editing"
-              subtitle="Files are processed 100% locally in browser memory"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs">
-            <button
-              onClick={handleOpenBlankDoc}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground font-semibold shadow-sm transition-colors"
-            >
-              <Plus className="w-4 h-4 text-blue-500" />
-              <span>Create Blank Document</span>
-            </button>
+      {/* 4 Featured Action Cards (Screenshot style) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {featuredCards.map((card) => {
+          const Icon = card.icon;
+          return (
             <Link
-              href="/tools"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground font-semibold shadow-sm transition-colors"
+              key={card.title}
+              href={card.href}
+              className={`p-5 rounded-2xl bg-gradient-to-br ${card.bgGradient} text-white shadow-sm hover:shadow-md transition-all duration-200 group flex flex-col justify-between min-h-[140px]`}
             >
-              <span>Explore All 20+ Tools</span>
-              <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
-            </Link>
-          </div>
-        </div>
-      </section>
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white transition-transform group-hover:scale-105">
+                  <Icon className="w-5 h-5 stroke-[2.2]" />
+                </div>
+                <ArrowRight className="w-4 h-4 opacity-70 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+              </div>
 
-      {/* Pinned & Frequently Used Operations */}
-      <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 w-full">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">
-              Core Document Tools
-            </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              High-performance PDF operations running with zero external network dependencies.
-            </p>
-          </div>
+              <div className="space-y-1 mt-4">
+                <h3 className="font-bold text-base tracking-tight">{card.title}</h3>
+                <p className="text-xs text-white/80 line-clamp-1">{card.description}</p>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Compact DropZone */}
+      <div className="pt-1">
+        <DropZone
+          onFilesSelected={handleFilesSelected}
+          title="Open PDF or drag and drop to start editing"
+          subtitle="Processed 100% locally with zero server upload"
+          compact={true}
+        />
+      </div>
+
+      {/* Popular Tools Section */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-foreground">Popular Tools</h2>
           <Link
             href="/tools"
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+            className="text-xs font-semibold text-[#7C6CFF] hover:underline flex items-center gap-1"
           >
-            <span>View All Tools Directory</span>
+            <span>See All</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {quickTools.map((tool) => {
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          {popularTools.map((tool) => {
             const Icon = tool.icon;
             return (
               <Link
-                key={tool.title}
+                key={tool.name}
                 href={tool.href}
-                className="group p-5 rounded-3xl border border-border bg-card hover:border-blue-500/50 hover:bg-secondary/30 transition-all duration-200 flex flex-col justify-between shadow-sm hover:shadow-md hover:-translate-y-0.5"
+                className="p-3 rounded-xl border border-border bg-card hover:border-[#7C6CFF]/50 hover:bg-muted/40 transition-all flex flex-col items-center text-center gap-2 group shadow-sm"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`w-10 h-10 rounded-2xl ${tool.color} text-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary font-medium text-muted-foreground border border-border">
-                      {tool.badge}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <h3 className="font-semibold text-sm text-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                      {tool.title}
-                    </h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                      {tool.desc}
-                    </p>
-                  </div>
+                <div
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center ${tool.iconColor} transition-transform group-hover:scale-105`}
+                >
+                  <Icon className="w-4 h-4" />
                 </div>
-
-                <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground group-hover:text-foreground">
-                  <span className="text-[11px] font-medium text-emerald-500 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Client-Side
-                  </span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </div>
+                <span className="text-xs font-semibold text-foreground leading-tight line-clamp-1">
+                  {tool.name}
+                </span>
               </Link>
             );
           })}
         </div>
-      </section>
+      </div>
 
-      {/* Security & Feature Matrix Banner */}
-      <section className="py-12 bg-secondary/30 border-t border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="p-6 rounded-3xl border border-border bg-card space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                <Lock className="w-4 h-4" />
-              </div>
-              <h3 className="font-semibold text-sm text-foreground">Complete Data Privacy</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Documents are processed exclusively in your browser memory. We maintain zero servers that store or inspect your private files.
-              </p>
-            </div>
+      {/* Recent Files Section */}
+      <div id="recent-files" className="space-y-3 pt-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-foreground">Recent Files</h2>
+          <Link
+            href="/tools"
+            className="text-xs font-semibold text-[#7C6CFF] hover:underline flex items-center gap-1"
+          >
+            <span>See All</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
 
-            <div className="p-6 rounded-3xl border border-border bg-card space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <h3 className="font-semibold text-sm text-foreground">WebAssembly Acceleration</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Powered by PDF.js, pdf-lib, and Tesseract.js. Runs multi-threaded rendering and cryptographic calculations without freezing the UI.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-3xl border border-border bg-card space-y-2">
-              <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <FolderArchive className="w-4 h-4" />
-              </div>
-              <h3 className="font-semibold text-sm text-foreground">Multi-File Batch Workflows</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Compress, sanitize, watermark, and combine dozens of files simultaneously with automated ZIP archive bundling.
-              </p>
-            </div>
+        <div className="border border-border rounded-xl bg-card overflow-hidden shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-muted/50 text-muted-foreground font-semibold border-b border-border">
+                <tr>
+                  <th className="py-3 px-4">Name</th>
+                  <th className="py-3 px-4 hidden sm:table-cell">Size</th>
+                  <th className="py-3 px-4 hidden md:table-cell">Modified</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {recentFiles.map((file) => (
+                  <tr
+                    key={file.id}
+                    onClick={() => handleOpenRecentFile(file)}
+                    className="hover:bg-muted/40 cursor-pointer transition-colors group"
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center flex-shrink-0">
+                          <FileText className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-foreground group-hover:text-[#7C6CFF] transition-colors block truncate">
+                            {file.name}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground sm:hidden">
+                            {formatFileSize(file.size)} • {file.modified}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 text-muted-foreground hidden sm:table-cell">
+                      {formatFileSize(file.size)}
+                    </td>
+                    <td className="py-3 px-4 text-muted-foreground hidden md:table-cell">
+                      {file.modified}
+                    </td>
+                    <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => toggleStar(file.id)}
+                          className="p-1 rounded text-muted-foreground hover:text-amber-500 transition-colors"
+                          title={file.isStarred ? 'Unstar' : 'Star'}
+                        >
+                          <Star
+                            className={`w-4 h-4 ${
+                              file.isStarred ? 'fill-amber-500 text-amber-500' : ''
+                            }`}
+                          />
+                        </button>
+                        <button
+                          onClick={() => handleOpenRecentFile(file)}
+                          className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
+                          title="Open in Editor"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => removeFile(file.id)}
+                          className="p-1 rounded text-muted-foreground hover:text-destructive transition-colors"
+                          title="Remove from history"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

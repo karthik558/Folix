@@ -1,56 +1,44 @@
 'use client';
 
 import React from 'react';
-import { RotateCw, Trash2, Copy, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { usePdfStore } from '@/store/pdfStore';
 import { cn } from '@/lib/utils';
+import { FileText, Copy, Trash2, Plus } from 'lucide-react';
 
 interface EditorSidebarProps {
-  isOpen: boolean;
-  onToggle: () => void;
-  onDeletePage: (pageIndex: number) => void;
-  onDuplicatePage: (pageIndex: number) => void;
+  onDuplicatePage?: (index: number) => void;
+  onDeletePage?: (index: number) => void;
+  onAddBlankPage?: () => void;
 }
 
 export function EditorSidebar({
-  isOpen,
-  onToggle,
-  onDeletePage,
   onDuplicatePage,
+  onDeletePage,
+  onAddBlankPage,
 }: EditorSidebarProps) {
   const { pageCount, currentPage, setCurrentPage, thumbnails } = usePdfStore();
 
-  if (!isOpen) {
-    return (
-      <button
-        onClick={onToggle}
-        className="fixed left-2 top-24 z-20 p-2 rounded-xl glass border border-border shadow-lg text-muted-foreground hover:text-foreground"
-        title="Show Page Thumbnails"
-      >
-        <ChevronRight className="w-4 h-4" />
-      </button>
-    );
-  }
-
   return (
-    <aside className="w-56 glass border-r border-border h-full flex flex-col z-20 relative transition-all">
-      {/* Sidebar Header */}
+    <aside className="w-32 sm:w-36 flex-shrink-0 border-r border-border bg-card flex flex-col h-full select-none overflow-hidden transition-colors">
+      {/* Pages Header */}
       <div className="p-3 border-b border-border flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           Pages ({pageCount})
         </span>
-        <button
-          onClick={onToggle}
-          className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary"
-          title="Collapse Sidebar"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
+        {onAddBlankPage && (
+          <button
+            onClick={onAddBlankPage}
+            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
+            title="Add blank page"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
-      {/* Thumbnails Scroll Area */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {Array.from({ length: pageCount }, (_, idx) => {
+      {/* Pages Vertical Strip */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-4">
+        {Array.from({ length: pageCount || 1 }, (_, idx) => {
           const pageNum = idx + 1;
           const isSelected = currentPage === pageNum;
           const thumbSrc = thumbnails[idx];
@@ -59,62 +47,66 @@ export function EditorSidebar({
             <div
               key={pageNum}
               onClick={() => setCurrentPage(pageNum)}
-              className={cn(
-                'group relative rounded-xl border p-2 cursor-pointer transition-all',
-                isSelected
-                  ? 'border-blue-500 bg-blue-500/10 shadow-sm'
-                  : 'border-border hover:border-blue-500/40 bg-card/60'
-              )}
+              className="flex flex-col items-center group cursor-pointer"
             >
-              {/* Thumbnail Canvas Preview or Placeholder */}
-              <div className="w-full aspect-[1/1.414] bg-white rounded-lg border border-border/80 overflow-hidden flex items-center justify-center relative shadow-sm">
+              {/* Thumbnail sheet */}
+              <div
+                className={cn(
+                  'w-24 sm:w-28 aspect-[1/1.414] bg-white rounded-md overflow-hidden flex items-center justify-center relative shadow-sm transition-all',
+                  isSelected
+                    ? 'ring-2 ring-[#7C6CFF] shadow-md'
+                    : 'border border-border/80 hover:border-[#7C6CFF]/60'
+                )}
+              >
                 {thumbSrc ? (
                   <img
                     src={thumbSrc}
                     alt={`Page ${pageNum}`}
-                    className="w-full h-full object-contain"
+                    className="w-full h-full object-contain pointer-events-none"
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center text-slate-400 gap-1">
-                    <FileText className="w-6 h-6 stroke-1" />
-                    <span className="text-[10px]">Page {pageNum}</span>
+                    <FileText className="w-5 h-5 stroke-1" />
                   </div>
                 )}
               </div>
 
-              {/* Page Number & Hover Actions */}
-              <div className="mt-1.5 flex items-center justify-between text-xs">
+              {/* Page Number Label matching screenshot */}
+              <div className="mt-1 flex items-center justify-between w-full px-1">
                 <span
                   className={cn(
-                    'font-medium text-xs',
-                    isSelected ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-muted-foreground'
+                    'text-xs font-semibold',
+                    isSelected ? 'text-[#7C6CFF] font-bold' : 'text-muted-foreground'
                   )}
                 >
-                  Page {pageNum}
+                  {pageNum}
                 </span>
 
                 <div className="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition-opacity">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDuplicatePage(idx);
-                    }}
-                    className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
-                    title="Duplicate Page"
-                  >
-                    <Copy className="w-3 h-3" />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeletePage(idx);
-                    }}
-                    disabled={pageCount <= 1}
-                    className="p-1 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive disabled:opacity-30"
-                    title="Delete Page"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
+                  {onDuplicatePage && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDuplicatePage(idx);
+                      }}
+                      className="p-0.5 rounded text-muted-foreground hover:text-foreground"
+                      title="Duplicate"
+                    >
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  )}
+                  {onDeletePage && pageCount > 1 && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeletePage(idx);
+                      }}
+                      className="p-0.5 rounded text-muted-foreground hover:text-destructive"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

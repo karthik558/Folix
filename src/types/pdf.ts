@@ -120,6 +120,7 @@ export type ToolCategory =
   | 'security'
   | 'forms'
   | 'ocr'
+  | 'process'
   | 'advanced';
 
 export interface ToolDefinition {
@@ -128,6 +129,7 @@ export interface ToolDefinition {
   description: string;
   category: ToolCategory;
   icon: string;
+  iconColor?: string;
   path: string;
   badge?: string;
   isPopular?: boolean;

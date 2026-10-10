@@ -18,7 +18,6 @@ import {
   SearchCode,
   Download,
   ArrowLeft,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -32,7 +31,6 @@ import { sanitizePdfMetadata } from '@/lib/pdf/core';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { fileToUint8Array, downloadUint8Array, downloadBlob, formatFileSize } from '@/lib/utils';
 import JSZip from 'jszip';
-import confetti from 'canvas-confetti';
 
 interface ToolPageProps {
   params: Promise<{ tool: string }>;
@@ -144,10 +142,6 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         downloadUint8Array(redacted.outputBytes, `redacted_${files[0].name}`);
         setResultMsg('Permanent redaction applied with underlying text stream purging!');
       }
-
-      try {
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
-      } catch {}
     } catch (err: any) {
       console.error(err);
       alert('Error executing operation: ' + (err?.message || 'unknown error'));
@@ -317,7 +311,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
               <button
                 onClick={executeAction}
                 disabled={isProcessing}
-                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2 disabled:opacity-50"
+                className="px-6 py-2.5 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center gap-2 disabled:opacity-50"
               >
                 <Download className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing locally...' : `Process & Download`}</span>

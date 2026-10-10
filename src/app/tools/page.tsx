@@ -3,129 +3,141 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  Layers,
-  FileEdit,
-  ArrowRight,
   Search,
-  Sparkles,
-  ShieldCheck,
-  Split,
+  ChevronRight,
+  PenLine,
+  Highlighter,
+  Stamp,
+  Hash,
+  Files,
+  Scissors,
+  Layers,
   RotateCw,
   Trash2,
   FileOutput,
-  Minimize2,
-  Stamp,
-  Hash,
+  Repeat,
   Image as ImageIcon,
   FileImage,
   FileText,
-  Code2,
-  PenTool,
-  Lock,
-  EyeOff,
-  CheckSquare,
+  Minimize2,
   ScanText,
-  SearchCode,
   FolderArchive,
+  PenTool,
+  ShieldCheck,
+  EyeOff,
+  Lock,
+  CheckSquare,
+  SearchCode,
 } from 'lucide-react';
 import { TOOLS } from '@/lib/toolsData';
-import { ToolCategory } from '@/types/pdf';
 
-export default function ToolsDirectoryPage() {
+export default function AllToolsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const categories = [
-    { id: 'all', label: 'All Tools' },
-    { id: 'organize', label: 'Organize & Pages' },
-    { id: 'edit', label: 'Edit & Annotate' },
+    { id: 'all', label: 'All' },
+    { id: 'edit', label: 'Edit' },
     { id: 'convert', label: 'Convert' },
-    { id: 'sign', label: 'Sign & Certify' },
-    { id: 'security', label: 'Security & Redact' },
-    { id: 'forms', label: 'Forms' },
-    { id: 'ocr', label: 'OCR & AI' },
-    { id: 'advanced', label: 'Advanced & Batch' },
+    { id: 'organize', label: 'Organize' },
+    { id: 'security', label: 'Security' },
+    { id: 'process', label: 'Process' },
+    { id: 'advanced', label: 'More' },
   ];
 
   const getToolIcon = (iconName: string) => {
     switch (iconName) {
-      case 'Layers': return Layers;
-      case 'Split': return Split;
+      case 'PenLine': return PenLine;
+      case 'Highlighter': return Highlighter;
+      case 'Stamp': return Stamp;
+      case 'Hash': return Hash;
+      case 'Files': return Files;
+      case 'Scissors': return Scissors;
+      case 'Layers':
+      case 'LayoutGrid': return Layers;
       case 'RotateCw': return RotateCw;
       case 'Trash2': return Trash2;
       case 'FileOutput': return FileOutput;
-      case 'Minimize2': return Minimize2;
-      case 'Stamp': return Stamp;
-      case 'Hash': return Hash;
+      case 'Repeat': return Repeat;
       case 'Image': return ImageIcon;
       case 'FileImage': return FileImage;
       case 'FileText': return FileText;
-      case 'Code2': return Code2;
-      case 'PenTool': return PenTool;
-      case 'Lock': return Lock;
-      case 'EyeOff': return EyeOff;
-      case 'CheckSquare': return CheckSquare;
+      case 'Minimize2': return Minimize2;
       case 'ScanText': return ScanText;
-      case 'SearchCode': return SearchCode;
       case 'FolderArchive': return FolderArchive;
-      default: return FileEdit;
+      case 'PenTool': return PenTool;
+      case 'ShieldCheck': return ShieldCheck;
+      case 'EyeOff': return EyeOff;
+      case 'Lock': return Lock;
+      case 'CheckSquare': return CheckSquare;
+      case 'SearchCode': return SearchCode;
+      default: return FileText;
     }
   };
 
   const filteredTools = TOOLS.filter((tool) => {
-    const matchesCategory = selectedCategory === 'all' || tool.category === selectedCategory;
+    let matchesCategory = selectedCategory === 'all';
+    if (!matchesCategory) {
+      if (selectedCategory === 'security' && (tool.category === 'security' || tool.category === 'sign' || tool.category === 'forms')) {
+        matchesCategory = true;
+      } else if (selectedCategory === 'process' && (tool.category === 'process' || tool.category === 'ocr')) {
+        matchesCategory = true;
+      } else {
+        matchesCategory = tool.category === selectedCategory;
+      }
+    }
+
     const q = searchQuery.toLowerCase().trim();
     const matchesQuery =
       !q ||
       tool.title.toLowerCase().includes(q) ||
-      tool.description.toLowerCase().includes(q) ||
-      tool.category.toLowerCase().includes(q);
+      tool.description.toLowerCase().includes(q);
+
     return matchesCategory && matchesQuery;
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-      {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          PDF Productivity Tool Directory
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+      {/* Header matching screenshot */}
+      <div className="space-y-1">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          All PDF Tools
         </h1>
         <p className="text-sm text-muted-foreground">
-          Comprehensive suite of professional document workflows. Free, open-source, and 100% privacy-first.
+          Everything you need to work with PDFs. In one place.
         </p>
       </div>
 
-      {/* Search and Category Filters */}
-      <div className="space-y-4">
-        <div className="relative max-w-md">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search tools (e.g. merge, compress, watermark, redact)..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-2xl border border-border bg-card text-xs sm:text-sm text-foreground outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelectedCategory(c.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all ${
-                selectedCategory === c.id
-                  ? 'bg-blue-600 text-white shadow-sm font-semibold'
-                  : 'bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
+      {/* Search Input matching screenshot */}
+      <div className="relative max-w-md">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search tools..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-card text-xs sm:text-sm text-foreground outline-none focus:ring-2 focus:ring-[#7C6CFF] shadow-sm"
+        />
       </div>
 
-      {/* Tools Grid */}
+      {/* Segmented Category Filter Tabs matching screenshot */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            onClick={() => setSelectedCategory(c.id)}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              selectedCategory === c.id
+                ? 'bg-[#7C6CFF] text-white shadow-sm'
+                : 'bg-card hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border'
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {/* 4-Column Tool Cards Grid matching screenshot */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {filteredTools.map((tool) => {
           const IconComponent = getToolIcon(tool.icon);
@@ -134,36 +146,27 @@ export default function ToolsDirectoryPage() {
             <Link
               key={tool.id}
               href={tool.path}
-              className="group p-5 rounded-2xl border border-border bg-card hover:border-blue-500/50 hover:bg-secondary/30 transition-all duration-200 flex flex-col justify-between shadow-sm hover:shadow-md"
+              className="p-4 rounded-xl border border-border bg-card hover:border-[#7C6CFF]/60 hover:bg-muted/30 transition-all duration-150 flex items-center justify-between group shadow-sm"
             >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-105 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm">
-                    <IconComponent className="w-5 h-5" />
-                  </div>
-                  {tool.badge && (
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-medium">
-                      {tool.badge}
-                    </span>
-                  )}
+              <div className="flex items-start gap-3 min-w-0 pr-2">
+                <div
+                  className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                    tool.iconColor || 'text-violet-500 bg-violet-500/10'
+                  } transition-transform group-hover:scale-105`}
+                >
+                  <IconComponent className="w-5 h-5 stroke-[2.2]" />
                 </div>
-
-                <div className="space-y-1">
-                  <h3 className="font-semibold text-sm text-foreground group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-[#7C6CFF] dark:group-hover:text-[#8D7EFF] transition-colors truncate">
                     {tool.title}
                   </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                  <p className="text-[11px] text-muted-foreground leading-tight line-clamp-1">
                     {tool.description}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground group-hover:text-foreground">
-                <span className="flex items-center gap-1 text-[11px] text-emerald-500 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5" /> 100% Local
-                </span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-muted-foreground opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
             </Link>
           );
         })}

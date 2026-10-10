@@ -197,7 +197,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const pageSignatures = signatures.filter((s) => s.pageIndex === pageIndex);
 
   return (
-    <div className="flex-1 overflow-auto canvas-bg p-8 flex items-center justify-center relative min-h-full">
+    <div className="flex-1 overflow-auto canvas-workspace p-8 flex items-center justify-center relative min-h-full">
       <div
         ref={containerRef}
         onMouseDown={handleMouseDown}
@@ -207,7 +207,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           width: pageSize.width,
           height: pageSize.height,
         }}
-        className="relative bg-white shadow-2xl rounded-sm border border-slate-300 dark:border-slate-800 select-none overflow-hidden"
+        className="relative document-sheet select-none overflow-hidden"
       >
         {/* PDF Render Canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />

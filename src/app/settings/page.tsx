@@ -113,7 +113,7 @@ export default function SettingsPage() {
           <div className="ml-auto">
             <button
               onClick={handleSavePreferences}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20"
+              className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm transition-colors"
             >
               Save Preferences
             </button>
