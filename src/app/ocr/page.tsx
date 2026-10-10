@@ -93,15 +93,14 @@ export default function OcrPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Client-Side OCR Studio
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          OCR Text Recognition
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Extract text from scanned documents and generate Searchable PDFs with invisible text layers.
-          100% private, executed locally via WebAssembly with zero telemetry.
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Extract text from scanned documents and generate searchable PDFs. Executed locally via WebAssembly with zero telemetry.
         </p>
       </div>
 
@@ -112,8 +111,8 @@ export default function OcrPage() {
           subtitle="Tesseract neural OCR runs locally in browser workers"
         />
       ) : (
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
             <div>
               <div className="font-semibold text-foreground">{fileName}</div>
               <div className="text-muted-foreground">Ready for optical character recognition</div>
@@ -138,7 +137,7 @@ export default function OcrPage() {
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-border bg-secondary text-xs text-foreground outline-none"
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               >
                 <option value="eng">English (eng)</option>
                 <option value="spa">Spanish (Español)</option>
@@ -165,7 +164,7 @@ export default function OcrPage() {
 
           {/* Progress Bar */}
           {isProcessing && (
-            <div className="space-y-2 p-4 rounded-xl bg-secondary/40 border border-border">
+            <div className="space-y-2 p-4 rounded-md bg-secondary/40 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{progressStatus}</span>
                 <span>{progress}%</span>
@@ -184,12 +183,12 @@ export default function OcrPage() {
             <div className="space-y-4 pt-4 border-t border-border">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
                   <span className="font-semibold text-sm text-foreground">
                     Recognition Complete
                   </span>
                   {confidence !== null && (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-accent text-primary border border-border font-medium">
                       {Math.round(confidence)}% Confidence
                     </span>
                   )}
@@ -198,7 +197,7 @@ export default function OcrPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleDownloadText}
-                    className="px-3 py-1.5 rounded-xl border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     <span>Download TXT</span>
@@ -206,7 +205,7 @@ export default function OcrPage() {
                   {searchablePdfBytes && (
                     <button
                       onClick={handleDownloadSearchablePdf}
-                      className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-1.5"
+                      className="px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download Searchable PDF</span>
@@ -224,7 +223,7 @@ export default function OcrPage() {
                   rows={8}
                   value={ocrText}
                   onChange={(e) => setOcrText(e.target.value)}
-                  className="w-full p-3 rounded-2xl border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-3 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
             </div>

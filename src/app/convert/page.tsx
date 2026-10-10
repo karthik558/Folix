@@ -171,13 +171,13 @@ export default function ConvertPage() {
   ];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Document Conversion Center
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Convert PDF
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Transform files to and from PDF directly in your browser with zero data retention and maximum speed.
         </p>
       </div>
@@ -191,13 +191,13 @@ export default function ConvertPage() {
             <button
               key={m.id}
               onClick={() => setMode(m.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
                 isActive
                   ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-3.5 h-3.5" />
               <span>{m.label}</span>
             </button>
           );
@@ -205,7 +205,7 @@ export default function ConvertPage() {
       </div>
 
       {/* Mode Workspace */}
-      <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm">
+      <div className="bg-card border border-border rounded-lg p-6 shadow-2xs">
         {/* Images to PDF */}
         {mode === 'images-to-pdf' && (
           <div className="space-y-6">
@@ -241,7 +241,7 @@ export default function ConvertPage() {
                   {selectedImages.map((img, idx) => (
                     <div
                       key={idx}
-                      className="aspect-square rounded-xl border border-border overflow-hidden bg-secondary relative group"
+                      className="aspect-square rounded-md border border-border overflow-hidden bg-secondary relative group"
                     >
                       <img src={img.dataUrl} alt={img.name} className="w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
@@ -282,7 +282,7 @@ export default function ConvertPage() {
               />
             ) : (
               <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+                <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
                   <div>
                     <div className="font-semibold text-foreground">{pdfForImages.name}</div>
                     <div className="text-muted-foreground">Ready for high-DPI rasterization</div>
@@ -319,7 +319,7 @@ export default function ConvertPage() {
                 type="text"
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-sm text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
             </div>
             <div>
@@ -330,7 +330,7 @@ export default function ConvertPage() {
                 rows={10}
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-sm font-mono text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
             </div>
             <button
@@ -355,7 +355,7 @@ export default function ConvertPage() {
                 rows={8}
                 value={csvInput}
                 onChange={(e) => setCsvInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-sm font-mono text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
             </div>
             <button
@@ -387,7 +387,7 @@ export default function ConvertPage() {
                       const blob = new Blob([extractedText], { type: 'text/plain' });
                       downloadBlob(blob, 'extracted_text.txt');
                     }}
-                    className="text-blue-500 hover:underline font-medium"
+                    className="text-primary hover:text-primary-hover font-medium transition-colors"
                   >
                     Download as .txt
                   </button>
@@ -396,7 +396,7 @@ export default function ConvertPage() {
                   rows={10}
                   readOnly
                   value={extractedText}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs font-mono text-foreground"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground"
                 />
               </div>
             )}

@@ -20,7 +20,7 @@ export function Footer() {
             <p className="text-xs leading-relaxed text-muted-foreground">
               Professional-grade, desktop-class PDF productivity application. Free, open-source, and 100% privacy-first with local in-browser processing.
             </p>
-            <div className="flex items-center gap-2 text-xs text-emerald-500 font-medium">
+            <div className="flex items-center gap-2 text-xs text-primary font-medium">
               <ShieldCheck className="w-4 h-4" />
               <span>Zero server upload by default</span>
             </div>
@@ -49,7 +49,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/editor" className="hover:text-foreground transition-colors">
-                  Studio Editor
+                  Editor
                 </Link>
               </li>
               <li>
@@ -97,7 +97,7 @@ export function Footer() {
           {/* Transparency & Legal */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground mb-3">
-              Studio & Compliance
+              Privacy & Help
             </h3>
             <ul className="space-y-2 text-xs">
               <li>
@@ -107,12 +107,12 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-foreground transition-colors">
-                  Architecture & Licenses
+                  Help & Documentation
                 </Link>
               </li>
               <li>
                 <Link href="/settings" className="hover:text-foreground transition-colors">
-                  Settings & Storage
+                  Settings
                 </Link>
               </li>
               <li>
@@ -126,15 +126,15 @@ export function Footer() {
 
         {/* Bottom Bar */}
         <div className="pt-8 mt-8 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-          <p>© {new Date().getFullYear()} OpenPDF Studio. Released under permissive Open Source licenses.</p>
+          <p>© {new Date().getFullYear()} Open PDF. Released under permissive open source licenses.</p>
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Cpu className="w-3.5 h-3.5 text-blue-500" />
+              <Cpu className="w-3.5 h-3.5 text-primary" />
               <span>WebAssembly & Web Workers</span>
             </span>
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Lock className="w-3.5 h-3.5 text-emerald-500" />
-              <span>Local In-Memory Execution</span>
+              <Lock className="w-3.5 h-3.5 text-primary" />
+              <span>100% Client-Side Privacy</span>
             </span>
           </div>
         </div>

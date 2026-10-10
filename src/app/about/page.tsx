@@ -1,5 +1,17 @@
+'use client';
+
 import React from 'react';
-import { FileText, Cpu, CheckCircle2, Shield, Code2, ExternalLink } from 'lucide-react';
+import {
+  ShieldCheck,
+  Cpu,
+  Code2,
+  FileText,
+  HelpCircle,
+  Lock,
+  Layers,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
 
 export default function AboutPage() {
   const licenses = [
@@ -14,56 +26,110 @@ export default function AboutPage() {
     { name: 'Next.js', version: '16.4.x', license: 'MIT', purpose: 'App Router framework with React 19 and Turbopack compiler' },
   ];
 
+  const helpTopics = [
+    {
+      title: 'How does client-side privacy work?',
+      icon: Lock,
+      content:
+        'When you drop or select a document in Open PDF, your browser reads the binary bytes directly into device RAM. Zero bytes are uploaded to remote cloud servers or third-party databases.',
+    },
+    {
+      title: 'How do electronic signatures work?',
+      icon: FileText,
+      content:
+        'You can draw, type, or upload an image signature in the Editor or Sign Hub. For legal compliance, Open PDF also supports generating X.509 cryptographic digital certificates with RSA-2048 keys and SHA-256 hashing.',
+    },
+    {
+      title: 'What is True Irreversible Redaction?',
+      icon: ShieldCheck,
+      content:
+        'Unlike basic black highlight overlays that can be undone, True Redaction completely replaces the target pixel and vector bounding box with solid black rectangles, sanitizing sensitive metadata prior to file export.',
+    },
+  ];
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10 text-foreground">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7 text-foreground">
       {/* Header */}
-      <div className="space-y-3">
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
-          About OpenPDF Studio
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Help & Documentation
         </h1>
-        <p className="text-base text-muted-foreground leading-relaxed">
-          OpenPDF Studio is an open-source, desktop-class PDF productivity platform built to deliver Acrobat-level workflows without subscriptions, paid API dependencies, or privacy compromises.
+        <p className="text-xs text-muted-foreground mt-0.5">
+          User guides, privacy specifications, technical architecture, and open-source licenses for Open PDF.
         </p>
       </div>
 
+      {/* Frequently Asked Questions / Guides */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <HelpCircle className="w-4 h-4 text-primary" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Quick Guides & FAQ
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {helpTopics.map((topic) => {
+            const Icon = topic.icon;
+            return (
+              <div
+                key={topic.title}
+                className="p-4 rounded-lg bg-card border border-border shadow-2xs space-y-2 flex flex-col justify-between"
+              >
+                <div className="space-y-2">
+                  <div className="w-7 h-7 rounded-md bg-secondary flex items-center justify-center text-primary">
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="font-medium text-xs text-foreground leading-snug">
+                    {topic.title}
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground leading-relaxed">
+                    {topic.content}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Technical Architecture */}
-      <div className="p-6 rounded-3xl border border-border bg-card space-y-4 shadow-sm">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <Cpu className="w-5 h-5 text-blue-500" />
-          <span>Technical Architecture</span>
-        </h2>
+      <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-4">
+        <div className="flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-primary" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Technical Architecture
+          </h2>
+        </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          OpenPDF Studio separates document processing into strict isolation tiers:
+          Open PDF is engineered with strict client-first isolation tiers to eliminate cloud dependency:
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-xs">
-          <div className="p-4 rounded-2xl bg-secondary/40 border border-border space-y-2">
-            <span className="font-semibold text-foreground block">Client Tier (Browser Primary)</span>
-            <p className="text-muted-foreground">
-              Handles 95%+ of everyday PDF tasks directly in user memory: viewer, merge, split, reorder, rotate, delete, annotations, text overlays, form filling, signatures, true redaction, and local OCR.
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="p-4 rounded-md bg-secondary/40 border border-border space-y-1.5">
+            <span className="font-medium text-xs text-foreground block">Client Tier (In-Browser Execution)</span>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Handles viewing, page reordering, merging, splitting, annotations, forms, cryptographic signing, and local WebAssembly OCR inside your browser without network transfer.
             </p>
           </div>
-          <div className="p-4 rounded-2xl bg-secondary/40 border border-border space-y-2">
-            <span className="font-semibold text-foreground block">Isolated Container Tier (Optional)</span>
-            <p className="text-muted-foreground">
-              Provides containerized headless LibreOffice, Ghostscript, and qpdf workers for server deployments when batch office document conversion (DOCX/PPTX) is requested.
+          <div className="p-4 rounded-md bg-secondary/40 border border-border space-y-1.5">
+            <span className="font-medium text-xs text-foreground block">Local Cache & Storage Tier</span>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              Maintains temporary in-memory document state with zero persistent local tracking. Sessions can be purged anytime in Settings.
             </p>
           </div>
         </div>
       </div>
 
       {/* Dependency License Inventory */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <Code2 className="w-5 h-5 text-indigo-500" />
-            <span>Dependency License Inventory</span>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Code2 className="w-4 h-4 text-primary" />
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Dependency License Inventory
           </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Every library in OpenPDF Studio is vetted to ensure permissive licensing without commercial or subscription restrictions.
-          </p>
         </div>
 
-        <div className="border border-border rounded-2xl overflow-hidden bg-card">
+        <div className="border border-border rounded-lg overflow-hidden bg-card shadow-2xs">
           <table className="w-full text-left text-xs">
             <thead className="bg-secondary/60 text-muted-foreground font-semibold border-b border-border">
               <tr>
@@ -74,14 +140,14 @@ export default function AboutPage() {
             </thead>
             <tbody className="divide-y divide-border">
               {licenses.map((item) => (
-                <tr key={item.name} className="hover:bg-secondary/20">
-                  <td className="p-3 font-semibold text-foreground font-mono">{item.name}</td>
+                <tr key={item.name} className="hover:bg-secondary/20 transition-colors">
+                  <td className="p-3 font-medium text-foreground font-mono text-[11px]">{item.name}</td>
                   <td className="p-3">
-                    <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-mono text-[11px] font-semibold">
+                    <span className="px-2 py-0.5 rounded bg-accent text-primary font-mono text-[10px] font-medium border border-border">
                       {item.license}
                     </span>
                   </td>
-                  <td className="p-3 text-muted-foreground">{item.purpose}</td>
+                  <td className="p-3 text-[11px] text-muted-foreground">{item.purpose}</td>
                 </tr>
               ))}
             </tbody>
@@ -90,10 +156,10 @@ export default function AboutPage() {
       </div>
 
       {/* Attribution Notice */}
-      <div className="p-6 rounded-3xl border border-border bg-secondary/30 space-y-2 text-xs text-muted-foreground">
-        <h3 className="font-semibold text-foreground">Third-Party Attribution</h3>
-        <p>
-          OpenPDF Studio acknowledges the outstanding contributions of the PDF.js team at Mozilla, Hopding (pdf-lib), Naptha (Tesseract.js), Digital Bazaar (node-forge), and Stuk (JSZip).
+      <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1 text-xs text-muted-foreground">
+        <h3 className="font-medium text-foreground text-xs">Third-Party Attribution</h3>
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
+          Open PDF acknowledges the outstanding contributions of the PDF.js team at Mozilla, Hopding (pdf-lib), Naptha (Tesseract.js), Digital Bazaar (node-forge), and Stuk (JSZip).
         </p>
       </div>
     </div>

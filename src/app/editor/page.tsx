@@ -130,7 +130,7 @@ export default function EditorPage() {
       {/* If no document loaded: Show clean onboarding upload workspace */}
       {!pdfBytes ? (
         <div className="flex-1 flex items-center justify-center p-6 canvas-workspace">
-          <div className="w-full max-w-lg bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="w-full max-w-lg bg-card border border-border rounded-lg p-6 sm:p-8 shadow-2xs space-y-6">
             <div className="space-y-1 text-center">
               <div className="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
                 <FileEdit className="w-5 h-5 stroke-2" />
@@ -154,7 +154,7 @@ export default function EditorPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleCreateBlankDoc('A4')}
-                  className="px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary/80 border border-border text-foreground font-semibold transition-colors"
+                  className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground font-medium transition-colors"
                 >
                   Contract Template (A4)
                 </button>

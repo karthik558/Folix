@@ -151,33 +151,33 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Back to tools button */}
       <Link
         href="/tools"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground font-medium"
+        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
         <span>Back to Tools Directory</span>
       </Link>
 
       {/* Tool Header */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-3">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+      <div className="pb-4 border-b border-border space-y-1">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             {toolDef.title}
           </h1>
           {toolDef.badge && (
-            <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 font-medium">
+            <span className="text-[11px] px-2 py-0.5 rounded-md bg-accent text-primary border border-border font-medium">
               {toolDef.badge}
             </span>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">{toolDef.description}</p>
+        <p className="text-xs text-muted-foreground">{toolDef.description}</p>
       </div>
 
       {/* Main Workspace Card */}
-      <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
         <DropZone
           onFilesSelected={handleFilesSelected}
           multiple={toolId === 'merge-pdf'}
@@ -188,7 +188,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         {files.length > 0 && (
           <div className="space-y-6 pt-4 border-t border-border">
             {/* File info */}
-            <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+            <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
               <div>
                 <span className="font-semibold text-foreground">
                   {files.length === 1 ? files[0].name : `${files.length} Files Selected`}
@@ -215,7 +215,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   type="text"
                   value={splitRange}
                   onChange={(e) => setSplitRange(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
             )}
@@ -228,10 +228,10 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                     <button
                       key={deg}
                       onClick={() => setRotationAngle(deg)}
-                      className={`px-4 py-2 rounded-xl text-xs font-semibold border ${
+                      className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                         rotationAngle === deg
-                          ? 'border-blue-500 bg-blue-500/10 text-blue-600'
-                          : 'border-border bg-secondary'
+                          ? 'border-primary bg-accent/40 text-primary'
+                          : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {deg}° Clockwise
@@ -250,7 +250,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   type="text"
                   value={deletePagesInput}
                   onChange={(e) => setDeletePagesInput(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
             )}
@@ -263,10 +263,10 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                     <button
                       key={preset}
                       onClick={() => setCompressPreset(preset)}
-                      className={`p-3 rounded-xl border text-center text-xs font-semibold capitalize ${
+                      className={`p-2.5 rounded-md border text-center text-xs font-medium capitalize transition-colors ${
                         compressPreset === preset
-                          ? 'border-blue-500 bg-blue-500/10 text-blue-600'
-                          : 'border-border bg-secondary'
+                          ? 'border-primary bg-accent/40 text-primary'
+                          : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
                     >
                       {preset}
@@ -286,7 +286,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                     type="text"
                     value={watermarkText}
                     onChange={(e) => setWatermarkText(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -320,8 +320,8 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
             {/* Result Message */}
             {resultMsg && (
-              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
+              <div className="p-3 rounded-md bg-accent/30 border border-border text-foreground text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-primary" />
                 <span>{resultMsg}</span>
               </div>
             )}
@@ -329,27 +329,27 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             {/* Inspection Report output if tool is inspect-pdf */}
             {inspectionReport && (
               <div className="space-y-4 pt-4 border-t border-border">
-                <h3 className="font-semibold text-sm text-foreground">
+                <h3 className="font-semibold text-xs text-foreground">
                   Document Inspection & Accessibility Audit
                 </h3>
                 <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <div className="p-3 rounded-md bg-secondary/40 border border-border">
                     <span className="text-muted-foreground block text-[11px]">PDF Version</span>
                     <span className="font-semibold text-foreground">{inspectionReport.pdfVersion}</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <div className="p-3 rounded-md bg-secondary/40 border border-border">
                     <span className="text-muted-foreground block text-[11px]">WCAG Compliance Score</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 text-sm">
+                    <span className="font-bold text-primary text-sm">
                       {inspectionReport.accessibility.wcagComplianceScore}/100
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <div className="p-3 rounded-md bg-secondary/40 border border-border">
                     <span className="text-muted-foreground block text-[11px]">Tagged PDF Structure</span>
                     <span className="font-semibold text-foreground">
                       {inspectionReport.accessibility.hasTaggedStructure ? 'Yes (/StructTreeRoot)' : 'Untagged'}
                     </span>
                   </div>
-                  <div className="p-3 rounded-xl bg-secondary/40 border border-border">
+                  <div className="p-3 rounded-md bg-secondary/40 border border-border">
                     <span className="text-muted-foreground block text-[11px]">PDF/A Profile</span>
                     <span className="font-semibold text-foreground">
                       {inspectionReport.pdfACompliance.conformanceLevel}
@@ -358,7 +358,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                 </div>
 
                 {inspectionReport.accessibility.recommendations.length > 0 && (
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs space-y-1">
+                  <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs space-y-1">
                     <div className="font-semibold">Accessibility Recommendations:</div>
                     <ul className="list-disc pl-4 space-y-0.5">
                       {inspectionReport.accessibility.recommendations.map((rec: string, i: number) => (

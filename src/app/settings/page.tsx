@@ -2,14 +2,11 @@
 
 import React, { useState } from 'react';
 import {
-  Settings,
-  Moon,
-  Sun,
   Trash2,
+  CheckCircle2,
+  Sliders,
   HardDrive,
   Cpu,
-  ShieldCheck,
-  CheckCircle2,
 } from 'lucide-react';
 import { usePdfStore } from '@/store/pdfStore';
 
@@ -30,72 +27,82 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8 text-foreground">
-      {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight">Studio Settings & Storage</h1>
-        <p className="text-sm text-muted-foreground">
-          Configure rendering fidelity, memory limits, and local cache retention.
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7 text-foreground">
+      {/* Header matching dashboard */}
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Settings
+        </h1>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Manage rendering fidelity, local client memory limits, and workspace cache.
         </p>
       </div>
 
-      <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
         {/* Rendering Engine Preferences */}
-        <div className="space-y-4">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Canvas Rendering & Performance
-          </h2>
-
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/30 border border-border">
-            <div>
-              <div className="font-semibold text-sm">High-DPI Retina Rendering</div>
-              <div className="text-xs text-muted-foreground">
-                Renders pages at 2.0x scale for crisp font outlines and vector rendering.
-              </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={highDpi}
-              onChange={(e) => setHighDpi(e.target.checked)}
-              className="w-5 h-5 rounded border-border text-blue-600 focus:ring-blue-500"
-            />
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Cpu className="w-4 h-4 text-primary" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Canvas Rendering & Performance
+            </h2>
           </div>
 
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/30 border border-border">
-            <div>
-              <div className="font-semibold text-sm">Max Client Memory Threshold</div>
-              <div className="text-xs text-muted-foreground">
-                Warns when processing documents exceeding {maxMemoryMb} MB on mobile devices.
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
+              <div>
+                <div className="font-medium text-xs text-foreground">High-DPI Retina Rendering</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Renders pages at 2.0x scale for crisp font outlines and vector clarity.
+                </div>
               </div>
+              <input
+                type="checkbox"
+                checked={highDpi}
+                onChange={(e) => setHighDpi(e.target.checked)}
+                className="w-4 h-4 rounded border-border accent-primary cursor-pointer text-primary focus:ring-1 focus:ring-primary"
+              />
             </div>
-            <select
-              value={maxMemoryMb}
-              onChange={(e) => setMaxMemoryMb(Number(e.target.value))}
-              className="px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold"
-            >
-              <option value={100}>100 MB (Low Memory)</option>
-              <option value={250}>250 MB (Balanced)</option>
-              <option value={500}>500 MB (High Performance)</option>
-            </select>
+
+            <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
+              <div>
+                <div className="font-medium text-xs text-foreground">Max Client Memory Threshold</div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Warns when processing documents exceeding {maxMemoryMb} MB in browser memory.
+                </div>
+              </div>
+              <select
+                value={maxMemoryMb}
+                onChange={(e) => setMaxMemoryMb(Number(e.target.value))}
+                className="px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+              >
+                <option value={100}>100 MB (Low Memory)</option>
+                <option value={250}>250 MB (Balanced)</option>
+                <option value={500}>500 MB (High Performance)</option>
+              </select>
+            </div>
           </div>
         </div>
 
         {/* Local Storage & Cache */}
-        <div className="space-y-4 pt-4 border-t border-border">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Session Memory & Storage
-          </h2>
+        <div className="space-y-3 pt-4 border-t border-border">
+          <div className="flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-primary" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Session Memory & Storage
+            </h2>
+          </div>
 
-          <div className="flex items-center justify-between p-4 rounded-2xl bg-secondary/30 border border-border">
+          <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
             <div>
-              <div className="font-semibold text-sm">Active Workspace Session</div>
-              <div className="text-xs text-muted-foreground">
+              <div className="font-medium text-xs text-foreground">Active Workspace Session</div>
+              <div className="text-[11px] text-muted-foreground mt-0.5">
                 Immediately clears document byte buffers, thumbnails, and history from browser RAM.
               </div>
             </div>
             <button
               onClick={handleClearSession}
-              className="px-3 py-1.5 rounded-xl bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/20 text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-md bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/20 text-xs font-medium flex items-center gap-1.5 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear Session</span>
@@ -104,16 +111,16 @@ export default function SettingsPage() {
         </div>
 
         {/* Save button */}
-        <div className="pt-4 flex items-center justify-between">
+        <div className="pt-4 border-t border-border flex items-center justify-between">
           {savedSuccess && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-500 font-semibold">
-              <CheckCircle2 className="w-4 h-4" /> Preferences Saved!
+            <span className="flex items-center gap-1.5 text-xs text-primary font-medium">
+              <CheckCircle2 className="w-4 h-4 text-primary" /> Preferences Saved!
             </span>
           )}
           <div className="ml-auto">
             <button
               onClick={handleSavePreferences}
-              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs transition-colors"
+              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-2xs transition-colors"
             >
               Save Preferences
             </button>

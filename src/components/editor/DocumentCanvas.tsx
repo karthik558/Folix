@@ -121,8 +121,8 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         y: coords.y,
         width: 160,
         height: 28,
-        color: '#2563eb',
-        fillColor: '#eff6ff',
+        color: '#C8694B',
+        fillColor: 'rgba(200, 105, 75, 0.1)',
         strokeWidth: 1.5,
       });
       setIsDrawing(false);
@@ -170,7 +170,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           y: currentBox.y,
           width: currentBox.width,
           height: currentBox.height,
-          color: '#2563eb',
+          color: '#C8694B',
           strokeWidth: 2,
         });
       } else if (activeTool === 'redact') {
@@ -228,7 +228,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   ? 'border-red-600 bg-red-600/30'
                   : activeTool === 'highlight'
                   ? 'border-yellow-400 bg-yellow-300/40'
-                  : 'border-blue-600 bg-blue-500/20'
+                  : 'border-primary bg-accent/40'
               }`}
             />
           )}
@@ -249,11 +249,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   width: ann.width,
                   height: ann.height,
                   backgroundColor: ann.fillColor || (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : undefined),
-                  borderColor: ann.color || '#2563eb',
+                  borderColor: ann.color || '#C8694B',
                   borderWidth: ann.type === 'rectangle' ? ann.strokeWidth || 2 : undefined,
                 }}
                 className={`absolute group cursor-move ${
-                  isSelected ? 'ring-2 ring-blue-500 ring-offset-1' : ''
+                  isSelected ? 'ring-2 ring-primary ring-offset-1' : ''
                 }`}
               >
                 {ann.type === 'text' && (
@@ -330,10 +330,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                 width: sig.width,
                 height: sig.height,
               }}
-              className="absolute group border border-dashed border-blue-400/60 p-1 bg-white/40 backdrop-blur-[2px] rounded"
+              className="absolute group border border-dashed border-primary/60 p-1 bg-white/40 backdrop-blur-[2px] rounded"
             >
               <img src={sig.dataUrl} alt="Signature" className="w-full h-full object-contain" />
-              <div className="absolute -bottom-4 left-0 text-[9px] text-slate-600 font-mono bg-white/90 px-1 rounded shadow-sm border border-slate-200">
+              <div className="absolute -bottom-4 left-0 text-[9px] text-muted-foreground font-mono bg-card px-1 rounded shadow-2xs border border-border">
                 {sig.signerName} ({sig.timestamp})
               </div>
             </div>

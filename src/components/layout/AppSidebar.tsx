@@ -16,7 +16,6 @@ import {
   Minimize2,
   ScanText,
   PenTool,
-  ShieldCheck,
   Settings,
   HelpCircle,
   FileText,
@@ -117,16 +116,8 @@ export function AppSidebar() {
         </div>
       </div>
 
-      {/* Bottom Footer Section: Privacy and Settings */}
-      <div className="p-3 border-t border-border space-y-2">
-        <div className="px-2 py-1.5 rounded-md bg-secondary/60 text-xs text-muted-foreground flex items-center justify-between">
-          <span className="text-[11px] flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Local & Private</span>
-          </span>
-          <span className="text-[10px] font-mono text-muted-foreground/80">In-Browser</span>
-        </div>
-
+      {/* Bottom Footer Section: Settings and Help */}
+      <div className="p-3 border-t border-border">
         <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
           <Link
             href="/settings"

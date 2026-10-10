@@ -156,13 +156,13 @@ export default function FormsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          AcroForms Hub & Designer
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Fill & Create Forms
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Fill interactive AcroForms, export structured JSON data, flatten forms for secure distribution, or create new fields.
         </p>
       </div>
@@ -174,8 +174,8 @@ export default function FormsPage() {
           subtitle="AcroForms are processed 100% locally with zero server upload"
         />
       ) : (
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
             <div>
               <div className="font-semibold text-foreground">{fileName}</div>
               <div className="text-muted-foreground">
@@ -196,7 +196,7 @@ export default function FormsPage() {
           </div>
 
           {fields.length === 0 ? (
-            <div className="p-8 text-center space-y-4 border border-dashed border-border rounded-2xl bg-secondary/20">
+            <div className="p-8 text-center space-y-4 border border-dashed border-border rounded-md bg-secondary/20">
               <CheckSquare className="w-10 h-10 text-muted-foreground mx-auto opacity-50" />
               <div className="space-y-1">
                 <h3 className="font-semibold text-base text-foreground">
@@ -225,10 +225,10 @@ export default function FormsPage() {
                   return (
                     <div
                       key={field.id}
-                      className="p-3.5 rounded-2xl border border-border bg-secondary/30 space-y-1.5"
+                      className="p-3.5 rounded-md border border-border bg-secondary/30 space-y-1.5"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <label className="font-semibold text-foreground font-mono">
+                        <label className="font-medium text-foreground font-mono">
                           {field.name}
                         </label>
                         <span className="text-[10px] text-muted-foreground uppercase px-1.5 py-0.5 rounded bg-secondary">
@@ -241,7 +241,7 @@ export default function FormsPage() {
                           type="text"
                           value={String(currentValue || '')}
                           onChange={(e) => handleValueChange(field.name, e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl border border-border bg-background text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                          className="w-full px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                         />
                       )}
 
@@ -251,7 +251,7 @@ export default function FormsPage() {
                             type="checkbox"
                             checked={Boolean(currentValue)}
                             onChange={(e) => handleValueChange(field.name, e.target.checked)}
-                            className="w-4 h-4 rounded border-border text-blue-600 focus:ring-blue-500"
+                            className="w-4 h-4 rounded border-border accent-primary text-primary focus:ring-1 focus:ring-primary"
                           />
                           <span>Checked</span>
                         </label>
@@ -261,7 +261,7 @@ export default function FormsPage() {
                         <select
                           value={String(currentValue || '')}
                           onChange={(e) => handleValueChange(field.name, e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-xl border border-border bg-background text-xs text-foreground outline-none"
+                          className="w-full px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                         >
                           {field.options?.map((opt) => (
                             <option key={opt} value={opt}>
@@ -280,7 +280,7 @@ export default function FormsPage() {
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handleExportJson}
-                    className="px-3 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors"
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5" />
                     <span>Export JSON</span>
@@ -288,7 +288,7 @@ export default function FormsPage() {
                   <button
                     onClick={handleFlattenForm}
                     disabled={isProcessing}
-                    className="px-3 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors"
                     title="Convert interactive fields into non-editable standard PDF content"
                   >
                     <Layers className="w-3.5 h-3.5" />

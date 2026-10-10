@@ -162,13 +162,13 @@ export default function BatchPage() {
   const completedCount = items.filter((it) => it.status === 'completed').length;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Batch Workflow Hub
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Batch Processing
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Apply mass transformations to dozens of PDF documents at once. Fast, concurrent in-browser execution with single-click ZIP archive export.
         </p>
       </div>
@@ -177,65 +177,65 @@ export default function BatchPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
         <button
           onClick={() => setOperation('compress')}
-          className={`p-4 rounded-2xl border text-left transition-all ${
+          className={`p-4 rounded-lg border text-left transition-all ${
             operation === 'compress'
-              ? 'border-blue-500 bg-blue-500/10 shadow-md'
+              ? 'border-primary bg-accent/40 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Minimize2 className="w-5 h-5 text-blue-500 mb-2" />
-          <div className="font-semibold text-sm text-foreground">Batch Compress</div>
-          <div className="text-xs text-muted-foreground">Optimize streams & file size</div>
+          <Minimize2 className="w-5 h-5 text-primary mb-2" />
+          <div className="font-semibold text-xs text-foreground">Batch Compress</div>
+          <div className="text-[11px] text-muted-foreground">Optimize streams & file size</div>
         </button>
 
         <button
           onClick={() => setOperation('sanitize')}
-          className={`p-4 rounded-2xl border text-left transition-all ${
+          className={`p-4 rounded-lg border text-left transition-all ${
             operation === 'sanitize'
-              ? 'border-blue-500 bg-blue-500/10 shadow-md'
+              ? 'border-primary bg-accent/40 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <ShieldCheck className="w-5 h-5 text-emerald-500 mb-2" />
-          <div className="font-semibold text-sm text-foreground">Batch Sanitize</div>
-          <div className="text-xs text-muted-foreground">Strip author & metadata</div>
+          <ShieldCheck className="w-5 h-5 text-primary mb-2" />
+          <div className="font-semibold text-xs text-foreground">Batch Sanitize</div>
+          <div className="text-[11px] text-muted-foreground">Strip author & metadata</div>
         </button>
 
         <button
           onClick={() => setOperation('watermark')}
-          className={`p-4 rounded-2xl border text-left transition-all ${
+          className={`p-4 rounded-lg border text-left transition-all ${
             operation === 'watermark'
-              ? 'border-blue-500 bg-blue-500/10 shadow-md'
+              ? 'border-primary bg-accent/40 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Stamp className="w-5 h-5 text-indigo-500 mb-2" />
-          <div className="font-semibold text-sm text-foreground">Batch Watermark</div>
-          <div className="text-xs text-muted-foreground">Stamp custom text on all files</div>
+          <Stamp className="w-5 h-5 text-primary mb-2" />
+          <div className="font-semibold text-xs text-foreground">Batch Watermark</div>
+          <div className="text-[11px] text-muted-foreground">Stamp custom text on all files</div>
         </button>
 
         <button
           onClick={() => setOperation('merge')}
-          className={`p-4 rounded-2xl border text-left transition-all ${
+          className={`p-4 rounded-lg border text-left transition-all ${
             operation === 'merge'
-              ? 'border-blue-500 bg-blue-500/10 shadow-md'
+              ? 'border-primary bg-accent/40 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Layers className="w-5 h-5 text-purple-500 mb-2" />
-          <div className="font-semibold text-sm text-foreground">Batch Merge</div>
-          <div className="text-xs text-muted-foreground">Combine all into 1 file</div>
+          <Layers className="w-5 h-5 text-primary mb-2" />
+          <div className="font-semibold text-xs text-foreground">Batch Merge</div>
+          <div className="text-[11px] text-muted-foreground">Combine all into 1 file</div>
         </button>
       </div>
 
       {operation === 'watermark' && (
-        <div className="p-4 rounded-2xl bg-secondary/40 border border-border flex items-center gap-3">
-          <label className="text-xs font-semibold text-foreground">Watermark Text:</label>
+        <div className="p-3.5 rounded-md bg-secondary/40 border border-border flex items-center gap-3">
+          <label className="text-xs font-medium text-foreground">Watermark Text:</label>
           <input
             type="text"
             value={watermarkText}
             onChange={(e) => setWatermarkText(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-border bg-background text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+            className="px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </div>
       )}
@@ -251,7 +251,7 @@ export default function BatchPage() {
 
       {/* Files Queue List */}
       {items.length > 0 && (
-        <div className="bg-card border border-border rounded-3xl p-6 shadow-sm space-y-4">
+        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-4">
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-foreground">
               Queue ({items.length} files, {completedCount} completed)
@@ -267,7 +267,7 @@ export default function BatchPage() {
             </div>
           </div>
 
-          <div className="divide-y divide-border border border-border rounded-2xl overflow-hidden max-h-80 overflow-y-auto">
+          <div className="divide-y divide-border border border-border rounded-md overflow-hidden max-h-80 overflow-y-auto">
             {items.map((item) => (
               <div
                 key={item.id}
@@ -287,7 +287,7 @@ export default function BatchPage() {
                     </span>
                   )}
                   {item.status === 'processing' && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 animate-pulse font-medium">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent text-primary animate-pulse font-medium">
                       Processing...
                     </span>
                   )}
@@ -321,7 +321,7 @@ export default function BatchPage() {
               {isProcessing && (
                 <button
                   onClick={() => setIsCancelled(true)}
-                  className="px-3 py-2 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium"
+                  className="px-3 py-2 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium"
                 >
                   Cancel
                 </button>
@@ -331,7 +331,7 @@ export default function BatchPage() {
             {completedCount > 0 && operation !== 'merge' && (
               <button
                 onClick={handleDownloadAllZip}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-2"
+                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 transition-colors"
               >
                 <Download className="w-4 h-4" />
                 <span>Download All as ZIP ({completedCount})</span>

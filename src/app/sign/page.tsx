@@ -121,15 +121,14 @@ export default function SignPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
       {/* Header */}
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Digital Signatures & Certification
+      <div className="pb-4 border-b border-border">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+          Sign & Certify PDF
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Separate electronic signature and cryptographic digital signature workflows.
-          Zero private keys ever leave your device.
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Electronic signatures and X.509 cryptographic digital signatures with local in-browser hashing.
         </p>
       </div>
 
@@ -140,8 +139,8 @@ export default function SignPage() {
           subtitle="All hashing and RSA cryptography execute 100% locally in browser memory"
         />
       ) : (
-        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
             <div>
               <div className="font-semibold text-foreground">{fileName}</div>
               <div className="text-muted-foreground">
@@ -163,24 +162,24 @@ export default function SignPage() {
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <button
               onClick={() => setActiveTab('crypto')}
-              className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
                 activeTab === 'crypto'
                   ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
+              <ShieldCheck className="w-3.5 h-3.5" />
               <span>Cryptographic X.509 Certification (RSA 2048 + SHA-256)</span>
             </button>
             <button
               onClick={() => setActiveTab('electronic')}
-              className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
+              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
                 activeTab === 'electronic'
                   ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
-              <PenTool className="w-4 h-4" />
+              <PenTool className="w-3.5 h-3.5" />
               <span>Electronic Signature (Drawn / Typed)</span>
             </button>
           </div>
@@ -188,8 +187,8 @@ export default function SignPage() {
           {/* Cryptographic Tab */}
           {activeTab === 'crypto' && (
             <div className="space-y-5">
-              <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-3">
-                <Lock className="w-4 h-4 mt-0.5 text-indigo-500 shrink-0" />
+              <div className="p-3.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground flex items-start gap-2.5">
+                <Lock className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                 <p className="leading-relaxed">
                   Standards-compliant digital signing: generates a local RSA 2048-bit keypair and self-signed X.509 certificate.
                   Computes the cryptographic SHA-256 hash of your document and binds the digital seal onto the output.
@@ -206,7 +205,7 @@ export default function SignPage() {
                       type="text"
                       value={commonName}
                       onChange={(e) => setCommonName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-1">
@@ -217,7 +216,7 @@ export default function SignPage() {
                       type="text"
                       value={organization}
                       onChange={(e) => setOrganization(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
                   <div className="col-span-2">
@@ -228,7 +227,7 @@ export default function SignPage() {
                       type="text"
                       value={cryptoReason}
                       onChange={(e) => setCryptoReason(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
 
@@ -245,17 +244,17 @@ export default function SignPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+                  <div className="p-4 rounded-md bg-accent/30 border border-border text-foreground flex items-center gap-3">
+                    <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
                     <div>
-                      <div className="font-semibold text-sm">Document Cryptographically Sealed</div>
-                      <div className="text-xs opacity-90">
+                      <div className="font-semibold text-xs">Document Cryptographically Sealed</div>
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
                         Visual certificate banner and SHA-256 cryptographic seal applied.
                       </div>
                     </div>
                   </div>
 
-                  <div className="border border-border rounded-2xl p-4 bg-secondary/30 space-y-2 text-xs">
+                  <div className="border border-border rounded-md p-3.5 bg-secondary/30 space-y-2 text-xs">
                     <div className="flex items-center justify-between font-mono text-[11px] pb-2 border-b border-border">
                       <span className="text-muted-foreground">Document SHA-256 Digest:</span>
                       <span className="font-bold text-foreground">
@@ -276,9 +275,9 @@ export default function SignPage() {
 
                   <button
                     onClick={() => downloadUint8Array(signedResult.signedBytes, `certified_${fileName}`)}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-2"
+                    className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
                   >
-                    <Download className="w-4 h-4" />
+                    <Download className="w-3.5 h-3.5" />
                     <span>Download Certified PDF</span>
                   </button>
                 </div>
@@ -298,7 +297,7 @@ export default function SignPage() {
                     type="text"
                     value={typedName}
                     onChange={(e) => setTypedName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -309,12 +308,12 @@ export default function SignPage() {
                     type="text"
                     value={signerReason}
                     onChange={(e) => setSignerReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
               </div>
 
-              <div className="p-6 border border-border rounded-2xl bg-white text-center shadow-inner">
+              <div className="p-6 border border-border rounded-md bg-white text-center shadow-inner">
                 <span className="text-3xl text-slate-900 italic font-serif">
                   {typedName || 'Your Signature'}
                 </span>

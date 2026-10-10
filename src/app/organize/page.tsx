@@ -215,7 +215,7 @@ export default function OrganizePage() {
     <div className="min-h-[calc(100vh-4rem)] flex flex-col bg-background">
       {!pdfBytes ? (
         <div className="flex-1 flex items-center justify-center p-6 canvas-bg">
-          <div className="w-full max-w-xl bg-card border border-border rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6">
+          <div className="w-full max-w-xl bg-card border border-border rounded-lg p-6 sm:p-8 shadow-2xs space-y-6">
             <div className="text-center space-y-2">
               <div className="w-10 h-10 rounded-md bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
                 <Layers className="w-5 h-5" />
@@ -242,10 +242,10 @@ export default function OrganizePage() {
             <div className="flex items-center gap-3">
               <button
                 onClick={handleSelectAll}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
               >
                 {selectedPages.size === pages.length ? (
-                  <CheckSquare className="w-4 h-4 text-blue-500" />
+                  <CheckSquare className="w-4 h-4 text-primary" />
                 ) : (
                   <Square className="w-4 h-4 text-muted-foreground" />
                 )}
@@ -301,7 +301,7 @@ export default function OrganizePage() {
                 <button
                   onClick={handleExtractSelected}
                   disabled={isProcessing}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-semibold text-foreground transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
                 >
                   <FileOutput className="w-3.5 h-3.5" />
                   <span>Extract ({selectedPages.size})</span>
@@ -349,7 +349,7 @@ export default function OrganizePage() {
                     </div>
 
                     {/* Thumbnail Image with Rotation */}
-                    <div className="w-full aspect-[1/1.414] bg-white rounded-xl border border-border/80 overflow-hidden flex items-center justify-center shadow-inner relative">
+                    <div className="w-full aspect-[1/1.414] bg-white rounded-md border border-border/80 overflow-hidden flex items-center justify-center shadow-inner relative">
                       <img
                         src={page.thumbnailUrl}
                         alt={`Page ${idx + 1}`}

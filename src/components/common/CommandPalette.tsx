@@ -74,7 +74,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 bg-black/60 backdrop-blur-sm">
       <div
-        className="w-full max-w-2xl bg-card border border-border rounded-xl shadow-2xl overflow-hidden text-card-foreground"
+        className="w-full max-w-2xl bg-card border border-border rounded-lg shadow-xl overflow-hidden text-card-foreground"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input */}

@@ -157,14 +157,14 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden text-card-foreground">
+      <div className="w-full max-w-lg bg-card border border-border rounded-lg shadow-xl overflow-hidden text-card-foreground">
         {/* Header */}
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <PenTool className="w-5 h-5 text-blue-500" />
-            <h3 className="font-semibold text-base text-foreground">Create Electronic Signature</h3>
+            <PenTool className="w-4 h-4 text-primary" />
+            <h3 className="font-semibold text-sm text-foreground">Create Electronic Signature</h3>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-muted-foreground hover:text-foreground">
+          <button onClick={onClose} className="p-1 rounded-md text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -175,7 +175,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
             onClick={() => setActiveTab('draw')}
             className={`pb-2 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition-all ${
               activeTab === 'draw'
-                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -186,7 +186,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
             onClick={() => setActiveTab('type')}
             className={`pb-2 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition-all ${
               activeTab === 'type'
-                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -197,7 +197,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
             onClick={() => setActiveTab('upload')}
             className={`pb-2 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition-all ${
               activeTab === 'upload'
-                ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -220,7 +220,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                   <span>Clear</span>
                 </button>
               </div>
-              <div className="border border-border rounded-xl bg-white overflow-hidden shadow-inner relative">
+              <div className="border border-border rounded-md bg-white overflow-hidden shadow-inner relative">
                 <canvas
                   ref={canvasRef}
                   width={460}
@@ -238,16 +238,16 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                   <button
                     onClick={() => setStrokeColor('#0f172a')}
                     className={`w-5 h-5 rounded-full bg-slate-900 border ${
-                      strokeColor === '#0f172a' ? 'ring-2 ring-blue-500' : ''
+                      strokeColor === '#0f172a' ? 'ring-2 ring-primary' : ''
                     }`}
                     title="Black ink"
                   />
                   <button
-                    onClick={() => setStrokeColor('#1e40af')}
-                    className={`w-5 h-5 rounded-full bg-blue-800 border ${
-                      strokeColor === '#1e40af' ? 'ring-2 ring-blue-500' : ''
+                    onClick={() => setStrokeColor('#C8694B')}
+                    className={`w-5 h-5 rounded-full bg-primary border ${
+                      strokeColor === '#C8694B' ? 'ring-2 ring-primary' : ''
                     }`}
-                    title="Blue ink"
+                    title="Terracotta ink"
                   />
                 </div>
               </div>
@@ -267,11 +267,11 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                     setTypedName(e.target.value);
                     setSignerName(e.target.value);
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/50 text-foreground text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/50 text-foreground text-xs outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
 
-              <div className="p-6 border border-border rounded-xl bg-white text-center shadow-inner">
+              <div className="p-6 border border-border rounded-md bg-white text-center shadow-inner">
                 <span className="text-3xl text-slate-900 italic font-serif">
                   {typedName || 'Your Signature'}
                 </span>
@@ -280,7 +280,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
           )}
 
           {activeTab === 'upload' && (
-            <div className="border-2 border-dashed border-border rounded-xl p-8 text-center space-y-2 hover:bg-secondary/40 cursor-pointer">
+            <div className="border-2 border-dashed border-border rounded-md p-8 text-center space-y-2 hover:bg-secondary/40 cursor-pointer">
               <input
                 type="file"
                 accept="image/png, image/jpeg"
@@ -335,7 +335,7 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium hover:bg-secondary"
+              className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-secondary transition-colors"
             >
               Cancel
             </button>

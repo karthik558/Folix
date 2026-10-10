@@ -75,15 +75,15 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-xl bg-card border border-border rounded-2xl shadow-2xl overflow-hidden text-card-foreground">
+      <div className="w-full max-w-xl bg-card border border-border rounded-lg shadow-xl overflow-hidden text-card-foreground">
         {/* Header */}
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-7 h-7 rounded-md bg-accent text-primary flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-base text-foreground">
+              <h3 className="font-semibold text-sm text-foreground">
                 Cryptographic X.509 Digital Signature
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -91,7 +91,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-muted-foreground hover:text-foreground">
+          <button onClick={onClose} className="p-1 rounded-md text-muted-foreground hover:text-foreground">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -100,8 +100,8 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
         <div className="p-5 space-y-4">
           {!signedResult ? (
             <>
-              <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-2.5">
-                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-indigo-500" />
+              <div className="p-3 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground flex items-start gap-2.5">
+                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
                 <p>
                   Generates an industry-standard X.509 digital certificate completely on your machine.
                   Computes a SHA-256 document hash and signs it with an RSA private key. Zero private keys are ever uploaded.
@@ -117,7 +117,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={signerName}
                     onChange={(e) => setSignerName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -128,7 +128,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div className="col-span-2">
@@ -139,13 +139,13 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                   />
                 </div>
               </div>
 
               {error && (
-                <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+                <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -153,18 +153,18 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
             </>
           ) : (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+              <div className="p-4 rounded-md bg-accent/30 border border-border text-foreground flex items-center gap-3">
+                <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
                 <div>
-                  <div className="font-semibold text-sm">Document Cryptographically Certified</div>
-                  <div className="text-xs opacity-90">
+                  <div className="font-semibold text-xs">Document Cryptographically Certified</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
                     Visual certification banner and SHA-256 cryptographic seal applied.
                   </div>
                 </div>
               </div>
 
               {/* Certificate Details */}
-              <div className="border border-border rounded-xl p-3 bg-secondary/30 space-y-2 text-xs">
+              <div className="border border-border rounded-md p-3 bg-secondary/30 space-y-2 text-xs">
                 <div className="flex items-center justify-between font-mono text-[11px] pb-2 border-b border-border">
                   <span className="text-muted-foreground">SHA-256 Digest:</span>
                   <span className="font-bold text-foreground">
@@ -198,7 +198,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-3 py-1.5 rounded-xl border border-border text-xs font-medium hover:bg-secondary"
+              className="px-3 py-1.5 rounded-md border border-border text-xs font-medium hover:bg-secondary transition-colors"
             >
               {signedResult ? 'Close' : 'Cancel'}
             </button>
@@ -206,7 +206,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
               <button
                 onClick={handleGenerateAndSign}
                 disabled={isProcessing}
-                className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 flex items-center gap-1.5 disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 disabled:opacity-50 transition-colors"
               >
                 <Key className="w-3.5 h-3.5" />
                 <span>{isProcessing ? 'Certifying...' : 'Sign & Certify'}</span>
@@ -214,7 +214,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
             ) : (
               <button
                 onClick={handleDownloadSigned}
-                className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download Certified PDF</span>
