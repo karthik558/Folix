@@ -54,17 +54,17 @@ export default function EditorPage() {
   const handleCreateBlankDoc = async (size: 'A4' | 'Letter' = 'A4') => {
     const blankBytes = await createBlankPdf({
       size,
-      pageCount: 4,
-      title: 'Project Contract Agreement',
+      pageCount: 1,
+      title: 'Untitled Document',
     });
-    await loadDocument(blankBytes, 'Project_Contract.pdf');
+    await loadDocument(blankBytes, 'Untitled.pdf');
 
     addFile({
-      name: 'Project_Contract.pdf',
+      name: 'Untitled.pdf',
       size: blankBytes.byteLength,
       modified: 'Just now',
-      pageCount: 4,
-      isStarred: true,
+      pageCount: 1,
+      isStarred: false,
     });
   };
 

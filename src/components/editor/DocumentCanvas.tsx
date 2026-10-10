@@ -41,7 +41,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
   // Render PDF page to canvas
   useEffect(() => {
-    if (!pdfBytes || !canvasRef.current) return;
+    if (!pdfBytes || pdfBytes.byteLength === 0 || !canvasRef.current) return;
 
     let isMounted = true;
     const render = async () => {
@@ -58,8 +58,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           setThumbnailForPage(pageIndex, thumbDataUrl);
           if (onCanvasReady) onCanvasReady();
         }
-      } catch (err) {
-        console.error('Error rendering page:', err);
+      } catch (err: any) {
+        if (err?.name !== 'RenderingCancelledException') {
+          console.error('Error rendering page:', err);
+        }
       }
     };
 

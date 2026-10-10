@@ -95,11 +95,14 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   loadDocument: async (bytes: Uint8Array, fileName: string) => {
     set({ isLoading: true });
     try {
-      const meta = await getPdfMetadata(bytes);
+      const safeBytes = new Uint8Array(
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+      );
+      const meta = await getPdfMetadata(safeBytes);
       set({
-        pdfBytes: bytes,
+        pdfBytes: safeBytes,
         fileName,
-        fileSize: bytes.byteLength,
+        fileSize: safeBytes.byteLength,
         pageCount: meta.pageCount,
         currentPage: 1,
         zoom: 1.0,

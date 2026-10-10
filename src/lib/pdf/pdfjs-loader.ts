@@ -38,27 +38,72 @@ export async function renderPdfPageToCanvas(
   const pdfjs = await getPdfjs();
   if (!pdfjs) throw new Error('PDF.js only available in browser');
 
-  const loadingTask = pdfjs.getDocument({ data: pdfBytes });
+  if (!pdfBytes || pdfBytes.byteLength === 0 || pdfBytes.buffer.byteLength === 0) {
+    return { width: 595, height: 842 };
+  }
+
+  // Cancel any active rendering on this canvas to prevent conflicts
+  if ((canvas as any)._activeRenderTask) {
+    try {
+      (canvas as any)._activeRenderTask.cancel();
+    } catch (_) {}
+  }
+
+  // Clone bytes so PDF.js Web Worker postMessage transferable does NOT detach the caller's ArrayBuffer!
+  const dataCopy = new Uint8Array(
+    pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength
+    )
+  );
+
+  const loadingTask = pdfjs.getDocument({
+    data: dataCopy,
+    cMapUrl: '/cmaps/',
+    cMapPacked: true,
+  });
+
   const pdfDoc = await loadingTask.promise;
-  const page = await pdfDoc.getPage(pageIndex + 1);
+  try {
+    const page = await pdfDoc.getPage(pageIndex + 1);
 
-  const scale = options.scale || 1.5;
-  const rotation = options.rotation !== undefined ? options.rotation : page.rotate;
-  const viewport = page.getViewport({ scale, rotation });
+    const scale = options.scale || 1.5;
+    const rotation = options.rotation !== undefined ? options.rotation : page.rotate;
+    const viewport = page.getViewport({ scale, rotation });
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Could not get 2D canvas context');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not get 2D canvas context');
 
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
 
-  const renderContext = {
-    canvasContext: ctx,
-    viewport,
-  };
+    const renderContext = {
+      canvasContext: ctx,
+      viewport,
+    };
 
-  await page.render(renderContext).promise;
-  return { width: viewport.width, height: viewport.height };
+    const renderTask = page.render(renderContext);
+    (canvas as any)._activeRenderTask = renderTask;
+
+    try {
+      await renderTask.promise;
+    } catch (renderErr: any) {
+      if (renderErr?.name === 'RenderingCancelledException') {
+        return { width: viewport.width, height: viewport.height };
+      }
+      throw renderErr;
+    } finally {
+      if ((canvas as any)._activeRenderTask === renderTask) {
+        (canvas as any)._activeRenderTask = null;
+      }
+    }
+
+    return { width: viewport.width, height: viewport.height };
+  } finally {
+    try {
+      await pdfDoc.destroy();
+    } catch (_) {}
+  }
 }
 
 /**
@@ -68,20 +113,43 @@ export async function extractTextFromPdf(pdfBytes: Uint8Array): Promise<string> 
   const pdfjs = await getPdfjs();
   if (!pdfjs) throw new Error('PDF.js is required for text extraction');
 
-  const loadingTask = pdfjs.getDocument({ data: pdfBytes });
-  const pdfDoc = await loadingTask.promise;
-  const pageCount = pdfDoc.numPages;
-  let fullText = '';
-
-  for (let i = 1; i <= pageCount; i++) {
-    const page = await pdfDoc.getPage(i);
-    const textContent = await page.getTextContent();
-    const pageText = textContent.items
-      .map((item: any) => ('str' in item ? item.str : ''))
-      .join(' ');
-
-    fullText += `--- Page ${i} ---\n${pageText}\n\n`;
+  if (!pdfBytes || pdfBytes.byteLength === 0 || pdfBytes.buffer.byteLength === 0) {
+    return '';
   }
 
-  return fullText;
+  // Clone bytes to prevent worker detachment
+  const dataCopy = new Uint8Array(
+    pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength
+    )
+  );
+
+  const loadingTask = pdfjs.getDocument({
+    data: dataCopy,
+    cMapUrl: '/cmaps/',
+    cMapPacked: true,
+  });
+
+  const pdfDoc = await loadingTask.promise;
+  try {
+    const pageCount = pdfDoc.numPages;
+    let fullText = '';
+
+    for (let i = 1; i <= pageCount; i++) {
+      const page = await pdfDoc.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map((item: any) => ('str' in item ? item.str : ''))
+        .join(' ');
+
+      fullText += `--- Page ${i} ---\n${pageText}\n\n`;
+    }
+
+    return fullText;
+  } finally {
+    try {
+      await pdfDoc.destroy();
+    } catch (_) {}
+  }
 }
