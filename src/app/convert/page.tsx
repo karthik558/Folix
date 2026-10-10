@@ -36,7 +36,7 @@ export default function ConvertPage() {
   const [pdfForImages, setPdfForImages] = useState<{ name: string; bytes: Uint8Array } | null>(null);
 
   // Mode 3: Text to PDF state
-  const [textInput, setTextInput] = useState('## OpenPDF Studio Report\n\nThis document was generated locally in the browser.\nSupports multi-line text, titles, and clean word-wrapped layouts.');
+  const [textInput, setTextInput] = useState('## Folix Report\n\nThis document was generated locally in the browser.\nSupports multi-line text, titles, and clean word-wrapped layouts.');
   const [docTitle, setDocTitle] = useState('Meeting Notes');
 
   // Mode 4: CSV to PDF state

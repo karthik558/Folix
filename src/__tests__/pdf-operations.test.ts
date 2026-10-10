@@ -35,7 +35,7 @@ describe('OpenPDF Studio Core Engines', () => {
     const meta = await getPdfMetadata(bytes);
     expect(meta.pageCount).toBe(3);
     expect(meta.title).toBe('Test Document');
-    expect(meta.creator).toBe('OpenPDF Studio');
+    expect(meta.creator).toBe('Folix');
   });
 
   it('2. Merges three PDFs and verifies page count', async () => {

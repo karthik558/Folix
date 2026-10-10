@@ -28,7 +28,7 @@ export async function compressPdf(
     // Strip non-essential document info to save space
     pdfDoc.setAuthor('');
     pdfDoc.setKeywords([]);
-    pdfDoc.setProducer('OpenPDF Studio');
+    pdfDoc.setProducer('Folix');
   }
 
   // Re-encode document using object stream compression and minimal dictionary overhead

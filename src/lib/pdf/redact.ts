@@ -47,8 +47,8 @@ export async function applyTrueRedactions(
   newDoc.setAuthor('');
   newDoc.setSubject('');
   newDoc.setKeywords([]);
-  newDoc.setProducer('OpenPDF Studio Secure Sanitizer');
-  newDoc.setCreator('OpenPDF Studio');
+  newDoc.setProducer('Folix Secure Sanitizer');
+  newDoc.setCreator('Folix');
 
   for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
     const pageRedactions = byPage.get(pageIdx);

@@ -22,7 +22,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Open PDF is built on one inviolable principle: your documents are processed strictly in your browser and never leave your device.
+          Folix is built on one inviolable principle: your documents are processed strictly in your browser and never leave your device.
         </p>
       </div>
 
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
           Threat Model & Operational Boundaries
         </h3>
         <p className="text-[11px] text-muted-foreground">
-          Because Open PDF runs entirely in your local user agent, security boundaries follow browser sandboxing:
+          Because Folix runs entirely in your local user agent, security boundaries follow browser sandboxing:
         </p>
         <ul className="space-y-1.5 text-[11px] text-muted-foreground list-disc pl-5">
           <li>

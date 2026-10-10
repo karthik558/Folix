@@ -54,7 +54,7 @@ export function AppSidebar() {
             <FileText className="w-4 h-4 stroke-2" />
           </div>
           <span className="font-semibold text-sm tracking-tight text-foreground">
-            Open PDF
+            Folix
           </span>
         </Link>
       </div>

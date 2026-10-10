@@ -14,7 +14,7 @@ export interface GeneratedCertificate {
  */
 export function generateSelfSignedCertificate(
   commonName: string,
-  organization: string = 'OpenPDF Studio User',
+  organization: string = 'Folix User',
   country: string = 'US',
   validityDays: number = 365
 ): GeneratedCertificate {
@@ -36,7 +36,7 @@ export function generateSelfSignedCertificate(
     { shortName: 'ST', value: 'Local' },
     { name: 'localityName', value: 'Local' },
     { name: 'organizationName', value: organization },
-    { shortName: 'OU', value: 'OpenPDF Cryptographic Identity' },
+    { shortName: 'OU', value: 'Folix Cryptographic Identity' },
   ];
 
   cert.setSubject(attrs);

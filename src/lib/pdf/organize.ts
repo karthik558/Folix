@@ -17,8 +17,8 @@ export async function mergePdfs(pdfBuffers: Uint8Array[]): Promise<Uint8Array> {
     copiedPages.forEach((page) => mergedDoc.addPage(page));
   }
 
-  mergedDoc.setCreator('OpenPDF Studio');
-  mergedDoc.setProducer('OpenPDF Studio Merge Engine');
+  mergedDoc.setCreator('Folix');
+  mergedDoc.setProducer('Folix Merge Engine');
   return await mergedDoc.save();
 }
 
@@ -84,7 +84,7 @@ export async function splitPdf(
     const copiedPages = await newDoc.copyPages(srcDoc, pageGroup);
     copiedPages.forEach((page) => newDoc.addPage(page));
     
-    newDoc.setCreator('OpenPDF Studio');
+    newDoc.setCreator('Folix');
     const bytes = await newDoc.save();
     const rangeLabel = pageGroup.length === 1 
       ? `page_${pageGroup[0] + 1}` 
@@ -112,7 +112,7 @@ export async function reorderPages(
   const copiedPages = await newDoc.copyPages(srcDoc, newOrder);
   copiedPages.forEach((page) => newDoc.addPage(page));
 
-  newDoc.setCreator('OpenPDF Studio');
+  newDoc.setCreator('Folix');
   return await newDoc.save();
 }
 

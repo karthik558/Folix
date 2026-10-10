@@ -22,7 +22,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          General terms, permissive licensing, and client-side operating guidelines for Open PDF.
+          General terms, permissive licensing, and client-side operating guidelines for Folix.
         </p>
       </div>
 
@@ -36,7 +36,7 @@ export default function TermsPage() {
             <h2 className="font-medium text-xs text-foreground">1. Permissive Open-Source Licensing</h2>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Open PDF is provided under permissive open-source licenses. You are free to view, edit, modify, merge, split, annotate, and export PDF documents for personal, educational, or commercial purposes.
+            Folix is provided under permissive open-source licenses. You are free to view, edit, modify, merge, split, annotate, and export PDF documents for personal, educational, or commercial purposes.
           </p>
         </div>
 
@@ -48,7 +48,7 @@ export default function TermsPage() {
             <h2 className="font-medium text-xs text-foreground">2. Client-Side Execution</h2>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            All document operations execute directly on your hardware inside your browser engine. Open PDF does not host, store, replicate, or index any documents processed through the application.
+            All document operations execute directly on your hardware inside your browser engine. Folix does not host, store, replicate, or index any documents processed through the application.
           </p>
         </div>
 
@@ -60,7 +60,7 @@ export default function TermsPage() {
             <h2 className="font-medium text-xs text-foreground">3. User Responsibility & Compliance</h2>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            You retain 100% ownership and copyright of all documents you process. You are solely responsible for ensuring you possess legal rights to inspect, annotate, sign, or redact documents you load into Open PDF.
+            You retain 100% ownership and copyright of all documents you process. You are solely responsible for ensuring you possess legal rights to inspect, annotate, sign, or redact documents you load into Folix.
           </p>
         </div>
 

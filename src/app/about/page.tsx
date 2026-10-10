@@ -33,13 +33,13 @@ export default function AboutPage() {
       title: 'How does client-side privacy work?',
       icon: Lock,
       content:
-        'When you drop or select a document in Open PDF, your browser reads the binary bytes directly into device RAM. Zero bytes are uploaded to remote cloud servers or third-party databases.',
+        'When you drop or select a document in Folix, your browser reads the binary bytes directly into device RAM. Zero bytes are uploaded to remote cloud servers or third-party databases.',
     },
     {
       title: 'How do electronic signatures work?',
       icon: FileText,
       content:
-        'You can draw, type, or upload an image signature in the Editor or Sign Hub. For legal compliance, Open PDF also supports generating X.509 cryptographic digital certificates with RSA-2048 keys and SHA-256 hashing.',
+        'You can draw, type, or upload an image signature in the Editor or Sign Hub. For legal compliance, Folix also supports generating X.509 cryptographic digital certificates with RSA-2048 keys and SHA-256 hashing.',
     },
     {
       title: 'What is True Irreversible Redaction?',
@@ -66,7 +66,7 @@ export default function AboutPage() {
           Help & Documentation
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          User guides, privacy specifications, technical architecture, and open-source licenses for Open PDF.
+          User guides, privacy specifications, technical architecture, and open-source licenses for Folix.
         </p>
       </div>
 
@@ -113,7 +113,7 @@ export default function AboutPage() {
           </h2>
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Open PDF is engineered with strict client-first isolation tiers to eliminate cloud dependency:
+          Folix is engineered with strict client-first isolation tiers to eliminate cloud dependency:
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="p-4 rounded-md bg-secondary/40 border border-border space-y-1.5">
@@ -149,7 +149,7 @@ export default function AboutPage() {
                 <th className="p-3">Role & Purpose</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y border-border">
               {licenses.map((item) => (
                 <tr key={item.name} className="hover:bg-secondary/20 transition-colors">
                   <td className="p-3 font-medium text-foreground font-mono text-[11px]">{item.name}</td>
@@ -170,7 +170,7 @@ export default function AboutPage() {
       <div className="p-4 rounded-lg border border-border bg-card shadow-2xs space-y-1 text-xs text-muted-foreground">
         <h3 className="font-medium text-foreground text-xs">Third-Party Attribution</h3>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
-          Open PDF acknowledges the outstanding contributions of the PDF.js team at Mozilla, Hopding (pdf-lib), Naptha (Tesseract.js), Digital Bazaar (node-forge), and Stuk (JSZip).
+          Folix acknowledges the outstanding contributions of the PDF.js team at Mozilla, Hopding (pdf-lib), Naptha (Tesseract.js), Digital Bazaar (node-forge), and Stuk (JSZip).
         </p>
       </div>
     </div>

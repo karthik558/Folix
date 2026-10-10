@@ -9,7 +9,6 @@ import {
   Moon,
   Menu,
   FilePlus,
-  ShieldCheck,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 import { usePdfStore } from '@/store/pdfStore';
@@ -83,12 +82,6 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
 
         {/* Right Side Actions */}
         <div className="flex items-center gap-2.5">
-          {/* Privacy Indicator */}
-          <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-muted-foreground px-2 py-1 rounded bg-secondary/60">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Local Processing</span>
-          </div>
-
           {/* Theme Toggle */}
           <button
             onClick={toggleTheme}

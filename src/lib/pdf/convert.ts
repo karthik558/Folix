@@ -56,7 +56,7 @@ export async function imagesToPdf(
     });
   }
 
-  pdfDoc.setCreator('OpenPDF Studio');
+  pdfDoc.setCreator('Folix');
   return await pdfDoc.save();
 }
 

@@ -73,8 +73,8 @@ export async function createBlankPdf(options: BlankPdfOptions = {}): Promise<Uin
   }
 
   pdfDoc.setTitle(title);
-  pdfDoc.setCreator('OpenPDF Studio');
-  pdfDoc.setProducer('OpenPDF Studio Engine');
+  pdfDoc.setCreator('Folix');
+  pdfDoc.setProducer('Folix Engine');
   pdfDoc.setCreationDate(new Date());
 
   return await pdfDoc.save();
@@ -109,7 +109,7 @@ export async function sanitizePdfMetadata(bytes: Uint8Array): Promise<Uint8Array
   pdfDoc.setAuthor('');
   pdfDoc.setSubject('');
   pdfDoc.setKeywords([]);
-  pdfDoc.setCreator('OpenPDF Studio (Sanitized)');
-  pdfDoc.setProducer('OpenPDF Studio');
+  pdfDoc.setCreator('Folix (Sanitized)');
+  pdfDoc.setProducer('Folix');
   return await pdfDoc.save();
 }

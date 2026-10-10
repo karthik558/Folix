@@ -22,7 +22,7 @@ export default function CookiesPage() {
           Cookies Policy
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          How Open PDF respects your privacy with zero tracking cookies and zero behavioral telemetry.
+          How Folix respects your privacy with zero tracking cookies and zero behavioral telemetry.
         </p>
       </div>
 
@@ -36,7 +36,7 @@ export default function CookiesPage() {
             <h2 className="font-medium text-xs text-foreground">Zero Tracking or Third-Party Cookies</h2>
           </div>
           <p className="text-[11px] text-muted-foreground leading-relaxed">
-            Open PDF does not set any marketing, advertising, cross-site tracking, or analytics cookies. We believe document utilities should never monetize or profile user behavior.
+            Folix does not set any marketing, advertising, cross-site tracking, or analytics cookies. We believe document utilities should never monetize or profile user behavior.
           </p>
         </div>
 

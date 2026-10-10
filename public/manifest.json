@@ -1,6 +1,6 @@
 {
-  "name": "OpenPDF Studio",
-  "short_name": "OpenPDF",
+  "name": "Folix",
+  "short_name": "Folix",
   "description": "Professional, Privacy-First PDF Productivity Platform",
   "start_url": "/",
   "display": "standalone",

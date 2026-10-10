@@ -14,11 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Open PDF | Desktop PDF Productivity',
+  title: 'Folix | Desktop PDF Productivity',
   description:
     'Full desktop-class PDF editor, organizer, compressor, signer, and converter. 100% free, open-source, and client-side private without paid API gates.',
   keywords: [
-    'Open PDF',
+    'Folix',
     'PDF Editor',
     'Merge PDF',
     'Split PDF',
@@ -29,12 +29,12 @@ export const metadata: Metadata = {
     'Client-Side OCR',
     'Privacy-First PDF',
   ],
-  authors: [{ name: 'Open PDF Team' }],
+  authors: [{ name: 'Folix Team' }],
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Open PDF',
+    title: 'Folix',
   },
 };
 

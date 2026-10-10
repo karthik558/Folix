@@ -9,6 +9,20 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      {
+        source: '/openpdf',
+        destination: 'https://karthiklal.in',
+        permanent: false,
+      },
+      {
+        source: '/open-pdf',
+        destination: 'https://karthiklal.in',
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
