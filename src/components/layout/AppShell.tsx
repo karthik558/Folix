@@ -45,7 +45,7 @@ export function AppShell({ children }: AppShellProps) {
           onClick={() => setIsMobileSidebarOpen(false)}
         >
           <div
-            className="w-64 h-full bg-[var(--sidebar)]"
+            className="w-64 h-full bg-sidebar"
             onClick={(e) => e.stopPropagation()}
           >
             <AppSidebar />

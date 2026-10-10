@@ -101,7 +101,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
           {!signedResult ? (
             <>
               <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-2.5">
-                <Lock className="w-4 h-4 flex-shrink-0 mt-0.5 text-indigo-500" />
+                <Lock className="w-4 h-4 shrink-0 mt-0.5 text-indigo-500" />
                 <p>
                   Generates an industry-standard X.509 digital certificate completely on your machine.
                   Computes a SHA-256 document hash and signs it with an RSA private key. Zero private keys are ever uploaded.
@@ -146,7 +146,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
 
               {error && (
                 <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <AlertCircle className="w-4 h-4 shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
@@ -154,7 +154,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
           ) : (
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500 flex-shrink-0" />
+                <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
                 <div>
                   <div className="font-semibold text-sm">Document Cryptographically Certified</div>
                   <div className="text-xs opacity-90">

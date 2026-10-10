@@ -19,7 +19,7 @@ export function EditorSidebar({
   const { pageCount, currentPage, setCurrentPage, thumbnails } = usePdfStore();
 
   return (
-    <aside className="w-32 sm:w-36 flex-shrink-0 border-r border-border bg-card flex flex-col h-full select-none overflow-hidden transition-colors">
+    <aside className="w-32 sm:w-36 shrink-0 border-r border-border bg-card flex flex-col h-full select-none overflow-hidden transition-colors">
       {/* Pages Header */}
       <div className="p-3 border-b border-border flex items-center justify-between">
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">

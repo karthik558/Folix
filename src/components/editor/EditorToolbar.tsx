@@ -141,7 +141,7 @@ export function EditorToolbar({
             ) : (
               <span
                 onClick={() => setIsEditingName(true)}
-                className="font-medium text-xs sm:text-sm text-foreground hover:underline cursor-pointer truncate max-w-[200px] sm:max-w-xs"
+                className="font-medium text-xs sm:text-sm text-foreground hover:underline cursor-pointer truncate max-w-50 sm:max-w-xs"
                 title="Click to rename"
               >
                 {docName}
@@ -232,21 +232,21 @@ export function EditorToolbar({
           {navTools.map(renderToolButton)}
         </div>
 
-        <div className="h-4 w-px bg-border flex-shrink-0" />
+        <div className="h-4 w-px bg-border shrink-0" />
 
         {/* Editing Group */}
         <div className="flex items-center gap-1">
           {editTools.map(renderToolButton)}
         </div>
 
-        <div className="h-4 w-px bg-border flex-shrink-0" />
+        <div className="h-4 w-px bg-border shrink-0" />
 
         {/* Review Group */}
         <div className="flex items-center gap-1">
           {reviewTools.map(renderToolButton)}
         </div>
 
-        <div className="h-4 w-px bg-border flex-shrink-0" />
+        <div className="h-4 w-px bg-border shrink-0" />
 
         {/* Document Operations Group */}
         <div className="flex items-center gap-1">

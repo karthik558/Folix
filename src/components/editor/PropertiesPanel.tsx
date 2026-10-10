@@ -53,7 +53,7 @@ export function PropertiesPanel({
   };
 
   return (
-    <aside className="w-64 flex-shrink-0 border-l border-border bg-card flex flex-col h-full overflow-y-auto select-none p-4 space-y-6 transition-colors">
+    <aside className="w-64 shrink-0 border-l border-border bg-card flex flex-col h-full overflow-y-auto select-none p-4 space-y-6 transition-colors">
       {/* Title */}
       <div>
         <h3 className="font-bold text-sm text-foreground">Text Properties</h3>

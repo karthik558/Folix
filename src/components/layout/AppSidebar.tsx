@@ -47,12 +47,12 @@ export function AppSidebar() {
   ];
 
   return (
-    <aside className="w-56 flex-shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
+    <aside className="w-56 shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
       {/* Brand Header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-border">
         <Link href="/" className="flex items-center gap-2.5 group">
           <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
-            <FileText className="w-4 h-4 stroke-[2]" />
+            <FileText className="w-4 h-4 stroke-2" />
           </div>
           <span className="font-semibold text-sm tracking-tight text-foreground">
             Open PDF

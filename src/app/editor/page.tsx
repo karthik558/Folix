@@ -133,7 +133,7 @@ export default function EditorPage() {
           <div className="w-full max-w-lg bg-card border border-border rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="space-y-1 text-center">
               <div className="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
-                <FileEdit className="w-5 h-5 stroke-[2]" />
+                <FileEdit className="w-5 h-5 stroke-2" />
               </div>
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
                 Open PDF Editor

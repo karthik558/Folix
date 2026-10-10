@@ -189,7 +189,7 @@ export default function SignPage() {
           {activeTab === 'crypto' && (
             <div className="space-y-5">
               <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-3">
-                <Lock className="w-4 h-4 mt-0.5 text-indigo-500 flex-shrink-0" />
+                <Lock className="w-4 h-4 mt-0.5 text-indigo-500 shrink-0" />
                 <p className="leading-relaxed">
                   Standards-compliant digital signing: generates a local RSA 2048-bit keypair and self-signed X.509 certificate.
                   Computes the cryptographic SHA-256 hash of your document and binds the digital seal onto the output.
@@ -246,7 +246,7 @@ export default function SignPage() {
               ) : (
                 <div className="space-y-4">
                   <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-500 flex-shrink-0" />
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
                     <div>
                       <div className="font-semibold text-sm">Document Cryptographically Sealed</div>
                       <div className="text-xs opacity-90">

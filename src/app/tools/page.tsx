@@ -151,7 +151,7 @@ export default function AllToolsPage() {
               className="p-3.5 rounded-md border border-border bg-card hover:border-border-strong hover:shadow-2xs transition-all flex items-center justify-between group"
             >
               <div className="flex items-start gap-3 min-w-0 pr-2">
-                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-accent group-hover:text-primary flex-shrink-0 transition-colors">
+                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-accent group-hover:text-primary shrink-0 transition-colors">
                   <IconComponent className="w-4 h-4 stroke-[1.8]" />
                 </div>
                 <div className="min-w-0">
@@ -164,7 +164,7 @@ export default function AllToolsPage() {
                 </div>
               </div>
 
-              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
             </Link>
           );
         })}

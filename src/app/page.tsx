@@ -281,7 +281,7 @@ export default function HomePage() {
                       {/* File Name + Icon */}
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-6 h-6 rounded bg-secondary flex items-center justify-center text-primary flex-shrink-0">
+                          <div className="w-6 h-6 rounded bg-secondary flex items-center justify-center text-primary shrink-0">
                             <FileText className="w-3.5 h-3.5" />
                           </div>
                           <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate max-w-xs sm:max-w-md">

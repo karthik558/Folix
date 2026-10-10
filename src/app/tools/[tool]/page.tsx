@@ -321,7 +321,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             {/* Result Message */}
             {resultMsg && (
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-500" />
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-500" />
                 <span>{resultMsg}</span>
               </div>
             )}
