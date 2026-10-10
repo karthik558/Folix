@@ -1,0 +1,215 @@
+import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib';
+
+export interface ImageToPdfOptions {
+  pageSize?: 'A4' | 'Letter' | 'Fit';
+  margin?: number;
+}
+
+export async function imagesToPdf(
+  images: { dataUrl: string }[],
+  options: ImageToPdfOptions = {}
+): Promise<Uint8Array> {
+  const { pageSize = 'A4', margin = 20 } = options;
+  const pdfDoc = await PDFDocument.create();
+
+  for (const img of images) {
+    let embeddedImg;
+    if (img.dataUrl.startsWith('data:image/png')) {
+      embeddedImg = await pdfDoc.embedPng(img.dataUrl);
+    } else {
+      embeddedImg = await pdfDoc.embedJpg(img.dataUrl);
+    }
+
+    const imgWidth = embeddedImg.width;
+    const imgHeight = embeddedImg.height;
+
+    let targetWidth: number;
+    let targetHeight: number;
+
+    if (pageSize === 'Fit') {
+      targetWidth = imgWidth + margin * 2;
+      targetHeight = imgHeight + margin * 2;
+    } else if (pageSize === 'Letter') {
+      [targetWidth, targetHeight] = PageSizes.Letter;
+    } else {
+      [targetWidth, targetHeight] = PageSizes.A4;
+    }
+
+    const page = pdfDoc.addPage([targetWidth, targetHeight]);
+
+    // Calculate scaling to fit within margins while maintaining aspect ratio
+    const maxWidth = targetWidth - margin * 2;
+    const maxHeight = targetHeight - margin * 2;
+    const scale = Math.min(maxWidth / imgWidth, maxHeight / imgHeight, 1);
+
+    const drawWidth = imgWidth * scale;
+    const drawHeight = imgHeight * scale;
+
+    const x = (targetWidth - drawWidth) / 2;
+    const y = (targetHeight - drawHeight) / 2;
+
+    page.drawImage(embeddedImg, {
+      x,
+      y,
+      width: drawWidth,
+      height: drawHeight,
+    });
+  }
+
+  pdfDoc.setCreator('OpenPDF Studio');
+  return await pdfDoc.save();
+}
+
+export async function textToPdf(
+  textContent: string,
+  options: { title?: string; fontSize?: number } = {}
+): Promise<Uint8Array> {
+  const { title = 'Document', fontSize = 11 } = options;
+  const pdfDoc = await PDFDocument.create();
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  const [pageWidth, pageHeight] = PageSizes.A4;
+  const margin = 50;
+  const contentWidth = pageWidth - margin * 2;
+  const lineHeight = fontSize * 1.45;
+
+  let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+  let currentY = pageHeight - margin;
+
+  // Title
+  currentPage.drawText(title, {
+    x: margin,
+    y: currentY,
+    size: 20,
+    font: fontBold,
+    color: rgb(0.1, 0.1, 0.1),
+  });
+  currentY -= 35;
+
+  const lines = textContent.split('\n');
+
+  for (const rawLine of lines) {
+    // Word wrapping
+    const words = rawLine.split(' ');
+    let currentLineText = '';
+
+    for (let w = 0; w < words.length; w++) {
+      const testLine = currentLineText ? `${currentLineText} ${words[w]}` : words[w];
+      const testWidth = font.widthOfTextAtSize(testLine, fontSize);
+
+      if (testWidth > contentWidth && currentLineText) {
+        // Output wrapped line
+        if (currentY < margin + lineHeight) {
+          currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+          currentY = pageHeight - margin;
+        }
+
+        currentPage.drawText(currentLineText, {
+          x: margin,
+          y: currentY,
+          size: fontSize,
+          font,
+          color: rgb(0.15, 0.15, 0.15),
+        });
+        currentY -= lineHeight;
+        currentLineText = words[w];
+      } else {
+        currentLineText = testLine;
+      }
+    }
+
+    if (currentLineText || rawLine === '') {
+      if (currentY < margin + lineHeight) {
+        currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+        currentY = pageHeight - margin;
+      }
+
+      currentPage.drawText(currentLineText, {
+        x: margin,
+        y: currentY,
+        size: fontSize,
+        font,
+        color: rgb(0.15, 0.15, 0.15),
+      });
+      currentY -= lineHeight;
+    }
+  }
+
+  return await pdfDoc.save();
+}
+
+export async function csvToPdf(csvContent: string, title = 'Tabular Report'): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  const [pageHeight, pageWidth] = PageSizes.A4; // Landscape orientation
+  const page = pdfDoc.addPage([pageWidth, pageHeight]);
+
+  const margin = 40;
+  let currentY = pageHeight - margin;
+
+  page.drawText(title, {
+    x: margin,
+    y: currentY,
+    size: 18,
+    font: fontBold,
+    color: rgb(0.1, 0.1, 0.1),
+  });
+  currentY -= 30;
+
+  const rows = csvContent
+    .split('\n')
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .map((r) => r.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+
+  if (rows.length === 0) {
+    return await pdfDoc.save();
+  }
+
+  const colCount = Math.max(...rows.map((r) => r.length));
+  const colWidth = (pageWidth - margin * 2) / colCount;
+  const rowHeight = 22;
+
+  rows.forEach((row, rowIdx) => {
+    const isHeader = rowIdx === 0;
+
+    // Draw row background for header or zebra stripes
+    if (isHeader) {
+      page.drawRectangle({
+        x: margin,
+        y: currentY - 5,
+        width: pageWidth - margin * 2,
+        height: rowHeight,
+        color: rgb(0.92, 0.94, 0.98),
+      });
+    } else if (rowIdx % 2 === 0) {
+      page.drawRectangle({
+        x: margin,
+        y: currentY - 5,
+        width: pageWidth - margin * 2,
+        height: rowHeight,
+        color: rgb(0.98, 0.98, 0.99),
+      });
+    }
+
+    row.forEach((cell, colIdx) => {
+      const cellX = margin + colIdx * colWidth + 5;
+      const cellText = cell.length > 25 ? cell.substring(0, 22) + '...' : cell;
+
+      page.drawText(cellText, {
+        x: cellX,
+        y: currentY,
+        size: isHeader ? 10 : 9,
+        font: isHeader ? fontBold : font,
+        color: isHeader ? rgb(0.1, 0.1, 0.1) : rgb(0.25, 0.25, 0.25),
+      });
+    });
+
+    currentY -= rowHeight;
+  });
+
+  return await pdfDoc.save();
+}

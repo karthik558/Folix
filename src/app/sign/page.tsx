@@ -1,0 +1,346 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  PenTool,
+  ShieldCheck,
+  Download,
+  Key,
+  CheckCircle2,
+  Lock,
+  Layers,
+  Sparkles,
+} from 'lucide-react';
+import { DropZone } from '@/components/common/DropZone';
+import {
+  generateSelfSignedCertificate,
+  applyCryptographicSignature,
+  applyElectronicSignature,
+  computeDocumentDigestHex,
+} from '@/lib/pdf/sign';
+import { getPdfMetadata } from '@/lib/pdf/core';
+import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
+import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
+import confetti from 'canvas-confetti';
+
+export default function SignPage() {
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const [fileName, setFileName] = useState('Document.pdf');
+  const [activeTab, setActiveTab] = useState<'electronic' | 'crypto'>('crypto');
+
+  // Electronic Signature state
+  const [typedName, setTypedName] = useState('Jordan Lee');
+  const [signerReason, setSignerReason] = useState('Approved and verified');
+
+  // Cryptographic Signature state
+  const [commonName, setCommonName] = useState('Jordan Lee, Managing Director');
+  const [organization, setOrganization] = useState('Enterprise Solutions LLC');
+  const [country, setCountry] = useState('US');
+  const [cryptoReason, setCryptoReason] = useState('Cryptographic document authorization & integrity sealing');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [signedResult, setSignedResult] = useState<any | null>(null);
+
+  const handleFileSelect = async (files: File[]) => {
+    if (files.length === 0) return;
+    const file = files[0];
+    const bytes = await fileToUint8Array(file);
+    setPdfBytes(bytes);
+    setFileName(file.name);
+    setSignedResult(null);
+  };
+
+  // Cryptographic signing execution
+  const handleCryptographicSign = async () => {
+    if (!pdfBytes) return;
+    setIsProcessing(true);
+
+    try {
+      // 1. Generate local RSA 2048-bit certificate
+      const cert = generateSelfSignedCertificate(commonName, organization, country);
+
+      // 2. Compute SHA-256 hash and sign
+      const result = await applyCryptographicSignature(
+        pdfBytes,
+        cert.privateKeyPem,
+        cert.certificatePem,
+        {
+          signerName: commonName,
+          reason: cryptoReason,
+        }
+      );
+
+      setSignedResult(result);
+      setPdfBytes(result.signedBytes);
+
+      try {
+        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
+      } catch {}
+    } catch (err) {
+      console.error(err);
+      alert('Failed to cryptographically sign document');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Electronic signature execution
+  const handleElectronicSign = async () => {
+    if (!pdfBytes) return;
+    setIsProcessing(true);
+
+    try {
+      // Create cursive signature image on canvas
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 120;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.font = 'italic 44px cursive';
+        ctx.fillStyle = '#0f172a';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'center';
+        ctx.fillText(typedName, 200, 60);
+      }
+      const dataUrl = canvas.toDataURL('image/png');
+
+      const updated = await applyElectronicSignature(pdfBytes, {
+        id: `sig_${Date.now()}`,
+        pageIndex: 0,
+        x: 50,
+        y: 60,
+        width: 180,
+        height: 60,
+        dataUrl,
+        type: 'typed',
+        signerName: typedName,
+        timestamp: new Date().toLocaleDateString(),
+        reason: signerReason,
+      });
+
+      downloadUint8Array(updated, `signed_${fileName}`);
+      try {
+        confetti({ particleCount: 50, spread: 60, origin: { y: 0.8 } });
+      } catch {}
+    } catch (err) {
+      console.error(err);
+      alert('Failed to place electronic signature');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      {/* Header */}
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+          Digital Signatures & Certification
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Separate electronic signature and cryptographic digital signature workflows.
+          Zero private keys ever leave your device.
+        </p>
+      </div>
+
+      {!pdfBytes ? (
+        <DropZone
+          onFilesSelected={handleFileSelect}
+          title="Select a PDF to sign or certify"
+          subtitle="All hashing and RSA cryptography execute 100% locally in browser memory"
+        />
+      ) : (
+        <div className="bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="p-4 rounded-2xl bg-secondary/60 border border-border flex items-center justify-between text-xs">
+            <div>
+              <div className="font-semibold text-foreground">{fileName}</div>
+              <div className="text-muted-foreground">
+                Document SHA-256 Digest: {computeDocumentDigestHex(pdfBytes).substring(0, 28)}...
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setPdfBytes(null);
+                setSignedResult(null);
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground"
+            >
+              Change Document
+            </button>
+          </div>
+
+          {/* Workflow Toggle */}
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <button
+              onClick={() => setActiveTab('crypto')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+                activeTab === 'crypto'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/20'
+                  : 'bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>Cryptographic X.509 Certification (RSA 2048 + SHA-256)</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('electronic')}
+              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+                activeTab === 'electronic'
+                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/20'
+                  : 'bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <PenTool className="w-4 h-4" />
+              <span>Electronic Signature (Drawn / Typed)</span>
+            </button>
+          </div>
+
+          {/* Cryptographic Tab */}
+          {activeTab === 'crypto' && (
+            <div className="space-y-5">
+              <div className="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-300 flex items-start gap-3">
+                <Lock className="w-4 h-4 mt-0.5 text-indigo-500 flex-shrink-0" />
+                <p className="leading-relaxed">
+                  Standards-compliant digital signing: generates a local RSA 2048-bit keypair and self-signed X.509 certificate.
+                  Computes the cryptographic SHA-256 hash of your document and binds the digital seal onto the output.
+                </p>
+              </div>
+
+              {!signedResult ? (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="text-xs font-medium text-muted-foreground block mb-1">
+                      Certifying Signer Name
+                    </label>
+                    <input
+                      type="text"
+                      value={commonName}
+                      onChange={(e) => setCommonName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1">
+                    <label className="text-xs font-medium text-muted-foreground block mb-1">
+                      Organization
+                    </label>
+                    <input
+                      type="text"
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="text-xs font-medium text-muted-foreground block mb-1">
+                      Reason for Certification
+                    </label>
+                    <input
+                      type="text"
+                      value={cryptoReason}
+                      onChange={(e) => setCryptoReason(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <div className="col-span-2 pt-2">
+                    <button
+                      onClick={handleCryptographicSign}
+                      disabled={isProcessing}
+                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-md shadow-indigo-500/20 flex items-center gap-2 disabled:opacity-50"
+                    >
+                      <Key className="w-4 h-4" />
+                      <span>{isProcessing ? 'Generating RSA Seal...' : 'Sign & Certify PDF'}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-3">
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500 flex-shrink-0" />
+                    <div>
+                      <div className="font-semibold text-sm">Document Cryptographically Sealed</div>
+                      <div className="text-xs opacity-90">
+                        Visual certificate banner and SHA-256 cryptographic seal applied.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border border-border rounded-2xl p-4 bg-secondary/30 space-y-2 text-xs">
+                    <div className="flex items-center justify-between font-mono text-[11px] pb-2 border-b border-border">
+                      <span className="text-muted-foreground">Document SHA-256 Digest:</span>
+                      <span className="font-bold text-foreground">
+                        {signedResult.documentDigest}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-muted-foreground">Signer:</span>
+                      <span className="font-semibold text-foreground">{commonName}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-muted-foreground">Cert Fingerprint:</span>
+                      <span className="font-mono text-muted-foreground">
+                        {signedResult.certificateInfo.sha256Fingerprint}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => downloadUint8Array(signedResult.signedBytes, `certified_${fileName}`)}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Certified PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Electronic Signature Tab */}
+          {activeTab === 'electronic' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-xs font-medium text-muted-foreground block mb-1">
+                    Signer Full Name
+                  </label>
+                  <input
+                    type="text"
+                    value={typedName}
+                    onChange={(e) => setTypedName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="text-xs font-medium text-muted-foreground block mb-1">
+                    Reason / Role
+                  </label>
+                  <input
+                    type="text"
+                    value={signerReason}
+                    onChange={(e) => setSignerReason(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="p-6 border border-border rounded-2xl bg-white text-center shadow-inner">
+                <span className="text-3xl text-slate-900 italic font-serif">
+                  {typedName || 'Your Signature'}
+                </span>
+              </div>
+
+              <button
+                onClick={handleElectronicSign}
+                disabled={isProcessing}
+                className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-md shadow-blue-500/20 flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                <span>Place Electronic Signature & Download</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

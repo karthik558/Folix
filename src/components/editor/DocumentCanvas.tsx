@@ -1,0 +1,345 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { usePdfStore } from '@/store/pdfStore';
+import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
+import { Annotation, RedactionArea, FormFieldItem } from '@/types/pdf';
+import { Trash2, Move, AlertTriangle } from 'lucide-react';
+
+interface DocumentCanvasProps {
+  onCanvasReady?: () => void;
+}
+
+export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
+  const {
+    pdfBytes,
+    currentPage,
+    zoom,
+    rotation,
+    activeTool,
+    annotations,
+    addAnnotation,
+    deleteAnnotation,
+    redactions,
+    addRedaction,
+    deleteRedaction,
+    formFields,
+    signatures,
+    setThumbnailForPage,
+  } = usePdfStore();
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [pageSize, setPageSize] = useState<{ width: number; height: number }>({ width: 595, height: 842 });
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
+  const [currentBox, setCurrentBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const [pencilPoints, setPencilPoints] = useState<{ x: number; y: number }[]>([]);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+
+  const pageIndex = currentPage - 1;
+
+  // Render PDF page to canvas
+  useEffect(() => {
+    if (!pdfBytes || !canvasRef.current) return;
+
+    let isMounted = true;
+    const render = async () => {
+      try {
+        const dims = await renderPdfPageToCanvas(pdfBytes, pageIndex, canvasRef.current!, {
+          scale: zoom * 1.5,
+          rotation,
+        });
+
+        if (isMounted) {
+          setPageSize(dims);
+          // Generate thumbnail data URL
+          const thumbDataUrl = canvasRef.current!.toDataURL('image/jpeg', 0.5);
+          setThumbnailForPage(pageIndex, thumbDataUrl);
+          if (onCanvasReady) onCanvasReady();
+        }
+      } catch (err) {
+        console.error('Error rendering page:', err);
+      }
+    };
+
+    render();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [pdfBytes, pageIndex, zoom, rotation, setThumbnailForPage, onCanvasReady]);
+
+  // Handle overlay interactions
+  const getCoordinates = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!containerRef.current) return { x: 0, y: 0 };
+    const rect = containerRef.current.getBoundingClientRect();
+    const clientX = e.clientX - rect.left;
+    const clientY = e.clientY - rect.top;
+
+    // Normalizing relative to standard 1.0 zoom (scaling factor)
+    const scaleFactor = (zoom * 1.5);
+    return {
+      x: Math.round(clientX / (scaleFactor / 1.5)),
+      y: Math.round(clientY / (scaleFactor / 1.5)),
+    };
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (activeTool === 'select') return;
+    const coords = getCoordinates(e);
+    setIsDrawing(true);
+    setStartPoint(coords);
+
+    if (activeTool === 'draw') {
+      setPencilPoints([coords]);
+    } else if (activeTool === 'text') {
+      // Place a new text box
+      const newId = `text_${Date.now()}`;
+      addAnnotation({
+        id: newId,
+        pageIndex,
+        type: 'text',
+        x: coords.x,
+        y: coords.y,
+        width: 180,
+        height: 36,
+        text: 'Type text here...',
+        fontSize: 14,
+        color: '#000000',
+      });
+      setSelectedItemId(newId);
+      setIsDrawing(false);
+    } else if (activeTool === 'form') {
+      // Place a new interactive text form field
+      const newId = `field_${Date.now()}`;
+      addAnnotation({
+        id: newId,
+        pageIndex,
+        type: 'rectangle',
+        x: coords.x,
+        y: coords.y,
+        width: 160,
+        height: 28,
+        color: '#2563eb',
+        fillColor: '#eff6ff',
+        strokeWidth: 1.5,
+      });
+      setIsDrawing(false);
+    }
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDrawing || !startPoint) return;
+    const coords = getCoordinates(e);
+
+    if (activeTool === 'draw') {
+      setPencilPoints((prev) => [...prev, coords]);
+    } else if (activeTool === 'highlight' || activeTool === 'rectangle' || activeTool === 'redact') {
+      const x = Math.min(startPoint.x, coords.x);
+      const y = Math.min(startPoint.y, coords.y);
+      const width = Math.abs(coords.x - startPoint.x);
+      const height = Math.abs(coords.y - startPoint.y);
+      setCurrentBox({ x, y, width, height });
+    }
+  };
+
+  const handleMouseUp = () => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+
+    if (currentBox && currentBox.width > 5 && currentBox.height > 5) {
+      if (activeTool === 'highlight') {
+        addAnnotation({
+          id: `hl_${Date.now()}`,
+          pageIndex,
+          type: 'highlight',
+          x: currentBox.x,
+          y: currentBox.y,
+          width: currentBox.width,
+          height: currentBox.height,
+          color: '#fef08a',
+          opacity: 0.45,
+        });
+      } else if (activeTool === 'rectangle') {
+        addAnnotation({
+          id: `rect_${Date.now()}`,
+          pageIndex,
+          type: 'rectangle',
+          x: currentBox.x,
+          y: currentBox.y,
+          width: currentBox.width,
+          height: currentBox.height,
+          color: '#2563eb',
+          strokeWidth: 2,
+        });
+      } else if (activeTool === 'redact') {
+        addRedaction({
+          id: `redact_${Date.now()}`,
+          pageIndex,
+          x: currentBox.x,
+          y: currentBox.y,
+          width: currentBox.width,
+          height: currentBox.height,
+          reason: 'Permanent Redaction',
+        });
+      }
+    }
+
+    setCurrentBox(null);
+    setStartPoint(null);
+    setPencilPoints([]);
+  };
+
+  // Filter items for current page
+  const pageAnnotations = annotations.filter((a) => a.pageIndex === pageIndex);
+  const pageRedactions = redactions.filter((r) => r.pageIndex === pageIndex);
+  const pageSignatures = signatures.filter((s) => s.pageIndex === pageIndex);
+
+  return (
+    <div className="flex-1 overflow-auto canvas-bg p-8 flex items-center justify-center relative min-h-full">
+      <div
+        ref={containerRef}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        style={{
+          width: pageSize.width,
+          height: pageSize.height,
+        }}
+        className="relative bg-white shadow-2xl rounded-sm border border-slate-300 dark:border-slate-800 select-none overflow-hidden"
+      >
+        {/* PDF Render Canvas */}
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+
+        {/* Annotations Overlay Layer */}
+        <div className="absolute inset-0 w-full h-full pointer-events-auto">
+          {/* Active Drawing Box Preview */}
+          {currentBox && (
+            <div
+              style={{
+                left: currentBox.x,
+                top: currentBox.y,
+                width: currentBox.width,
+                height: currentBox.height,
+              }}
+              className={`absolute border-2 pointer-events-none ${
+                activeTool === 'redact'
+                  ? 'border-red-600 bg-red-600/30'
+                  : activeTool === 'highlight'
+                  ? 'border-yellow-400 bg-yellow-300/40'
+                  : 'border-blue-600 bg-blue-500/20'
+              }`}
+            />
+          )}
+
+          {/* Rendered Annotations */}
+          {pageAnnotations.map((ann) => {
+            const isSelected = selectedItemId === ann.id;
+            return (
+              <div
+                key={ann.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedItemId(ann.id);
+                }}
+                style={{
+                  left: ann.x,
+                  top: ann.y,
+                  width: ann.width,
+                  height: ann.height,
+                  backgroundColor: ann.fillColor || (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : undefined),
+                  borderColor: ann.color || '#2563eb',
+                  borderWidth: ann.type === 'rectangle' ? ann.strokeWidth || 2 : undefined,
+                }}
+                className={`absolute group cursor-move ${
+                  isSelected ? 'ring-2 ring-blue-500 ring-offset-1' : ''
+                }`}
+              >
+                {ann.type === 'text' && (
+                  <input
+                    type="text"
+                    defaultValue={ann.text}
+                    onChange={(e) => {
+                      ann.text = e.target.value;
+                    }}
+                    style={{ fontSize: ann.fontSize || 14, color: ann.color || '#000000' }}
+                    className="w-full h-full bg-transparent border-none outline-none px-1 font-sans"
+                  />
+                )}
+
+                {/* Delete button on selection */}
+                {isSelected && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteAnnotation(ann.id);
+                      setSelectedItemId(null);
+                    }}
+                    className="absolute -top-3 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700"
+                    title="Delete Annotation"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Rendered Redactions (Marked for permanent destruction) */}
+          {pageRedactions.map((redact) => (
+            <div
+              key={redact.id}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedItemId(redact.id);
+              }}
+              style={{
+                left: redact.x,
+                top: redact.y,
+                width: redact.width,
+                height: redact.height,
+              }}
+              className="absolute bg-black text-white border-2 border-red-500/80 flex items-center justify-between px-2 cursor-pointer group shadow-lg"
+              title="Marked for True Redaction: Will be permanently sanitized on export"
+            >
+              <div className="flex items-center gap-1 text-[10px] text-red-400 font-mono font-bold tracking-wider">
+                <AlertTriangle className="w-3 h-3 text-red-500" />
+                <span>REDACT</span>
+              </div>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  deleteRedaction(redact.id);
+                }}
+                className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-red-400"
+                title="Cancel Redaction"
+              >
+                <Trash2 className="w-3 h-3" />
+              </button>
+            </div>
+          ))}
+
+          {/* Rendered Signatures */}
+          {pageSignatures.map((sig) => (
+            <div
+              key={sig.id}
+              style={{
+                left: sig.x,
+                top: sig.y,
+                width: sig.width,
+                height: sig.height,
+              }}
+              className="absolute group border border-dashed border-blue-400/60 p-1 bg-white/40 backdrop-blur-[2px] rounded"
+            >
+              <img src={sig.dataUrl} alt="Signature" className="w-full h-full object-contain" />
+              <div className="absolute -bottom-4 left-0 text-[9px] text-slate-600 font-mono bg-white/90 px-1 rounded shadow-sm border border-slate-200">
+                {sig.signerName} ({sig.timestamp})
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

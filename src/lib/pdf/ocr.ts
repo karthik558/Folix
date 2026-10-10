@@ -1,0 +1,104 @@
+import { createWorker } from 'tesseract.js';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+
+export interface OcrWord {
+  text: string;
+  confidence: number;
+  bbox: {
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+  };
+}
+
+export interface OcrResult {
+  text: string;
+  confidence: number;
+  words: OcrWord[];
+}
+
+/**
+ * Perform client-side Optical Character Recognition on an image data URL or canvas.
+ */
+export async function recognizeImageText(
+  imageSource: string | HTMLCanvasElement,
+  language: string = 'eng',
+  onProgress?: (progress: number, status: string) => void
+): Promise<OcrResult> {
+  const worker = await createWorker(language, 1, {
+    logger: (m) => {
+      if (m.status === 'recognizing text' && onProgress) {
+        onProgress(Math.round(m.progress * 100), m.status);
+      }
+    },
+  });
+
+  const ret = await worker.recognize(imageSource);
+  await worker.terminate();
+
+  const words: OcrWord[] = [];
+  const pageData = ret.data as any;
+  if (pageData && pageData.words) {
+    for (const w of pageData.words) {
+      words.push({
+        text: w.text,
+        confidence: w.confidence,
+        bbox: {
+          x0: w.bbox.x0,
+          y0: w.bbox.y0,
+          x1: w.bbox.x1,
+          y1: w.bbox.y1,
+        },
+      });
+    }
+  }
+
+  return {
+    text: ret.data.text,
+    confidence: ret.data.confidence,
+    words,
+  };
+}
+
+/**
+ * Embeds OCR recognized text as an invisible selectable text layer into a PDF page.
+ * Creates a true Searchable PDF.
+ */
+export async function embedSearchableTextLayer(
+  pdfBytes: Uint8Array,
+  pageIndex: number,
+  ocrWords: OcrWord[],
+  canvasWidth: number,
+  canvasHeight: number
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const page = pdfDoc.getPage(pageIndex);
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const { width: pdfWidth, height: pdfHeight } = page.getSize();
+
+  const scaleX = pdfWidth / canvasWidth;
+  const scaleY = pdfHeight / canvasHeight;
+
+  for (const word of ocrWords) {
+    if (!word.text || word.text.trim() === '') continue;
+
+    const x = word.bbox.x0 * scaleX;
+    const yFromTop = word.bbox.y1 * scaleY;
+    const pdfY = pdfHeight - yFromTop;
+    const boxHeight = (word.bbox.y1 - word.bbox.y0) * scaleY;
+    const fontSize = Math.max(6, Math.min(boxHeight * 0.9, 24));
+
+    // Draw with opacity 0 (invisible selectable text layer)
+    page.drawText(word.text, {
+      x,
+      y: pdfY,
+      size: fontSize,
+      font,
+      color: rgb(0, 0, 0),
+      opacity: 0,
+    });
+  }
+
+  return await pdfDoc.save();
+}

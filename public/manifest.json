@@ -1,0 +1,17 @@
+{
+  "name": "OpenPDF Studio",
+  "short_name": "OpenPDF",
+  "description": "Professional, Privacy-First PDF Productivity Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ],
+  "categories": ["productivity", "utilities", "business"]
+}

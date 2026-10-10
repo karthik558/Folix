@@ -1,0 +1,239 @@
+import {
+  PDFDocument,
+  rgb,
+  StandardFonts,
+  degrees,
+  RGB,
+} from 'pdf-lib';
+import { Annotation } from '@/types/pdf';
+
+function hexToRgb(hex: string): RGB {
+  const cleanHex = hex.replace('#', '');
+  if (cleanHex.length === 3) {
+    const r = parseInt(cleanHex[0] + cleanHex[0], 16) / 255;
+    const g = parseInt(cleanHex[1] + cleanHex[1], 16) / 255;
+    const b = parseInt(cleanHex[2] + cleanHex[2], 16) / 255;
+    return rgb(r, g, b);
+  }
+  const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
+  const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
+  const b = parseInt(cleanHex.substring(4, 6), 16) / 255;
+  return rgb(r || 0, g || 0, b || 0);
+}
+
+export interface WatermarkOptions {
+  text: string;
+  fontSize?: number;
+  opacity?: number;
+  rotationDegrees?: number;
+  colorHex?: string;
+}
+
+export async function addWatermark(
+  pdfBytes: Uint8Array,
+  options: WatermarkOptions
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const pages = pdfDoc.getPages();
+
+  const {
+    text,
+    fontSize = 54,
+    opacity = 0.25,
+    rotationDegrees = 45,
+    colorHex = '#ff0000',
+  } = options;
+
+  const color = hexToRgb(colorHex);
+
+  for (const page of pages) {
+    const { width, height } = page.getSize();
+    const textWidth = font.widthOfTextAtSize(text, fontSize);
+    const textHeight = font.heightAtSize(fontSize);
+
+    // Center watermark on page
+    const x = (width - textWidth * Math.cos((rotationDegrees * Math.PI) / 180)) / 2;
+    const y = (height - textHeight * Math.sin((rotationDegrees * Math.PI) / 180)) / 2;
+
+    page.drawText(text, {
+      x,
+      y,
+      size: fontSize,
+      font,
+      color,
+      opacity,
+      rotate: degrees(rotationDegrees),
+    });
+  }
+
+  return await pdfDoc.save();
+}
+
+export interface PageNumberOptions {
+  position?: 'bottom-center' | 'bottom-right' | 'bottom-left' | 'top-center' | 'top-right' | 'top-left';
+  format?: 'number' | 'page_of_total' | 'page_x';
+  fontSize?: number;
+  colorHex?: string;
+  startPage?: number;
+}
+
+export async function addPageNumbers(
+  pdfBytes: Uint8Array,
+  options: PageNumberOptions = {}
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const pages = pdfDoc.getPages();
+  const total = pages.length;
+
+  const {
+    position = 'bottom-center',
+    format = 'page_of_total',
+    fontSize = 10,
+    colorHex = '#64748b',
+    startPage = 1,
+  } = options;
+
+  const color = hexToRgb(colorHex);
+  const margin = 30;
+
+  for (let i = 0; i < total; i++) {
+    const pageNum = i + startPage;
+    let label = `${pageNum}`;
+    if (format === 'page_of_total') {
+      label = `Page ${pageNum} of ${total}`;
+    } else if (format === 'page_x') {
+      label = `Page ${pageNum}`;
+    }
+
+    const page = pages[i];
+    const { width, height } = page.getSize();
+    const textWidth = font.widthOfTextAtSize(label, fontSize);
+
+    let x = (width - textWidth) / 2;
+    let y = margin;
+
+    if (position === 'bottom-left') x = margin;
+    else if (position === 'bottom-right') x = width - textWidth - margin;
+    else if (position === 'top-left') {
+      x = margin;
+      y = height - margin;
+    } else if (position === 'top-center') {
+      x = (width - textWidth) / 2;
+      y = height - margin;
+    } else if (position === 'top-right') {
+      x = width - textWidth - margin;
+      y = height - margin;
+    }
+
+    page.drawText(label, {
+      x,
+      y,
+      size: fontSize,
+      font,
+      color,
+    });
+  }
+
+  return await pdfDoc.save();
+}
+
+/**
+ * Apply a list of user canvas annotations onto the PDF document.
+ */
+export async function applyAnnotationsToPdf(
+  pdfBytes: Uint8Array,
+  annotations: Annotation[]
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const pages = pdfDoc.getPages();
+
+  for (const ann of annotations) {
+    if (ann.pageIndex < 0 || ann.pageIndex >= pages.length) continue;
+    const page = pages[ann.pageIndex];
+    const pageHeight = page.getHeight();
+
+    // Convert screen coordinates (top-left origin) to PDF coordinates (bottom-left origin)
+    const pdfY = pageHeight - ann.y - ann.height;
+
+    if (ann.type === 'text' && ann.text) {
+      const font = ann.fontFamily === 'bold' ? fontBold : fontRegular;
+      const fontSize = ann.fontSize || 14;
+      const color = hexToRgb(ann.color || '#000000');
+
+      if (ann.fillColor) {
+        page.drawRectangle({
+          x: ann.x,
+          y: pdfY,
+          width: ann.width,
+          height: ann.height,
+          color: hexToRgb(ann.fillColor),
+          opacity: ann.opacity ?? 1,
+        });
+      }
+
+      page.drawText(ann.text, {
+        x: ann.x + 4,
+        y: pdfY + ann.height - fontSize - 2,
+        size: fontSize,
+        font,
+        color,
+        opacity: ann.opacity ?? 1,
+      });
+    } else if (ann.type === 'highlight') {
+      page.drawRectangle({
+        x: ann.x,
+        y: pdfY,
+        width: ann.width,
+        height: ann.height,
+        color: hexToRgb(ann.color || '#fef08a'),
+        opacity: ann.opacity ?? 0.45,
+      });
+    } else if (ann.type === 'rectangle') {
+      page.drawRectangle({
+        x: ann.x,
+        y: pdfY,
+        width: ann.width,
+        height: ann.height,
+        borderColor: hexToRgb(ann.color || '#2563eb'),
+        borderWidth: ann.strokeWidth || 2,
+        color: ann.fillColor ? hexToRgb(ann.fillColor) : undefined,
+        opacity: ann.opacity ?? 1,
+      });
+    } else if (ann.type === 'image' && ann.imageDataUrl) {
+      try {
+        let embeddedImage;
+        if (ann.imageDataUrl.startsWith('data:image/png')) {
+          embeddedImage = await pdfDoc.embedPng(ann.imageDataUrl);
+        } else {
+          embeddedImage = await pdfDoc.embedJpg(ann.imageDataUrl);
+        }
+        page.drawImage(embeddedImage, {
+          x: ann.x,
+          y: pdfY,
+          width: ann.width,
+          height: ann.height,
+        });
+      } catch (err) {
+        console.warn('Failed to embed image annotation:', err);
+      }
+    } else if (ann.type === 'signature' && ann.imageDataUrl) {
+      try {
+        const embeddedImage = await pdfDoc.embedPng(ann.imageDataUrl);
+        page.drawImage(embeddedImage, {
+          x: ann.x,
+          y: pdfY,
+          width: ann.width,
+          height: ann.height,
+        });
+      } catch (err) {
+        console.warn('Failed to embed signature annotation:', err);
+      }
+    }
+  }
+
+  return await pdfDoc.save();
+}
