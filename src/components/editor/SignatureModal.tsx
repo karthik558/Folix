@@ -243,11 +243,11 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                     title="Black ink"
                   />
                   <button
-                    onClick={() => setStrokeColor('#C8694B')}
+                    onClick={() => setStrokeColor('#F05724')}
                     className={`w-5 h-5 rounded-full bg-primary border ${
-                      strokeColor === '#C8694B' ? 'ring-2 ring-primary' : ''
+                      strokeColor === '#F05724' ? 'ring-2 ring-primary' : ''
                     }`}
-                    title="Terracotta ink"
+                    title="Folix Vermilion ink"
                   />
                 </div>
               </div>

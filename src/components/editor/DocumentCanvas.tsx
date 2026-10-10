@@ -128,8 +128,8 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         y: coords.y,
         width: 160,
         height: 28,
-        color: '#C8694B',
-        fillColor: 'rgba(200, 105, 75, 0.1)',
+        color: '#F05724',
+        fillColor: 'rgba(240, 87, 36, 0.1)',
         strokeWidth: 1.5,
       });
       setIsDrawing(false);
@@ -177,7 +177,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           y: currentBox.y,
           width: currentBox.width,
           height: currentBox.height,
-          color: '#C8694B',
+          color: '#F05724',
           strokeWidth: 2,
         });
       } else if (activeTool === 'redact') {
@@ -256,7 +256,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   width: ann.width,
                   height: ann.height,
                   backgroundColor: ann.fillColor || (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : undefined),
-                  borderColor: ann.color || '#C8694B',
+                  borderColor: ann.color || '#F05724',
                   borderWidth: ann.type === 'rectangle' ? ann.strokeWidth || 2 : undefined,
                 }}
                 className={`absolute group cursor-move ${

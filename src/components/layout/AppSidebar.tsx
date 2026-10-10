@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -50,8 +51,15 @@ export function AppSidebar() {
       {/* Brand Header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-border">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
-            <FileText className="w-4 h-4 stroke-2" />
+          <div className="w-7 h-7 rounded-lg overflow-hidden flex items-center justify-center transition-transform group-hover:scale-105 shadow-xs">
+            <Image
+              src="/icon.png"
+              alt="Folix logo"
+              width={28}
+              height={28}
+              className="w-full h-full object-contain"
+              priority
+            />
           </div>
           <span className="font-semibold text-sm tracking-tight text-foreground">
             Folix

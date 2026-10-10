@@ -39,25 +39,25 @@
     --popover: #FFFFFF;
     --popover-foreground: #22211E;
     
-    /* Terracotta Accent */
-    --primary: #C8694B;
+    /* Folix Brand Accent (Vibrant Warm Coral Vermilion derived from Brand Icon) */
+    --primary: #F05724;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #B3583C;
-    --primary-subtle: #F6EAE4;
+    --primary-hover: #D84514;
+    --primary-subtle: #FFF1EA;
     
     --secondary: #EFECE5;
     --secondary-foreground: #22211E;
     --muted: #E8E5DD;
     --muted-foreground: #6C6860;
-    --accent: #F6EAE4;
-    --accent-foreground: #C8694B;
+    --accent: #FFF1EA;
+    --accent-foreground: #F05724;
     
     --destructive: #B6473F;
     --destructive-foreground: #FFFFFF;
     --border: #E6E3DB;
     --border-strong: #D5D1C7;
     --input: #E6E3DB;
-    --ring: #C8694B;
+    --ring: #F05724;
     --radius: 0.375rem; /* 6px */
   }
 
@@ -72,25 +72,25 @@
     --popover: #343330;
     --popover-foreground: #EDEBE6;
     
-    /* Terracotta Accent in Dark */
-    --primary: #D97757;
+    /* Folix Brand Accent in Dark (Luminous Vermilion Coral) */
+    --primary: #FA6733;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #E58869;
-    --primary-subtle: #3F3530;
+    --primary-hover: #FB7B4B;
+    --primary-subtle: #3E241A;
     
     --secondary: #3D3C38;
     --secondary-foreground: #EDEBE6;
     --muted: #45443F;
     --muted-foreground: #A6A399;
-    --accent: #3F3530;
-    --accent-foreground: #E58869;
+    --accent: #3E241A;
+    --accent-foreground: #FB7B4B;
     
     --destructive: #D9534F;
     --destructive-foreground: #FFFFFF;
     --border: #3A3935;
     --border-strong: #4A4944;
     --input: #3A3935;
-    --ring: #D97757;
+    --ring: #FA6733;
   }
 }
 
