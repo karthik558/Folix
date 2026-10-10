@@ -16,6 +16,11 @@ import {
   Plus,
   Search,
   FolderOpen,
+  Presentation,
+  Table,
+  ScanText,
+  Lock,
+  ArrowRight,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { usePdfStore } from '@/store/pdfStore';
@@ -38,6 +43,26 @@ export default function HomePage() {
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
+    const name = file.name.toLowerCase();
+
+    // Universal file format router
+    if (name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.md')) {
+      router.push('/word');
+      return;
+    }
+    if (name.endsWith('.pptx') || name.endsWith('.ppt')) {
+      router.push('/powerpoint');
+      return;
+    }
+    if (name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')) {
+      router.push('/excel');
+      return;
+    }
+    if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp')) {
+      router.push('/ocr');
+      return;
+    }
+
     const bytes = await fileToUint8Array(file);
     await loadDocument(bytes, file.name);
 
@@ -67,43 +92,83 @@ export default function HomePage() {
     router.push('/editor');
   };
 
-  // Quick Tools: Clean, professional, minimal tiles
-  const quickTools = [
+  // Flagship Office Applications
+  const officeSuites = [
     {
-      title: 'Edit PDF',
-      description: 'Add text, images & markup',
+      title: 'Word Processor',
+      subtitle: 'Documents, letters, proposals & OpenXML .docx',
+      href: '/word',
+      icon: FileText,
+      badge: 'Word (DOCX)',
+      badgeColor: 'text-blue-500 bg-blue-500/10',
+      accentColor: 'border-l-4 border-l-blue-500',
+    },
+    {
+      title: 'PowerPoint Slides',
+      subtitle: '16:9 widescreen keynote decks & presentation mode',
+      href: '/powerpoint',
+      icon: Presentation,
+      badge: 'Slides (PPTX)',
+      badgeColor: 'text-orange-500 bg-orange-500/10',
+      accentColor: 'border-l-4 border-l-orange-500',
+    },
+    {
+      title: 'Excel Spreadsheets',
+      subtitle: 'Formulas, financial ledgers, grids & .xlsx reports',
+      href: '/excel',
+      icon: Table,
+      badge: 'Excel (XLSX)',
+      badgeColor: 'text-emerald-500 bg-emerald-500/10',
+      accentColor: 'border-l-4 border-l-emerald-500',
+    },
+    {
+      title: 'PDF Studio',
+      subtitle: 'Desktop PDF editor, annotations, stamps & true redactions',
       href: '/editor',
       icon: PenLine,
+      badge: 'PDF Editor',
+      badgeColor: 'text-primary bg-accent',
+      accentColor: 'border-l-4 border-l-primary',
+    },
+  ];
+
+  // Quick Tools
+  const quickTools = [
+    {
+      title: 'Universal Converter',
+      description: 'Word, Excel, PPT, Images & PDF',
+      href: '/convert',
+      icon: Repeat,
+    },
+    {
+      title: 'OCR Image Scanner',
+      description: 'Extract text & make searchable PDFs',
+      href: '/ocr',
+      icon: ScanText,
     },
     {
       title: 'Combine Files',
-      description: 'Merge multiple documents',
+      description: 'Merge multiple documents into one',
       href: '/tools/merge-pdf',
       icon: Files,
     },
     {
       title: 'Organize Pages',
-      description: 'Reorder, rotate & extract',
+      description: 'Reorder, rotate & extract pages',
       href: '/organize',
       icon: Layers,
     },
     {
-      title: 'Convert PDF',
-      description: 'Word, Excel, Images & more',
-      href: '/convert',
-      icon: Repeat,
-    },
-    {
-      title: 'Compress PDF',
-      description: 'Optimize file size instantly',
-      href: '/tools/compress-pdf',
-      icon: Minimize2,
-    },
-    {
-      title: 'Fill & Sign',
-      description: 'Sign and complete forms',
+      title: 'Sign & Fill',
+      description: 'Digital certificates & signatures',
       href: '/sign',
       icon: PenTool,
+    },
+    {
+      title: 'Protect & Lock',
+      description: 'Password locks & integrity seals',
+      href: '/tools/protect-pdf',
+      icon: Lock,
     },
   ];
 
@@ -114,47 +179,99 @@ export default function HomePage() {
     : [];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
-      {/* Top Workspace Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 text-foreground">
+      {/* Top Workspace Hero Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-border">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-            Your documents
+          <div className="flex items-center gap-2 mb-1">
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-accent text-primary border border-border">
+              All-in-One Office Suite
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Folix Office & Document Studio
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Edit, convert, organize, sign and secure your PDF files in one place.
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1 max-w-2xl">
+            Create, edit, calculate, present, and convert Microsoft Word, PowerPoint, Excel, and PDF files directly in your browser with zero data retention.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label className="cursor-pointer px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors">
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>Open PDF</span>
-            <input
-              type="file"
-              accept=".pdf"
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files) handleFilesSelected(Array.from(e.target.files));
-              }}
-            />
-          </label>
-
-          <button
-            onClick={handleCreateNewDoc}
-            className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary text-foreground text-xs font-medium border border-border transition-colors flex items-center gap-1.5 shadow-2xs"
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/word"
+            className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors flex items-center gap-1.5 shadow-2xs"
           >
-            <Plus className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Create PDF</span>
-          </button>
+            <FileText className="w-3.5 h-3.5 text-blue-500" />
+            <span>New Doc</span>
+          </Link>
+          <Link
+            href="/powerpoint"
+            className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors flex items-center gap-1.5 shadow-2xs"
+          >
+            <Presentation className="w-3.5 h-3.5 text-orange-500" />
+            <span>New Slides</span>
+          </Link>
+          <Link
+            href="/excel"
+            className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors flex items-center gap-1.5 shadow-2xs"
+          >
+            <Table className="w-3.5 h-3.5 text-emerald-500" />
+            <span>New Sheet</span>
+          </Link>
         </div>
       </div>
 
-      {/* Quick Tools Grid: Clean, restrained, no heavy borders */}
-      <div className="space-y-2.5">
+      {/* 4 Flagship Office Applications Cards */}
+      <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            Quick Tools
+            Core Office Applications
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {officeSuites.map((app) => {
+            const Icon = app.icon;
+            return (
+              <Link
+                key={app.title}
+                href={app.href}
+                className={`p-4 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-md transition-all flex flex-col justify-between gap-4 group ${app.accentColor}`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="w-9 h-9 rounded-lg bg-secondary flex items-center justify-center text-foreground group-hover:bg-accent group-hover:text-primary transition-colors">
+                      <Icon className="w-4 h-4 stroke-[2]" />
+                    </div>
+                    <span className={`text-[10px] px-2 py-0.5 rounded font-mono font-semibold ${app.badgeColor}`}>
+                      {app.badge}
+                    </span>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {app.title}
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+                      {app.subtitle}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center text-xs font-medium text-primary gap-1 group-hover:translate-x-1 transition-transform">
+                  <span>Open Application</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Quick Tools & Conversions */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Tools & Conversion Engines
           </h2>
           <Link
             href="/tools"
@@ -190,11 +307,13 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* File DropZone: Directly rendered without redundant outer border wrapper */}
+      {/* Universal Drag & Drop Zone */}
       <DropZone
         onFilesSelected={handleFilesSelected}
-        title="Drag and drop a PDF file here to open"
-        subtitle="Runs 100% locally in your browser with zero server upload"
+        accept=".docx,.doc,.xlsx,.xls,.pptx,.ppt,.pdf,.png,.jpg,.jpeg,.webp,.csv,.txt"
+        title="Drop any document, spreadsheet, presentation, image, or PDF here"
+        subtitle="Word (.docx), Excel (.xlsx), PowerPoint (.pptx), Images, and PDF files automatically open in their native editor"
+        buttonText="Open Any Document File"
         compact={true}
       />
 

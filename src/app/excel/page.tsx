@@ -1,0 +1,440 @@
+'use client';
+
+import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  Table,
+  Download,
+  Upload,
+  Plus,
+  Trash2,
+  Calculator,
+  ArrowLeft,
+  FileSpreadsheet,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  DollarSign,
+  Percent,
+} from 'lucide-react';
+import {
+  GridData,
+  CellValue,
+  parseCellRef,
+  toCellRef,
+  evaluateFormula,
+  exportToXlsx,
+  importFromXlsx,
+  convertSheetToPdfReport,
+} from '@/lib/office/sheets';
+import { downloadUint8Array, downloadBlob } from '@/lib/utils';
+
+export default function ExcelSpreadsheetPage() {
+  const [sheetTitle, setSheetTitle] = useState('Financial_Ledger');
+  const [rows, setRows] = useState(16);
+  const [cols, setCols] = useState(8);
+  const [activeCellRef, setActiveCellRef] = useState('A1');
+  const [formulaInput, setFormulaInput] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Initialize sample spreadsheet with realistic financial data
+  const [grid, setGrid] = useState<GridData>(() => {
+    const initial: GridData = {
+      A1: { value: 'Item Description', computed: 'Item Description', style: { bold: true } },
+      B1: { value: 'Quarter 1 ($)', computed: 'Quarter 1 ($)', style: { bold: true, align: 'right' } },
+      C1: { value: 'Quarter 2 ($)', computed: 'Quarter 2 ($)', style: { bold: true, align: 'right' } },
+      D1: { value: 'Quarter 3 ($)', computed: 'Quarter 3 ($)', style: { bold: true, align: 'right' } },
+      E1: { value: 'Total ($)', computed: 'Total ($)', style: { bold: true, align: 'right' } },
+
+      A2: { value: 'Enterprise Software', computed: 'Enterprise Software' },
+      B2: { value: '14200', computed: '14200', style: { align: 'right' } },
+      C2: { value: '18500', computed: '18500', style: { align: 'right' } },
+      D2: { value: '21000', computed: '21000', style: { align: 'right' } },
+      E2: { value: '=SUM(B2:D2)', computed: '53700', style: { align: 'right', bold: true } },
+
+      A3: { value: 'Infrastructure & Cloud', computed: 'Infrastructure & Cloud' },
+      B3: { value: '6200', computed: '6200', style: { align: 'right' } },
+      C3: { value: '5900', computed: '5900', style: { align: 'right' } },
+      D3: { value: '6400', computed: '6400', style: { align: 'right' } },
+      E3: { value: '=SUM(B3:D3)', computed: '18500', style: { align: 'right', bold: true } },
+
+      A4: { value: 'Consulting & Services', computed: 'Consulting & Services' },
+      B4: { value: '8500', computed: '8500', style: { align: 'right' } },
+      C4: { value: '9200', computed: '9200', style: { align: 'right' } },
+      D4: { value: '11000', computed: '11000', style: { align: 'right' } },
+      E4: { value: '=SUM(B4:D4)', computed: '28700', style: { align: 'right', bold: true } },
+
+      A5: { value: 'Total Revenue', computed: 'Total Revenue', style: { bold: true } },
+      B5: { value: '=SUM(B2:B4)', computed: '28900', style: { align: 'right', bold: true } },
+      C5: { value: '=SUM(C2:C4)', computed: '33600', style: { align: 'right', bold: true } },
+      D5: { value: '=SUM(D2:D4)', computed: '38400', style: { align: 'right', bold: true } },
+      E5: { value: '=SUM(E2:E4)', computed: '100900', style: { align: 'right', bold: true } },
+    };
+    return initial;
+  });
+
+  // Re-evaluate formulas whenever grid changes
+  const recomputeGrid = (currentGrid: GridData): GridData => {
+    const next: GridData = { ...currentGrid };
+    Object.keys(next).forEach((key) => {
+      const cell = next[key];
+      if (cell && cell.value && cell.value.startsWith('=')) {
+        cell.computed = evaluateFormula(cell.value, next);
+      } else if (cell) {
+        cell.computed = cell.value;
+      }
+    });
+    return next;
+  };
+
+  const handleCellChange = (ref: string, val: string) => {
+    const existing = grid[ref] || { value: '' };
+    const updated = {
+      ...grid,
+      [ref]: {
+        ...existing,
+        value: val,
+        computed: val.startsWith('=') ? evaluateFormula(val, grid) : val,
+      },
+    };
+    setGrid(recomputeGrid(updated));
+    setFormulaInput(val);
+  };
+
+  const handleSelectCell = (ref: string) => {
+    setActiveCellRef(ref);
+    const cell = grid[ref];
+    setFormulaInput(cell ? cell.value : '');
+  };
+
+  const handleFormatActiveCell = (stylePatch: Partial<CellValue['style']>) => {
+    const cell = grid[activeCellRef] || { value: '', computed: '' };
+    const updated = {
+      ...grid,
+      [activeCellRef]: {
+        ...cell,
+        style: {
+          ...cell.style,
+          ...stylePatch,
+        },
+      },
+    };
+    setGrid(updated);
+  };
+
+  const handleExportExcel = () => {
+    setIsExporting(true);
+    try {
+      const bytes = exportToXlsx(grid, rows, cols);
+      downloadUint8Array(bytes, `${sheetTitle}.xlsx`);
+    } catch (err: any) {
+      alert('Error exporting Excel file: ' + err.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const csvRows: string[] = [];
+    for (let r = 0; r < rows; r++) {
+      const rowVals: string[] = [];
+      for (let c = 0; c < cols; c++) {
+        const ref = toCellRef(c, r);
+        const cell = grid[ref];
+        const val = cell ? cell.computed || cell.value : '';
+        rowVals.push(`"${String(val).replace(/"/g, '""')}"`);
+      }
+      csvRows.push(rowVals.join(','));
+    }
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' });
+    downloadBlob(blob, `${sheetTitle}.csv`);
+  };
+
+  const handleExportPdfReport = async () => {
+    setIsExporting(true);
+    try {
+      const pdfBytes = await convertSheetToPdfReport(grid, sheetTitle, rows, cols);
+      downloadUint8Array(pdfBytes, `${sheetTitle}_Report.pdf`);
+    } catch (err: any) {
+      alert('Error exporting PDF report: ' + err.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setSheetTitle(file.name.replace(/\.[^/.]+$/, ''));
+    try {
+      const buffer = await file.arrayBuffer();
+      const imported = importFromXlsx(buffer);
+      setGrid(recomputeGrid(imported.grid));
+      setRows(Math.max(imported.rows, 15));
+      setCols(Math.max(imported.cols, 8));
+    } catch (err: any) {
+      alert('Error reading spreadsheet file: ' + err.message);
+    }
+  };
+
+  // Compute live selection statistics
+  const computeStats = () => {
+    let sum = 0;
+    let count = 0;
+    Object.values(grid).forEach((cell) => {
+      const num = parseFloat(cell.computed || cell.value);
+      if (!isNaN(num)) {
+        sum += num;
+        count++;
+      }
+    });
+    return {
+      sum: sum.toLocaleString(),
+      avg: count > 0 ? (sum / count).toFixed(2) : '0',
+      count,
+    };
+  };
+
+  const stats = computeStats();
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      {/* Top Header */}
+      <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
+        <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
+                X
+              </div>
+              <input
+                type="text"
+                value={sheetTitle}
+                onChange={(e) => setSheetTitle(e.target.value)}
+                className="text-sm font-semibold bg-transparent hover:bg-secondary/40 focus:bg-secondary px-2 py-0.5 rounded border border-transparent focus:border-border outline-none transition-colors"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImportFile}
+              className="hidden"
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="px-2.5 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-xs font-medium flex items-center gap-1.5 transition-colors"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Import Sheet</span>
+            </button>
+
+            <button
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Excel (.xlsx)</span>
+            </button>
+
+            <button
+              onClick={handleExportCsv}
+              disabled={isExporting}
+              className="px-2.5 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-xs font-medium flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>CSV</span>
+            </button>
+
+            <button
+              onClick={handleExportPdfReport}
+              disabled={isExporting}
+              className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>PDF Table Report</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Toolbar & Formatting */}
+        <div className="border-t border-border px-4 py-1.5 bg-secondary/30 flex flex-wrap items-center gap-2 text-xs">
+          {/* Format styles */}
+          <div className="flex items-center gap-1 pr-2 border-r border-border">
+            <button
+              onClick={() =>
+                handleFormatActiveCell({ bold: !(grid[activeCellRef]?.style?.bold) })
+              }
+              className={`p-1 rounded hover:bg-secondary font-bold ${
+                grid[activeCellRef]?.style?.bold ? 'bg-secondary text-primary' : 'text-muted-foreground'
+              }`}
+              title="Bold"
+            >
+              <Bold className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() =>
+                handleFormatActiveCell({
+                  align:
+                    grid[activeCellRef]?.style?.align === 'center' ? 'left' : 'center',
+                })
+              }
+              className="p-1 rounded hover:bg-secondary text-muted-foreground"
+              title="Center Align"
+            >
+              <AlignCenter className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleFormatActiveCell({ align: 'right' })}
+              className="p-1 rounded hover:bg-secondary text-muted-foreground"
+              title="Right Align"
+            >
+              <AlignRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Grid Size adjustments */}
+          <div className="flex items-center gap-2 pr-2 border-r border-border text-[11px] text-muted-foreground">
+            <button
+              onClick={() => setRows((prev) => prev + 5)}
+              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Add 5 Rows</span>
+            </button>
+            <button
+              onClick={() => setCols((prev) => Math.min(26, prev + 1))}
+              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Add Column</span>
+            </button>
+          </div>
+
+          {/* Formula Bar */}
+          <div className="flex-1 flex items-center gap-2">
+            <div className="px-2.5 py-1 rounded bg-secondary font-mono text-[11px] font-semibold text-primary border border-border shrink-0 min-w-14 text-center">
+              {activeCellRef}
+            </div>
+            <div className="flex-1 flex items-center bg-card rounded border border-border px-2 py-1">
+              <span className="text-muted-foreground text-xs font-mono mr-1.5 select-none font-bold">
+                fx
+              </span>
+              <input
+                type="text"
+                value={formulaInput}
+                onChange={(e) => {
+                  setFormulaInput(e.target.value);
+                  handleCellChange(activeCellRef, e.target.value);
+                }}
+                placeholder="Enter value or formula e.g. =SUM(B2:D2) or =A1*1.15"
+                className="w-full bg-transparent text-xs font-mono outline-none text-foreground placeholder:text-muted-foreground/40"
+              />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Grid View */}
+      <main className="flex-1 overflow-auto bg-card p-4">
+        <div className="inline-block min-w-full border border-border rounded-lg shadow-xs overflow-hidden">
+          <table className="w-full border-collapse text-xs select-none">
+            {/* Column Headers */}
+            <thead>
+              <tr className="bg-secondary/70 border-b border-border text-muted-foreground font-semibold">
+                <th className="w-12 p-2 border-r border-border text-center text-[11px]">#</th>
+                {Array.from({ length: cols }).map((_, c) => {
+                  const colLetter = toCellRef(c, 0).replace(/[0-9]/g, '');
+                  return (
+                    <th
+                      key={c}
+                      className="min-w-28 p-2 border-r border-border text-center font-mono text-[11px]"
+                    >
+                      {colLetter}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+
+            {/* Row Data Cells */}
+            <tbody>
+              {Array.from({ length: rows }).map((_, r) => (
+                <tr key={r} className="border-b border-border/60 hover:bg-secondary/20 transition-colors">
+                  {/* Row index number */}
+                  <td className="w-12 p-1.5 bg-secondary/50 border-r border-border text-center font-mono text-[11px] text-muted-foreground select-none">
+                    {r + 1}
+                  </td>
+
+                  {/* Cell inputs */}
+                  {Array.from({ length: cols }).map((_, c) => {
+                    const ref = toCellRef(c, r);
+                    const cell = grid[ref];
+                    const isSelected = activeCellRef === ref;
+                    const displayVal = cell ? cell.computed || cell.value : '';
+
+                    return (
+                      <td
+                        key={c}
+                        onClick={() => handleSelectCell(ref)}
+                        className={`p-0 border-r border-border/60 relative cursor-cell ${
+                          isSelected ? 'ring-2 ring-primary ring-inset z-10 bg-accent/30' : ''
+                        }`}
+                      >
+                        <input
+                          type="text"
+                          value={isSelected ? cell?.value || '' : displayVal}
+                          onChange={(e) => handleCellChange(ref, e.target.value)}
+                          onFocus={() => handleSelectCell(ref)}
+                          style={{
+                            fontWeight: cell?.style?.bold ? 'bold' : 'normal',
+                            textAlign: cell?.style?.align || 'left',
+                          }}
+                          className="w-full h-8 px-2 bg-transparent outline-none text-xs font-mono text-foreground"
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+
+      {/* Spreadsheet Status Bar with Auto-Calculation Stats */}
+      <footer className="border-t border-border bg-card px-4 py-2 text-xs text-muted-foreground flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <span className="flex items-center gap-1 font-mono">
+            SUM: <strong className="text-foreground">{stats.sum}</strong>
+          </span>
+          <span className="flex items-center gap-1 font-mono">
+            AVERAGE: <strong className="text-foreground">{stats.avg}</strong>
+          </span>
+          <span className="flex items-center gap-1 font-mono">
+            COUNT: <strong className="text-foreground">{stats.count}</strong>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-[11px]">
+          <span>Folix Spreadsheet Studio • Local Evaluation</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -11,15 +11,19 @@ import {
   AlertCircle,
   FileText,
   ArrowLeft,
+  Copy,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
-import { recognizeImageText, embedSearchableTextLayer } from '@/lib/pdf/ocr';
+import { recognizeImageText, embedSearchableTextLayer, createSearchablePdfFromImage } from '@/lib/pdf/ocr';
 import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
-import { getPdfMetadata } from '@/lib/pdf/core';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 
 export default function OcrPage() {
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
+  const [fileType, setFileType] = useState<'pdf' | 'image' | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [fileMime, setFileMime] = useState<string>('application/pdf');
   const [fileName, setFileName] = useState('Scanned_Doc.pdf');
   const [language, setLanguage] = useState('eng');
   const [isProcessing, setIsProcessing] = useState(false);
@@ -28,50 +32,103 @@ export default function OcrPage() {
   const [ocrText, setOcrText] = useState('');
   const [confidence, setConfidence] = useState<number | null>(null);
   const [searchablePdfBytes, setSearchablePdfBytes] = useState<Uint8Array | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const handleFileSelect = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
     const bytes = await fileToUint8Array(file);
-    setPdfBytes(bytes);
+    const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp|bmp|tiff)$/i.test(file.name);
+
+    if (imagePreviewUrl) {
+      URL.revokeObjectURL(imagePreviewUrl);
+    }
+
+    setFileBytes(bytes);
+    setFileType(isImage ? 'image' : 'pdf');
+    setFileMime(file.type || (isImage ? 'image/png' : 'application/pdf'));
     setFileName(file.name);
     setOcrText('');
     setConfidence(null);
     setSearchablePdfBytes(null);
+
+    if (isImage) {
+      setImagePreviewUrl(URL.createObjectURL(file));
+    } else {
+      setImagePreviewUrl(null);
+    }
   };
 
   const handleRunOcr = async () => {
-    if (!pdfBytes) return;
+    if (!fileBytes || !fileType) return;
     setIsProcessing(true);
     setProgress(0);
-    setProgressStatus('Rendering scanned page to high-resolution canvas...');
+    setProgressStatus('Preparing document for neural text analysis...');
 
     try {
-      // 1. Render page 1 at high resolution
-      const canvas = document.createElement('canvas');
-      const dims = await renderPdfPageToCanvas(pdfBytes, 0, canvas, { scale: 2.0 });
+      let canvas: HTMLCanvasElement;
+      let width = 800;
+      let height = 1000;
 
-      // 2. Run local Tesseract.js OCR engine
+      if (fileType === 'image') {
+        setProgressStatus('Loading image into high-resolution canvas...');
+        canvas = document.createElement('canvas');
+        const img = new Image();
+        const loadPromise = new Promise<void>((resolve, reject) => {
+          img.onload = () => resolve();
+          img.onerror = () => reject(new Error('Failed to load image for OCR'));
+        });
+        img.src = imagePreviewUrl || URL.createObjectURL(new Blob([fileBytes as unknown as BlobPart], { type: fileMime }));
+        await loadPromise;
+
+        canvas.width = img.naturalWidth || 1200;
+        canvas.height = img.naturalHeight || 1600;
+        width = canvas.width;
+        height = canvas.height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0);
+        }
+      } else {
+        // PDF mode: Render page 0 via PDF.js
+        setProgressStatus('Rendering scanned PDF page to canvas...');
+        canvas = document.createElement('canvas');
+        const dims = await renderPdfPageToCanvas(fileBytes, 0, canvas, { scale: 2.0 });
+        width = dims.width;
+        height = dims.height;
+      }
+
+      // Run local Tesseract.js neural OCR engine
       setProgressStatus('Recognizing text with local neural network...');
       const result = await recognizeImageText(canvas, language, (p, status) => {
         setProgress(p);
-        setProgressStatus(`Analyzing image (${p}%)...`);
+        setProgressStatus(`Analyzing document (${p}%)...`);
       });
 
       setOcrText(result.text);
       setConfidence(result.confidence);
 
-      // 3. Generate Searchable PDF with invisible text layer
-      setProgressStatus('Embedding invisible searchable text layer...');
-      const searchable = await embedSearchableTextLayer(
-        pdfBytes,
-        0,
-        result.words,
-        dims.width,
-        dims.height
-      );
-
-      setSearchablePdfBytes(searchable);
+      // Generate Searchable PDF
+      setProgressStatus('Embedding searchable text layer...');
+      if (fileType === 'image') {
+        const searchable = await createSearchablePdfFromImage(
+          fileBytes,
+          fileMime,
+          result.words,
+          width,
+          height
+        );
+        setSearchablePdfBytes(searchable);
+      } else {
+        const searchable = await embedSearchableTextLayer(
+          fileBytes,
+          0,
+          result.words,
+          width,
+          height
+        );
+        setSearchablePdfBytes(searchable);
+      }
     } catch (err: any) {
       console.error(err);
       alert('Error during OCR recognition: ' + (err?.message || 'unknown'));
@@ -83,15 +140,24 @@ export default function OcrPage() {
 
   const handleDownloadSearchablePdf = () => {
     if (searchablePdfBytes) {
-      downloadUint8Array(searchablePdfBytes, `searchable_${fileName}`);
+      const baseName = fileName.replace(/\.[^/.]+$/, '');
+      downloadUint8Array(searchablePdfBytes, `searchable_${baseName}.pdf`);
     }
   };
 
   const handleDownloadText = () => {
     if (ocrText) {
       const blob = new Blob([ocrText], { type: 'text/plain' });
-      downloadBlob(blob, `ocr_extracted_${fileName.replace(/\.pdf$/i, '')}.txt`);
+      const baseName = fileName.replace(/\.[^/.]+$/, '');
+      downloadBlob(blob, `ocr_extracted_${baseName}.txt`);
     }
+  };
+
+  const handleCopyText = async () => {
+    if (!ocrText) return;
+    await navigator.clipboard.writeText(ocrText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -108,36 +174,61 @@ export default function OcrPage() {
       {/* Header */}
       <div className="pb-4 border-b border-border">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-          OCR Text Recognition
+          OCR Text Recognition & Searchable PDF
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Extract text from scanned documents and generate searchable PDFs. Executed locally via WebAssembly with zero telemetry.
+          Extract text from images (PNG, JPG, WebP) or scanned PDFs and generate searchable PDFs. Executed locally in your browser with zero telemetry.
         </p>
       </div>
 
-      {!pdfBytes ? (
+      {!fileBytes ? (
         <DropZone
           onFilesSelected={handleFileSelect}
-          title="Drop scanned PDF or document image"
-          subtitle="Tesseract neural OCR runs locally in browser workers"
+          accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/bmp,image/tiff"
+          title="Drop image (PNG, JPG, WebP) or scanned PDF"
+          subtitle="Extract text and convert scanned documents into searchable PDFs"
+          buttonText="Choose Image or PDF"
         />
       ) : (
         <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
-          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
-            <div>
-              <div className="font-semibold text-foreground">{fileName}</div>
-              <div className="text-muted-foreground">Ready for optical character recognition</div>
+          <div className="p-4 rounded-md bg-secondary/60 border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                {fileType === 'image' ? <ImageIcon className="w-5 h-5" /> : <FileText className="w-5 h-5" />}
+              </div>
+              <div>
+                <div className="font-semibold text-foreground">{fileName}</div>
+                <div className="text-muted-foreground">
+                  Format: {fileType === 'image' ? 'Image File' : 'PDF Document'} • Ready for optical character recognition
+                </div>
+              </div>
             </div>
             <button
               onClick={() => {
-                setPdfBytes(null);
+                setFileBytes(null);
+                setFileType(null);
+                setImagePreviewUrl(null);
                 setOcrText('');
               }}
-              className="text-xs text-muted-foreground hover:text-foreground"
+              className="text-xs px-2.5 py-1 rounded bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground border border-border transition-colors"
             >
-              Change Document
+              Change File
             </button>
           </div>
+
+          {/* Image preview thumbnail if image */}
+          {imagePreviewUrl && (
+            <div className="p-3 bg-secondary/30 rounded-md border border-border flex flex-col items-center justify-center">
+              <div className="max-h-64 max-w-full overflow-hidden rounded border border-border/80 shadow-xs">
+                <img
+                  src={imagePreviewUrl}
+                  alt={fileName}
+                  className="max-h-64 object-contain mx-auto"
+                />
+              </div>
+              <span className="text-[11px] text-muted-foreground mt-1.5">Document preview loaded</span>
+            </div>
+          )}
 
           {/* OCR Configuration */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -165,7 +256,7 @@ export default function OcrPage() {
               <button
                 onClick={handleRunOcr}
                 disabled={isProcessing}
-                className="w-full sm:w-auto px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
               >
                 <ScanText className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing OCR...' : 'Start Local OCR Engine'}</span>
@@ -205,7 +296,14 @@ export default function OcrPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleCopyText}
+                    className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{copied ? 'Copied!' : 'Copy Text'}</span>
+                  </button>
                   <button
                     onClick={handleDownloadText}
                     className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors"
@@ -227,9 +325,11 @@ export default function OcrPage() {
 
               {/* Extracted Text Box */}
               <div>
-                <label className="text-xs font-medium text-muted-foreground block mb-1">
-                  Recognized Text:
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Recognized Text ({ocrText.split(/\s+/).filter(Boolean).length} words):
+                  </label>
+                </div>
                 <textarea
                   rows={8}
                   value={ocrText}

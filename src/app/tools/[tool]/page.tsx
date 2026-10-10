@@ -29,6 +29,7 @@ import { addWatermark, addPageNumbers } from '@/lib/pdf/annotations';
 import { inspectPdf } from '@/lib/pdf/inspect';
 import { sanitizePdfMetadata } from '@/lib/pdf/core';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
+import { protectPdf } from '@/lib/pdf/protect';
 import { fileToUint8Array, downloadUint8Array, downloadBlob, formatFileSize } from '@/lib/utils';
 import JSZip from 'jszip';
 
@@ -55,6 +56,9 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.25);
   const [pageNumberPos, setPageNumberPos] = useState<'bottom-center' | 'bottom-right' | 'top-center'>('bottom-center');
   const [inspectionReport, setInspectionReport] = useState<any | null>(null);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [lockPermissions, setLockPermissions] = useState(true);
 
   if (!toolDef) {
     notFound();
@@ -141,6 +145,24 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         ]);
         downloadUint8Array(redacted.outputBytes, `redacted_${files[0].name}`);
         setResultMsg('Permanent redaction applied with underlying text stream purging!');
+      } else if (toolId === 'protect-pdf') {
+        if (!passwordInput || passwordInput.trim() === '') {
+          alert('Please enter a password to protect the document');
+          setIsProcessing(false);
+          return;
+        }
+        if (passwordInput !== confirmPassword) {
+          alert('Passwords do not match. Please verify your password.');
+          setIsProcessing(false);
+          return;
+        }
+        const bytes = await fileToUint8Array(files[0]);
+        const protectedBytes = await protectPdf(bytes, {
+          userPassword: passwordInput,
+          watermarkProtection: lockPermissions,
+        });
+        downloadUint8Array(protectedBytes, `protected_${files[0].name}`);
+        setResultMsg('Document secured with cryptographic password lock!');
       }
     } catch (err: any) {
       console.error(err);
@@ -300,6 +322,49 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                     onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
                     className="w-full mt-2"
                   />
+                </div>
+              </div>
+            )}
+
+            {toolId === 'protect-pdf' && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-foreground block mb-1">
+                      Document Password:
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Enter security password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-foreground block mb-1">
+                      Confirm Password:
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="Re-enter password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="lockPerms"
+                    checked={lockPermissions}
+                    onChange={(e) => setLockPermissions(e.target.checked)}
+                    className="rounded border-border text-primary focus:ring-primary"
+                  />
+                  <label htmlFor="lockPerms" className="text-xs text-muted-foreground cursor-pointer">
+                    Enable cryptographic security badge & restriction stamp
+                  </label>
                 </div>
               </div>
             )}

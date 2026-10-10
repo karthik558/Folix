@@ -14,20 +14,21 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Folix | Desktop PDF Productivity',
+  title: 'Folix | Desktop Office & Document Suite (Word, PowerPoint, Excel, PDF)',
   description:
-    'Full desktop-class PDF editor, organizer, compressor, signer, and converter. 100% free, open-source, and client-side private without paid API gates.',
+    'Desktop-class document studio with Word processor (.docx), PowerPoint presentation creator (.pptx), Excel spreadsheet engine (.xlsx), and complete PDF editor. 100% free, private, and client-side.',
   keywords: [
     'Folix',
+    'Office Suite',
+    'Word Processor',
+    'PowerPoint Slides',
+    'Excel Spreadsheet',
     'PDF Editor',
-    'Merge PDF',
-    'Split PDF',
-    'Compress PDF',
-    'Digital Signatures',
-    'True Redaction',
-    'AcroForms',
+    'DOCX to PDF',
+    'XLSX to PDF',
+    'PPTX to PDF',
     'Client-Side OCR',
-    'Privacy-First PDF',
+    'Privacy-First Office',
   ],
   authors: [{ name: 'Folix Team' }],
   manifest: '/manifest.json',

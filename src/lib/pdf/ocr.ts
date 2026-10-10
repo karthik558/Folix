@@ -102,3 +102,66 @@ export async function embedSearchableTextLayer(
 
   return await pdfDoc.save();
 }
+
+/**
+ * Creates a brand new searchable PDF directly from an image and OCR words.
+ */
+export async function createSearchablePdfFromImage(
+  imageBytes: Uint8Array,
+  mimeType: string,
+  ocrWords: OcrWord[],
+  canvasWidth: number,
+  canvasHeight: number
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  let embeddedImage;
+
+  if (mimeType.includes('png')) {
+    try {
+      embeddedImage = await pdfDoc.embedPng(imageBytes);
+    } catch {
+      embeddedImage = await pdfDoc.embedJpg(imageBytes);
+    }
+  } else {
+    try {
+      embeddedImage = await pdfDoc.embedJpg(imageBytes);
+    } catch {
+      embeddedImage = await pdfDoc.embedPng(imageBytes);
+    }
+  }
+
+  const { width, height } = embeddedImage;
+  const page = pdfDoc.addPage([width, height]);
+  page.drawImage(embeddedImage, {
+    x: 0,
+    y: 0,
+    width,
+    height,
+  });
+
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const scaleX = width / canvasWidth;
+  const scaleY = height / canvasHeight;
+
+  for (const word of ocrWords) {
+    if (!word.text || word.text.trim() === '') continue;
+
+    const x = word.bbox.x0 * scaleX;
+    const yFromTop = word.bbox.y1 * scaleY;
+    const pdfY = height - yFromTop;
+    const boxHeight = (word.bbox.y1 - word.bbox.y0) * scaleY;
+    const fontSize = Math.max(6, Math.min(boxHeight * 0.9, 24));
+
+    page.drawText(word.text, {
+      x,
+      y: pdfY,
+      size: fontSize,
+      font,
+      color: rgb(0, 0, 0),
+      opacity: 0,
+    });
+  }
+
+  return await pdfDoc.save();
+}
+
