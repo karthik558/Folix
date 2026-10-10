@@ -168,13 +168,14 @@ export default function EditorPage() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
+    <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">
       {/* Top Document Bar & Editing Toolbar */}
       <EditorToolbar
         onExport={handleExport}
         onOpenSignatureModal={() => setIsSigModalOpen(true)}
         onOpenCertModal={() => setIsCertModalOpen(true)}
         onAddBlankPage={handleAddBlankPage}
+        onCloseDocument={() => loadDocument(new Uint8Array(0), '')}
       />
 
       {/* Central Workspace: Left Page Strip + Center Document Canvas + Right Properties Panel */}

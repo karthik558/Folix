@@ -47,6 +47,7 @@ export async function renderPdfPageToCanvas(
     try {
       (canvas as any)._activeRenderTask.cancel();
     } catch (_) {}
+    (canvas as any)._activeRenderTask = null;
   }
 
   // Clone bytes so PDF.js Web Worker postMessage transferable does NOT detach the caller's ArrayBuffer!
@@ -71,14 +72,15 @@ export async function renderPdfPageToCanvas(
     const rotation = options.rotation !== undefined ? options.rotation : page.rotate;
     const viewport = page.getViewport({ scale, rotation });
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Could not get 2D canvas context');
-
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
+    // Render onto an isolated offscreen canvas so PDF.js NEVER encounters multiple render operations on the same canvas!
+    const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = Math.floor(viewport.width);
+    offscreenCanvas.height = Math.floor(viewport.height);
+    const offscreenCtx = offscreenCanvas.getContext('2d');
+    if (!offscreenCtx) throw new Error('Could not get 2D canvas context');
 
     const renderContext = {
-      canvasContext: ctx,
+      canvasContext: offscreenCtx,
       viewport,
     };
 
@@ -89,7 +91,7 @@ export async function renderPdfPageToCanvas(
       await renderTask.promise;
     } catch (renderErr: any) {
       if (renderErr?.name === 'RenderingCancelledException') {
-        return { width: viewport.width, height: viewport.height };
+        return { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
       }
       throw renderErr;
     } finally {
@@ -98,7 +100,15 @@ export async function renderPdfPageToCanvas(
       }
     }
 
-    return { width: viewport.width, height: viewport.height };
+    // Transfer rendered pixels to visible canvas
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      ctx.drawImage(offscreenCanvas, 0, 0);
+    }
+
+    return { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
   } finally {
     try {
       await pdfDoc.destroy();

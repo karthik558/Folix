@@ -93,6 +93,23 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   historyIndex: 0,
 
   loadDocument: async (bytes: Uint8Array, fileName: string) => {
+    if (!bytes || bytes.byteLength === 0) {
+      set({
+        pdfBytes: null,
+        fileName: '',
+        fileSize: 0,
+        pageCount: 0,
+        currentPage: 1,
+        annotations: [],
+        redactions: [],
+        signatures: [],
+        thumbnails: [],
+        history: [{ annotations: [], redactions: [] }],
+        historyIndex: 0,
+        isLoading: false,
+      });
+      return;
+    }
     set({ isLoading: true });
     try {
       const safeBytes = new Uint8Array(

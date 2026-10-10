@@ -37,6 +37,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const [pencilPoints, setPencilPoints] = useState<{ x: number; y: number }[]>([]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
+  const renderSeqRef = useRef(0);
   const pageIndex = currentPage - 1;
 
   // Render PDF page to canvas
@@ -44,6 +45,8 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     if (!pdfBytes || pdfBytes.byteLength === 0 || !canvasRef.current) return;
 
     let isMounted = true;
+    const currentSeq = ++renderSeqRef.current;
+
     const render = async () => {
       try {
         const dims = await renderPdfPageToCanvas(pdfBytes, pageIndex, canvasRef.current!, {
@@ -51,11 +54,13 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           rotation,
         });
 
-        if (isMounted) {
+        if (isMounted && currentSeq === renderSeqRef.current) {
           setPageSize(dims);
           // Generate thumbnail data URL
-          const thumbDataUrl = canvasRef.current!.toDataURL('image/jpeg', 0.5);
-          setThumbnailForPage(pageIndex, thumbDataUrl);
+          if (canvasRef.current) {
+            const thumbDataUrl = canvasRef.current.toDataURL('image/jpeg', 0.5);
+            setThumbnailForPage(pageIndex, thumbDataUrl);
+          }
           if (onCanvasReady) onCanvasReady();
         }
       } catch (err: any) {
@@ -199,7 +204,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const pageSignatures = signatures.filter((s) => s.pageIndex === pageIndex);
 
   return (
-    <div className="flex-1 overflow-auto canvas-workspace p-8 flex items-center justify-center relative min-h-full">
+    <div className="flex-1 overflow-auto canvas-workspace p-4 sm:p-8 flex flex-col items-center justify-start relative min-h-full">
       <div
         ref={containerRef}
         onMouseDown={handleMouseDown}
@@ -209,7 +214,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           width: pageSize.width,
           height: pageSize.height,
         }}
-        className="relative document-sheet select-none overflow-hidden"
+        className="relative document-sheet select-none overflow-hidden my-auto shadow-md rounded-xs shrink-0"
       >
         {/* PDF Render Canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />

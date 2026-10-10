@@ -18,9 +18,12 @@ interface AppHeaderProps {
   onToggleMobileNav?: () => void;
 }
 
+import { useRecentFilesStore } from '@/store/recentFilesStore';
+
 export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   const router = useRouter();
   const { loadDocument } = usePdfStore();
+  const { addFile } = useRecentFilesStore();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
 
@@ -50,6 +53,13 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   const handleOpenBlank = async () => {
     const blank = await createBlankPdf({ pageCount: 1, title: 'Untitled Document' });
     await loadDocument(blank, 'Untitled.pdf');
+    addFile({
+      name: 'Untitled.pdf',
+      size: blank.byteLength,
+      modified: 'Just now',
+      pageCount: 1,
+      isStarred: false,
+    });
     router.push('/editor');
   };
 

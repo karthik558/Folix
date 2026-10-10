@@ -7,6 +7,8 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { Footer } from '@/components/layout/Footer';
 import { MobileNav } from '@/components/layout/MobileNav';
 
+import { usePdfStore } from '@/store/pdfStore';
+
 interface AppShellProps {
   children: React.ReactNode;
 }
@@ -14,27 +16,14 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const pdfBytes = usePdfStore((s) => s.pdfBytes);
 
-  // Dedicated full-screen routes like the Studio Editor handle their own toolbar/canvas
-  const isEditorPage = pathname.startsWith('/editor');
-
-  if (isEditorPage) {
-    return (
-      <div className="flex h-screen w-screen overflow-hidden bg-background">
-        {/* Hidden on small mobile, persistent on large desktop */}
-        <div className="hidden lg:block">
-          <AppSidebar />
-        </div>
-        <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-          {children}
-        </div>
-      </div>
-    );
-  }
+  // Active full-height workspace when editing a loaded document
+  const isEditorWithDoc = pathname.startsWith('/editor') && !!pdfBytes;
 
   return (
     <div className="flex min-h-screen bg-background">
-      {/* Persistent Left Sidebar on Desktop */}
+      {/* Persistent Left Sidebar on Desktop - Uniform across all pages */}
       <div className="hidden md:block">
         <AppSidebar />
       </div>
@@ -55,14 +44,20 @@ export function AppShell({ children }: AppShellProps) {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
+      <div
+        className={`flex-1 flex flex-col min-w-0 ${
+          isEditorWithDoc ? 'h-screen overflow-hidden' : 'pb-16 md:pb-0'
+        }`}
+      >
         <AppHeader onToggleMobileNav={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)} />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <main className={`flex-1 ${isEditorWithDoc ? 'overflow-hidden flex flex-col min-h-0' : ''}`}>
+          {children}
+        </main>
+        {!isEditorWithDoc && <Footer />}
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <MobileNav />
+      {!isEditorWithDoc && <MobileNav />}
     </div>
   );
 }
