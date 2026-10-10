@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { usePdfStore } from '@/store/pdfStore';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
@@ -15,7 +16,7 @@ import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { duplicatePages, deletePages, insertBlankPages } from '@/lib/pdf/organize';
 import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
-import { FileEdit, FilePlus } from 'lucide-react';
+import { FileEdit, FilePlus, ArrowLeft } from 'lucide-react';
 
 export default function EditorPage() {
   const {
@@ -125,86 +126,87 @@ export default function EditorPage() {
     }
   };
 
+  if (!pdfBytes) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+        {/* Back button */}
+        <Link
+          href="/tools"
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to all tools</span>
+        </Link>
+
+        {/* Header */}
+        <div className="pb-4 border-b border-border">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+            PDF Editor
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Add text, annotations, signatures, and redactions locally in your browser.
+          </p>
+        </div>
+
+        <DropZone
+          onFilesSelected={handleFilesSelected}
+          title="Drop PDF file to open in editor"
+          subtitle="Runs locally in browser with zero server uploads"
+        />
+
+        <div className="p-4 rounded-md bg-secondary/40 border border-border flex items-center justify-between text-xs text-muted-foreground">
+          <span>Or start with a clean document:</span>
+          <button
+            onClick={() => handleCreateBlankDoc('A4')}
+            className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary border border-border text-foreground font-medium transition-colors shadow-2xs"
+          >
+            Create Blank Document (A4)
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
-      {/* If no document loaded: Show clean onboarding upload workspace */}
-      {!pdfBytes ? (
-        <div className="flex-1 flex items-center justify-center p-6 canvas-workspace">
-          <div className="w-full max-w-lg bg-card border border-border rounded-lg p-6 sm:p-8 shadow-2xs space-y-6">
-            <div className="space-y-1 text-center">
-              <div className="w-10 h-10 rounded-lg bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
-                <FileEdit className="w-5 h-5 stroke-2" />
-              </div>
-              <h1 className="text-xl font-semibold tracking-tight text-foreground">
-                Open PDF Editor
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                Desktop-grade PDF editor. Add text, annotations, signatures, and redactions.
-              </p>
-            </div>
+      {/* Top Document Bar & Editing Toolbar */}
+      <EditorToolbar
+        onExport={handleExport}
+        onOpenSignatureModal={() => setIsSigModalOpen(true)}
+        onOpenCertModal={() => setIsCertModalOpen(true)}
+        onAddBlankPage={handleAddBlankPage}
+      />
 
-            <DropZone
-              onFilesSelected={handleFilesSelected}
-              title="Drop PDF file to open in editor"
-              subtitle="Runs locally in browser with zero server uploads"
-            />
+      {/* Central Workspace: Left Page Strip + Center Document Canvas + Right Properties Panel */}
+      <div className="flex flex-1 overflow-hidden relative min-h-0">
+        {/* Left Page Strip (1, 2, 3...) with active violet outline */}
+        <EditorSidebar
+          onDeletePage={handleDeletePage}
+          onDuplicatePage={handleDuplicatePage}
+          onAddBlankPage={handleAddBlankPage}
+        />
 
-            <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-              <span>Or start from scratch:</span>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => handleCreateBlankDoc('A4')}
-                  className="px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground font-medium transition-colors"
-                >
-                  Contract Template (A4)
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : (
-        /* Document is loaded: Full Acrobat-Class Studio Workspace matching screenshot */
-        <div className="flex flex-col flex-1 h-screen overflow-hidden">
-          {/* Top Document Bar & Editing Toolbar */}
-          <EditorToolbar
-            onExport={handleExport}
-            onOpenSignatureModal={() => setIsSigModalOpen(true)}
-            onOpenCertModal={() => setIsCertModalOpen(true)}
-            onAddBlankPage={handleAddBlankPage}
-          />
+        {/* Central Document Canvas */}
+        <DocumentCanvas />
 
-          {/* Central Workspace: Left Page Strip + Center Document Canvas + Right Properties Panel */}
-          <div className="flex flex-1 overflow-hidden relative min-h-0">
-            {/* Left Page Strip (1, 2, 3...) with active violet outline */}
-            <EditorSidebar
-              onDeletePage={handleDeletePage}
-              onDuplicatePage={handleDuplicatePage}
-              onAddBlankPage={handleAddBlankPage}
-            />
-
-            {/* Central Document Canvas */}
-            <DocumentCanvas />
-
-            {/* Right Contextual Properties Panel */}
-            <div className="hidden xl:block">
-              <PropertiesPanel
-                onAddWatermarkClick={handleAddWatermarkQuick}
-                onRedactClick={() => usePdfStore.getState().setActiveTool('redact')}
-              />
-            </div>
-          </div>
-
-          {/* Modals */}
-          <SignatureModal
-            isOpen={isSigModalOpen}
-            onClose={() => setIsSigModalOpen(false)}
-          />
-          <CertModal
-            isOpen={isCertModalOpen}
-            onClose={() => setIsCertModalOpen(false)}
+        {/* Right Contextual Properties Panel */}
+        <div className="hidden xl:block">
+          <PropertiesPanel
+            onAddWatermarkClick={handleAddWatermarkQuick}
+            onRedactClick={() => usePdfStore.getState().setActiveTool('redact')}
           />
         </div>
-      )}
+      </div>
+
+      {/* Modals */}
+      <SignatureModal
+        isOpen={isSigModalOpen}
+        onClose={() => setIsSigModalOpen(false)}
+      />
+      <CertModal
+        isOpen={isCertModalOpen}
+        onClose={() => setIsCertModalOpen(false)}
+      />
     </div>
   );
 }

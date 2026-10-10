@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   CheckSquare,
   FileText,
@@ -10,6 +11,7 @@ import {
   RotateCcw,
   Plus,
   FileSpreadsheet,
+  ArrowLeft,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import {
@@ -156,7 +158,16 @@ export default function FormsPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+      {/* Back button */}
+      <Link
+        href="/tools"
+        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+      >
+        <ArrowLeft className="w-3.5 h-3.5" />
+        <span>Back to all tools</span>
+      </Link>
+
       {/* Header */}
       <div className="pb-4 border-b border-border">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">

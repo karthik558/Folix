@@ -151,14 +151,14 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
       {/* Back to tools button */}
       <Link
         href="/tools"
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Back to Tools Directory</span>
+        <span>Back to all tools</span>
       </Link>
 
       {/* Tool Header */}
@@ -173,22 +173,20 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">{toolDef.description}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{toolDef.description}</p>
       </div>
 
-      {/* Main Workspace Card */}
-      <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+      {files.length === 0 ? (
         <DropZone
           onFilesSelected={handleFilesSelected}
           multiple={toolId === 'merge-pdf'}
           title={toolId === 'merge-pdf' ? 'Drop multiple PDFs to combine' : 'Select a PDF document'}
           subtitle="Processed 100% locally with zero server upload"
         />
-
-        {files.length > 0 && (
-          <div className="space-y-6 pt-4 border-t border-border">
-            {/* File info */}
-            <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
+      ) : (
+        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+          {/* File info */}
+          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
               <div>
                 <span className="font-semibold text-foreground">
                   {files.length === 1 ? files[0].name : `${files.length} Files Selected`}
@@ -369,9 +367,8 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                 )}
               </div>
             )}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

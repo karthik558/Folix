@@ -29,6 +29,11 @@ export default function HomePage() {
   const { files: recentFiles, addFile, toggleStar, removeFile } = useRecentFilesStore();
   const [filterQuery, setFilterQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'all' | 'starred'>('all');
+  const [isMounted, setIsMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -102,12 +107,14 @@ export default function HomePage() {
     },
   ];
 
-  const filteredRecentFiles = recentFiles
-    .filter((f) => (activeTab === 'starred' ? f.isStarred : true))
-    .filter((f) => f.name.toLowerCase().includes(filterQuery.toLowerCase()));
+  const filteredRecentFiles = isMounted
+    ? recentFiles
+        .filter((f) => (activeTab === 'starred' ? f.isStarred : true))
+        .filter((f) => f.name.toLowerCase().includes(filterQuery.toLowerCase()))
+    : [];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
       {/* Top Workspace Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
         <div>

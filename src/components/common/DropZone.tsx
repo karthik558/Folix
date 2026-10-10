@@ -14,6 +14,7 @@ interface DropZoneProps {
   subtitle?: string;
   allowSample?: boolean;
   compact?: boolean;
+  buttonText?: string;
 }
 
 export function DropZone({
@@ -23,8 +24,9 @@ export function DropZone({
   maxFiles = 20,
   title = 'Choose a PDF file or drag and drop here',
   subtitle = '100% private. Files never leave your browser.',
-  allowSample = true,
+  allowSample = false,
   compact = false,
+  buttonText,
 }: DropZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -135,9 +137,9 @@ export function DropZone({
           </div>
 
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs transition-colors">
+            <span className="inline-flex items-center px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs transition-colors">
               <FilePlus className="w-3.5 h-3.5 mr-1.5" />
-              Open PDF
+              {buttonText || (multiple ? 'Choose Files' : 'Choose PDF')}
             </span>
 
             {allowSample && (

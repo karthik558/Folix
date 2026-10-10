@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   RotateCw,
   RotateCcw,
@@ -13,6 +14,7 @@ import {
   Square,
   FileOutput,
   Layers,
+  ArrowLeft,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import {
@@ -211,39 +213,69 @@ export default function OrganizePage() {
     }
   };
 
+  if (!pdfBytes) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+        {/* Back button */}
+        <Link
+          href="/tools"
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to all tools</span>
+        </Link>
+
+        {/* Header */}
+        <div className="pb-4 border-b border-border">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
+            Page Organizer
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Reorder, rotate, delete, duplicate, and extract pages in a visual grid workspace.
+          </p>
+        </div>
+
+        <DropZone
+          onFilesSelected={handleFileSelect}
+          title="Drop PDF to organize pages"
+          subtitle="Preview and reorder pages with zero server upload"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-[calc(100vh-4rem)] flex flex-col bg-background">
-      {!pdfBytes ? (
-        <div className="flex-1 flex items-center justify-center p-6 canvas-bg">
-          <div className="w-full max-w-xl bg-card border border-border rounded-lg p-6 sm:p-8 shadow-2xs space-y-6">
-            <div className="text-center space-y-2">
-              <div className="w-10 h-10 rounded-md bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
-                <Layers className="w-5 h-5" />
-              </div>
-              <h1 className="text-xl font-semibold tracking-tight text-foreground">
-                Page Organizer
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground">
-                Reorder, rotate, delete, duplicate, and extract pages in a high-speed visual grid workspace.
-              </p>
-            </div>
+      <div className="flex-1 flex flex-col">
+        {/* Action Header Bar */}
+        <div className="sticky top-16 z-30 glass border-b border-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/tools"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              title="Back to all tools"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Back to tools</span>
+            </Link>
 
-            <DropZone
-              onFilesSelected={handleFileSelect}
-              title="Drop PDF to organize pages"
-              subtitle="Preview and reorder pages with zero server upload"
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="flex-1 flex flex-col">
-          {/* Action Header Bar */}
-          <div className="sticky top-16 z-30 glass border-b border-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={handleSelectAll}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
-              >
+            <button
+              onClick={() => {
+                setPdfBytes(null);
+                setPages([]);
+                setSelectedPages(new Set());
+              }}
+              className="text-xs text-muted-foreground hover:text-foreground px-2 py-1.5 rounded-md hover:bg-secondary transition-colors"
+            >
+              Change file
+            </button>
+
+            <div className="h-4 w-px bg-border" />
+
+            <button
+              onClick={handleSelectAll}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
+            >
                 {selectedPages.size === pages.length ? (
                   <CheckSquare className="w-4 h-4 text-primary" />
                 ) : (
@@ -413,7 +445,6 @@ export default function OrganizePage() {
             </div>
           </div>
         </div>
-      )}
-    </div>
+      </div>
   );
 }
