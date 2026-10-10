@@ -12,7 +12,7 @@ export function Footer() {
           {/* Brand Info */}
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-md bg-[#C56848] flex items-center justify-center text-white">
+              <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white">
                 <FileText className="w-4 h-4" />
               </div>
               <span className="font-semibold text-sm text-foreground">Open PDF</span>

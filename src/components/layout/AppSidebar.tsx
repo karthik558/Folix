@@ -17,7 +17,6 @@ import {
   ScanText,
   PenTool,
   ShieldCheck,
-  Highlighter,
   Settings,
   HelpCircle,
   FileText,
@@ -49,10 +48,10 @@ export function AppSidebar() {
 
   return (
     <aside className="w-56 flex-shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
-      {/* Brand Header: "Open PDF" - No Pro Badge */}
+      {/* Brand Header */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-border">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-7 h-7 rounded-md bg-[#C56848] flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
+          <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
             <FileText className="w-4 h-4 stroke-[2]" />
           </div>
           <span className="font-semibold text-sm tracking-tight text-foreground">
@@ -62,7 +61,7 @@ export function AppSidebar() {
       </div>
 
       {/* Navigation Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
+      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
         {/* Main Nav Section */}
         <div className="space-y-0.5">
           {mainNav.map((item) => {
@@ -79,11 +78,11 @@ export function AppSidebar() {
                 className={cn(
                   'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
                   isActive
-                    ? 'bg-[#F5E6DE] text-[#C56848] font-semibold dark:bg-[#3E2B25] dark:text-[#E88C6E]'
+                    ? 'bg-accent text-primary font-medium'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
                 )}
               >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848] dark:text-[#E88C6E]' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
                 <span>{item.name}</span>
               </Link>
             );
@@ -106,11 +105,11 @@ export function AppSidebar() {
                 className={cn(
                   'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
                   isActive
-                    ? 'bg-[#F5E6DE] text-[#C56848] font-semibold dark:bg-[#3E2B25] dark:text-[#E88C6E]'
+                    ? 'bg-accent text-primary font-medium'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
                 )}
               >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848] dark:text-[#E88C6E]' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
                 <span className="truncate">{item.name}</span>
               </Link>
             );
@@ -120,9 +119,9 @@ export function AppSidebar() {
 
       {/* Bottom Footer Section: Privacy and Settings */}
       <div className="p-3 border-t border-border space-y-2">
-        <div className="px-2 py-1.5 rounded-md bg-secondary/50 border border-border/60 text-xs text-muted-foreground flex items-center justify-between">
+        <div className="px-2 py-1.5 rounded-md bg-secondary/60 text-xs text-muted-foreground flex items-center justify-between">
           <span className="text-[11px] flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#34765A]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Local & Private</span>
           </span>
           <span className="text-[10px] font-mono text-muted-foreground/80">In-Browser</span>

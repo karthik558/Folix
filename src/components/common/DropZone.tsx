@@ -103,8 +103,8 @@ export function DropZone({
           compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
         } text-center ${
           isDragging
-            ? 'border-[#C56848] bg-[#F5E6DE]/40 dark:bg-[#3E2B25]/40 shadow-xs'
-            : 'border-border hover:border-[#C56848]/60 hover:bg-secondary/40 bg-card'
+            ? 'border-primary bg-accent/40 shadow-xs'
+            : 'border-border hover:border-primary/60 hover:bg-secondary/40 bg-card'
         }`}
       >
         <input
@@ -120,8 +120,8 @@ export function DropZone({
           <div
             className={`w-10 h-10 rounded-md flex items-center justify-center transition-transform ${
               isDragging
-                ? 'bg-[#C56848] text-white'
-                : 'bg-secondary text-[#C56848] dark:text-[#E88C6E]'
+                ? 'bg-primary text-white'
+                : 'bg-secondary text-primary'
             }`}
           >
             <UploadCloud className="w-5 h-5 stroke-[1.8]" />
@@ -135,7 +135,7 @@ export function DropZone({
           </div>
 
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs transition-colors">
+            <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs transition-colors">
               <FilePlus className="w-3.5 h-3.5 mr-1.5" />
               Open PDF
             </span>

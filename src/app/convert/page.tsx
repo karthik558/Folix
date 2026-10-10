@@ -193,7 +193,7 @@ export default function ConvertPage() {
               onClick={() => setMode(m.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
                 isActive
-                  ? 'bg-[#C56848] text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
               }`}
             >
@@ -261,7 +261,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertImagesToPdf}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Generate Multi-Page PDF</span>
@@ -298,7 +298,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertPdfToImages}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
                 >
                   <FileImage className="w-4 h-4" />
                   <span>{progressText || 'Extract All Pages to PNG ZIP'}</span>
@@ -336,7 +336,7 @@ export default function ConvertPage() {
             <button
               onClick={handleConvertTextToPdf}
               disabled={isProcessing}
-              className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2"
+              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
             >
               <Download className="w-4 h-4" />
               <span>Generate Formatted PDF</span>
@@ -361,7 +361,7 @@ export default function ConvertPage() {
             <button
               onClick={handleConvertCsvToPdf}
               disabled={isProcessing}
-              className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2"
+              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
             >
               <Table className="w-4 h-4" />
               <span>Generate Tabular PDF Report</span>

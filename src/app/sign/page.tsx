@@ -165,7 +165,7 @@ export default function SignPage() {
               onClick={() => setActiveTab('crypto')}
               className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
                 activeTab === 'crypto'
-                  ? 'bg-[#C56848] text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -176,7 +176,7 @@ export default function SignPage() {
               onClick={() => setActiveTab('electronic')}
               className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
                 activeTab === 'electronic'
-                  ? 'bg-[#C56848] text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -236,7 +236,7 @@ export default function SignPage() {
                     <button
                       onClick={handleCryptographicSign}
                       disabled={isProcessing}
-                      className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
+                      className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
                     >
                       <Key className="w-4 h-4" />
                       <span>{isProcessing ? 'Generating RSA Seal...' : 'Sign & Certify PDF'}</span>
@@ -323,7 +323,7 @@ export default function SignPage() {
               <button
                 onClick={handleElectronicSign}
                 disabled={isProcessing}
-                className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 <span>Place Electronic Signature & Download</span>

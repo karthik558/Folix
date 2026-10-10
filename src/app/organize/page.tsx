@@ -217,7 +217,7 @@ export default function OrganizePage() {
         <div className="flex-1 flex items-center justify-center p-6 canvas-bg">
           <div className="w-full max-w-xl bg-card border border-border rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6">
             <div className="text-center space-y-2">
-              <div className="w-10 h-10 rounded-md bg-[#C56848] text-white flex items-center justify-center mx-auto shadow-xs">
+              <div className="w-10 h-10 rounded-md bg-primary text-white flex items-center justify-center mx-auto shadow-xs">
                 <Layers className="w-5 h-5" />
               </div>
               <h1 className="text-xl font-semibold tracking-tight text-foreground">
@@ -311,7 +311,7 @@ export default function OrganizePage() {
               <button
                 onClick={handleExport}
                 disabled={isProcessing}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs transition-all disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs transition-all disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isProcessing ? 'Saving...' : 'Export PDF'}</span>
@@ -329,10 +329,10 @@ export default function OrganizePage() {
                   <div
                     key={page.id}
                     onClick={() => toggleSelectPage(idx)}
-                    className={`group relative rounded-lg border-2 p-3 cursor-pointer transition-all duration-150 ${
+                    className={`group relative rounded-lg border p-3 cursor-pointer transition-all duration-150 ${
                       isSelected
-                        ? 'border-[#C56848] bg-[#F5E6DE]/30 dark:bg-[#3E2B25]/30 shadow-xs'
-                        : 'border-border hover:border-[#C56848]/40 bg-card shadow-xs'
+                        ? 'border-primary bg-accent/40 shadow-xs'
+                        : 'border-border hover:border-primary/40 bg-card shadow-2xs'
                     }`}
                   >
                     {/* Checkbox indicator */}
@@ -340,7 +340,7 @@ export default function OrganizePage() {
                       <div
                         className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
                           isSelected
-                            ? 'bg-[#C56848] border-[#C56848] text-white'
+                            ? 'bg-primary border-primary text-white'
                             : 'bg-white/80 border-slate-300 opacity-0 group-hover:opacity-100'
                         }`}
                       >

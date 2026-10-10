@@ -29,68 +29,68 @@
 
 @layer base {
   :root {
-    /* Open PDF Warm Ivory / Claude-Acrobat Palette */
-    --background: #F7F5F0;
-    --foreground: #292722;
-    --sidebar: #F2EFE8;
-    --sidebar-border: #DDD8CE;
+    /* Claude Light Theme: Warm Ivory & Terracotta */
+    --background: #FAF9F5;
+    --foreground: #22211E;
+    --sidebar: #F3F1EB;
+    --sidebar-border: #E6E3DB;
     --card: #FFFFFF;
-    --card-foreground: #292722;
+    --card-foreground: #22211E;
     --popover: #FFFFFF;
-    --popover-foreground: #292722;
+    --popover-foreground: #22211E;
     
-    /* Terracotta Primary Accent */
-    --primary: #C56848;
+    /* Terracotta Accent */
+    --primary: #C8694B;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #AD563A;
-    --primary-subtle: #F5E6DE;
+    --primary-hover: #B3583C;
+    --primary-subtle: #F6EAE4;
     
-    --secondary: #F0EDE6;
-    --secondary-foreground: #292722;
-    --muted: #EBE7DF;
-    --muted-foreground: #716D65;
-    --accent: #F5E6DE;
-    --accent-foreground: #C56848;
+    --secondary: #EFECE5;
+    --secondary-foreground: #22211E;
+    --muted: #E8E5DD;
+    --muted-foreground: #6C6860;
+    --accent: #F6EAE4;
+    --accent-foreground: #C8694B;
     
     --destructive: #B6473F;
     --destructive-foreground: #FFFFFF;
-    --border: #DDD8CE;
-    --border-strong: #C9C2B6;
-    --input: #DDD8CE;
-    --ring: #C56848;
+    --border: #E6E3DB;
+    --border-strong: #D5D1C7;
+    --input: #E6E3DB;
+    --ring: #C8694B;
     --radius: 0.375rem; /* 6px */
   }
 
   .dark {
-    /* Dark Charcoal Warm Palette */
-    --background: #22211F;
-    --foreground: #F4F0E8;
-    --sidebar: #2C2A27;
-    --sidebar-border: #44413B;
-    --card: #2C2A27;
-    --card-foreground: #F4F0E8;
-    --popover: #2C2A27;
-    --popover-foreground: #F4F0E8;
+    /* Claude "Light-Dark" Theme: Soft Warm Charcoal (Never Pitch Black) */
+    --background: #2A2A28;
+    --foreground: #EDEBE6;
+    --sidebar: #242422;
+    --sidebar-border: #383834;
+    --card: #343330;
+    --card-foreground: #EDEBE6;
+    --popover: #343330;
+    --popover-foreground: #EDEBE6;
     
     /* Terracotta Accent in Dark */
-    --primary: #C56848;
+    --primary: #D97757;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #D77A5A;
-    --primary-subtle: #3E2B25;
+    --primary-hover: #E58869;
+    --primary-subtle: #3F3530;
     
-    --secondary: #33312E;
-    --secondary-foreground: #F4F0E8;
-    --muted: #383531;
-    --muted-foreground: #B8B1A5;
-    --accent: #3E2B25;
-    --accent-foreground: #E88C6E;
+    --secondary: #3D3C38;
+    --secondary-foreground: #EDEBE6;
+    --muted: #45443F;
+    --muted-foreground: #A6A399;
+    --accent: #3F3530;
+    --accent-foreground: #E58869;
     
-    --destructive: #D15A52;
+    --destructive: #D9534F;
     --destructive-foreground: #FFFFFF;
-    --border: #44413B;
-    --border-strong: #59554E;
-    --input: #44413B;
-    --ring: #C56848;
+    --border: #3A3935;
+    --border-strong: #4A4944;
+    --input: #3A3935;
+    --ring: #D97757;
   }
 }
 
@@ -104,22 +104,22 @@ body {
 
 /* Document canvas background */
 .canvas-workspace {
-  background-color: #E6E2DA;
+  background-color: #EAE6DE;
 }
 
 .dark .canvas-workspace {
-  background-color: #1A1918;
+  background-color: #21211F;
 }
 
-/* Document sheet (pure white paper) */
+/* Document sheet (pure white paper with natural soft elevation) */
 .document-sheet {
   background-color: #FFFFFF;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .dark .document-sheet {
   background-color: #FFFFFF;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
 }
 
 /* Scrollbars */
@@ -133,12 +133,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(140, 135, 125, 0.35);
+  background: rgba(140, 135, 125, 0.25);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 135, 125, 0.6);
+  background: rgba(140, 135, 125, 0.45);
 }
 
 /* Print styling */

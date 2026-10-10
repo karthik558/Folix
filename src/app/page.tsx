@@ -8,21 +8,13 @@ import {
   Repeat,
   Files,
   PenTool,
-  Scissors,
   Minimize2,
   Layers,
-  ScanText,
-  Lock,
   FileText,
-  Clock,
-  ArrowRight,
   Star,
   Trash2,
-  ExternalLink,
   Plus,
   Search,
-  UploadCloud,
-  FilePlus,
   FolderOpen,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
@@ -70,41 +62,41 @@ export default function HomePage() {
     router.push('/editor');
   };
 
-  // Acrobat-style Quick Tools: Clean, restrained, professional
+  // Quick Tools: Clean, professional, minimal tiles
   const quickTools = [
     {
       title: 'Edit PDF',
-      description: 'Add text, images & annotations',
+      description: 'Add text, images & markup',
       href: '/editor',
       icon: PenLine,
     },
     {
       title: 'Combine Files',
-      description: 'Merge multiple PDFs together',
+      description: 'Merge multiple documents',
       href: '/tools/merge-pdf',
       icon: Files,
     },
     {
       title: 'Organize Pages',
-      description: 'Reorder, rotate & delete pages',
+      description: 'Reorder, rotate & extract',
       href: '/organize',
       icon: Layers,
     },
     {
       title: 'Convert PDF',
-      description: 'To and from Word, Excel, Images',
+      description: 'Word, Excel, Images & more',
       href: '/convert',
       icon: Repeat,
     },
     {
       title: 'Compress PDF',
-      description: 'Reduce file size efficiently',
+      description: 'Optimize file size instantly',
       href: '/tools/compress-pdf',
       icon: Minimize2,
     },
     {
       title: 'Fill & Sign',
-      description: 'Add signatures & fill forms',
+      description: 'Sign and complete forms',
       href: '/sign',
       icon: PenTool,
     },
@@ -115,11 +107,11 @@ export default function HomePage() {
     .filter((f) => f.name.toLowerCase().includes(filterQuery.toLowerCase()));
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Top Section: "Your documents" with Quick Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
+      {/* Top Workspace Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             Your documents
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -128,7 +120,7 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <label className="cursor-pointer px-3.5 py-1.5 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors">
+          <label className="cursor-pointer px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors">
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Open PDF</span>
             <input
@@ -143,7 +135,7 @@ export default function HomePage() {
 
           <button
             onClick={handleCreateNewDoc}
-            className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary border border-border text-foreground text-xs font-medium transition-colors flex items-center gap-1.5"
+            className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary text-foreground text-xs font-medium border border-border transition-colors flex items-center gap-1.5 shadow-2xs"
           >
             <Plus className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Create PDF</span>
@@ -151,15 +143,15 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* Quick Tools Grid: Clean Acrobat style */}
-      <div className="space-y-3">
+      {/* Quick Tools Grid: Clean, restrained, no heavy borders */}
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Quick Tools
           </h2>
           <Link
             href="/tools"
-            className="text-xs text-[#C56848] hover:text-[#AD563A] font-medium transition-colors"
+            className="text-xs text-primary hover:text-primary-hover font-medium transition-colors"
           >
             All tools &rarr;
           </Link>
@@ -172,13 +164,13 @@ export default function HomePage() {
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="p-3.5 rounded-lg bg-card border border-border hover:border-[#DDD8CE] dark:hover:border-[#59554E] hover:shadow-xs transition-all flex flex-col items-start gap-2.5 group"
+                className="p-3.5 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-2xs transition-all flex flex-col items-start gap-2.5 group"
               >
-                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-[#F5E6DE] group-hover:text-[#C56848] dark:group-hover:bg-[#3E2B25] dark:group-hover:text-[#E88C6E] transition-colors">
+                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-accent group-hover:text-primary transition-colors">
                   <Icon className="w-4 h-4 stroke-[1.8]" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-medium text-foreground group-hover:text-[#C56848] dark:group-hover:text-[#E88C6E] transition-colors">
+                  <h3 className="text-xs font-medium text-foreground group-hover:text-primary transition-colors">
                     {tool.title}
                   </h3>
                   <p className="text-[11px] text-muted-foreground line-clamp-1 mt-0.5">
@@ -191,22 +183,20 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* DropZone Section: Solid, clean, no transparent bleed */}
-      <div className="rounded-lg bg-card border border-border p-4">
-        <DropZone
-          onFilesSelected={handleFilesSelected}
-          title="Drag and drop a PDF file here to open"
-          subtitle="Processed 100% locally in your browser with zero server upload"
-          compact={true}
-        />
-      </div>
+      {/* File DropZone: Directly rendered without redundant outer border wrapper */}
+      <DropZone
+        onFilesSelected={handleFilesSelected}
+        title="Drag and drop a PDF file here to open"
+        subtitle="Runs 100% locally in your browser with zero server upload"
+        compact={true}
+      />
 
-      {/* Recent Documents Table: Professional Desktop List */}
-      <div id="recent-files" className="space-y-3">
+      {/* Recent Documents Table: Sleek, un-boxed, professional */}
+      <div id="recent-files" className="space-y-3 pt-1">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-semibold text-foreground">Recent Documents</h2>
-            <div className="flex items-center border border-border rounded-md bg-secondary/50 p-0.5 text-xs">
+            <div className="flex items-center rounded-md bg-secondary p-0.5 text-xs">
               <button
                 onClick={() => setActiveTab('all')}
                 className={`px-2.5 py-1 rounded text-xs transition-colors ${
@@ -237,16 +227,16 @@ export default function HomePage() {
               placeholder="Filter recent files..."
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-md bg-card border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-[#C56848]"
+              className="w-full pl-8 pr-3 py-1.5 rounded-md bg-card border border-border text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
             />
           </div>
         </div>
 
-        {/* Table View */}
+        {/* Clean Table View */}
         <div className="rounded-lg border border-border bg-card overflow-hidden">
           {filteredRecentFiles.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted-foreground space-y-2">
-              <FileText className="w-8 h-8 mx-auto text-muted-foreground/50 stroke-[1.5]" />
+              <FileText className="w-8 h-8 mx-auto text-muted-foreground/40 stroke-[1.5]" />
               <p>No recent documents found</p>
               <p className="text-[11px]">Open or create a PDF above to begin working</p>
             </div>
@@ -254,7 +244,7 @@ export default function HomePage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-secondary/30 text-muted-foreground font-medium">
+                  <tr className="border-b border-border bg-secondary/50 text-muted-foreground font-medium">
                     <th className="py-2.5 px-4 w-8"></th>
                     <th className="py-2.5 px-4">Document Name</th>
                     <th className="py-2.5 px-4 hidden sm:table-cell">Pages</th>
@@ -263,7 +253,7 @@ export default function HomePage() {
                     <th className="py-2.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-border">
                   {filteredRecentFiles.map((item) => (
                     <tr
                       key={item.id}
@@ -291,10 +281,10 @@ export default function HomePage() {
                       {/* File Name + Icon */}
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-6 h-6 rounded bg-secondary flex items-center justify-center text-[#C56848] flex-shrink-0">
+                          <div className="w-6 h-6 rounded bg-secondary flex items-center justify-center text-primary flex-shrink-0">
                             <FileText className="w-3.5 h-3.5" />
                           </div>
-                          <span className="font-medium text-foreground group-hover:text-[#C56848] transition-colors truncate max-w-xs sm:max-w-md">
+                          <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate max-w-xs sm:max-w-md">
                             {item.name}
                           </span>
                         </div>

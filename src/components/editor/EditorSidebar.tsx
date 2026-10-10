@@ -54,8 +54,8 @@ export function EditorSidebar({
                 className={cn(
                   'w-24 sm:w-28 aspect-[1/1.414] bg-white rounded-md overflow-hidden flex items-center justify-center relative shadow-sm transition-all',
                   isSelected
-                    ? 'ring-2 ring-[#C56848] shadow-md'
-                    : 'border border-border/80 hover:border-[#C56848]/60'
+                    ? 'ring-2 ring-primary shadow-xs'
+                    : 'border border-border/80 hover:border-primary/60'
                 )}
               >
                 {thumbSrc ? (
@@ -65,7 +65,7 @@ export function EditorSidebar({
                     className="w-full h-full object-contain pointer-events-none"
                   />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 gap-1">
+                  <div className="flex flex-col items-center justify-center text-muted-foreground gap-1">
                     <FileText className="w-5 h-5 stroke-1" />
                   </div>
                 )}
@@ -76,7 +76,7 @@ export function EditorSidebar({
                 <span
                   className={cn(
                     'text-xs font-semibold',
-                    isSelected ? 'text-[#C56848] font-bold' : 'text-muted-foreground'
+                    isSelected ? 'text-primary font-bold' : 'text-muted-foreground'
                   )}
                 >
                   {pageNum}

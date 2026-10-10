@@ -7,7 +7,6 @@ import {
   Hand,
   PenLine,
   Type,
-  Image as ImageIcon,
   MessageSquare,
   Highlighter,
   EyeOff,
@@ -22,7 +21,6 @@ import {
   Download,
   FileText,
   ArrowLeft,
-  Check,
 } from 'lucide-react';
 import { usePdfStore, EditorTool } from '@/store/pdfStore';
 import { cn } from '@/lib/utils';
@@ -102,9 +100,9 @@ export function EditorToolbar({
           }
         }}
         className={cn(
-          'px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
+          'px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap',
           isActive
-            ? 'bg-[#F5E6DE] text-[#C56848] border border-[#C56848]/30 dark:bg-[#3E2B25] dark:text-[#E88C6E]'
+            ? 'bg-accent text-primary'
             : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
         )}
       >
@@ -122,14 +120,14 @@ export function EditorToolbar({
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
             title="Back to files"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
 
           <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#C56848]" />
+            <FileText className="w-4 h-4 text-primary" />
             {isEditingName ? (
               <input
                 type="text"
@@ -138,7 +136,7 @@ export function EditorToolbar({
                 onBlur={() => setIsEditingName(false)}
                 onKeyDown={(e) => e.key === 'Enter' && setIsEditingName(false)}
                 autoFocus
-                className="px-2 py-0.5 rounded border border-[#C56848] bg-card text-xs font-medium text-foreground outline-none"
+                className="px-2 py-0.5 rounded border border-primary bg-card text-xs font-medium text-foreground outline-none"
               />
             ) : (
               <span
@@ -149,7 +147,7 @@ export function EditorToolbar({
                 {docName}
               </span>
             )}
-            <span className="hidden sm:inline-flex text-[10px] px-1.5 py-0.2 rounded bg-secondary text-muted-foreground border border-border/80">
+            <span className="hidden sm:inline-flex text-[10px] px-1.5 py-0.2 rounded bg-secondary text-muted-foreground">
               Saved locally
             </span>
           </div>
@@ -157,11 +155,11 @@ export function EditorToolbar({
 
         {/* Center: Undo/Redo & Zoom Controls */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center bg-secondary/60 p-0.5 rounded border border-border">
+          <div className="flex items-center bg-secondary/70 p-0.5 rounded-md">
             <button
               onClick={undo}
               disabled={historyIndex <= 0}
-              className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-30"
+              className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
               title="Undo"
             >
               <Undo2 className="w-3.5 h-3.5" />
@@ -169,7 +167,7 @@ export function EditorToolbar({
             <button
               onClick={redo}
               disabled={historyIndex >= history.length - 1}
-              className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-30"
+              className="p-1 rounded text-muted-foreground hover:text-foreground disabled:opacity-30 transition-colors"
               title="Redo"
             >
               <Redo2 className="w-3.5 h-3.5" />
@@ -177,10 +175,10 @@ export function EditorToolbar({
           </div>
 
           {/* Zoom */}
-          <div className="flex items-center gap-1 bg-secondary/60 px-1.5 py-0.5 rounded border border-border text-xs">
+          <div className="flex items-center gap-1 bg-secondary/70 px-1.5 py-0.5 rounded-md text-xs">
             <button
               onClick={() => setZoom(Math.max(0.25, zoom - 0.15))}
-              className="p-0.5 rounded hover:bg-card text-muted-foreground hover:text-foreground"
+              className="p-0.5 rounded hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
               title="Zoom Out"
             >
               <ZoomOut className="w-3.5 h-3.5" />
@@ -190,7 +188,7 @@ export function EditorToolbar({
             </span>
             <button
               onClick={() => setZoom(Math.min(3, zoom + 0.15))}
-              className="p-0.5 rounded hover:bg-card text-muted-foreground hover:text-foreground"
+              className="p-0.5 rounded hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
               title="Zoom In"
             >
               <ZoomIn className="w-3.5 h-3.5" />
@@ -202,7 +200,7 @@ export function EditorToolbar({
         <div className="flex items-center gap-2">
           <button
             onClick={toggleTheme}
-            className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
             title="Toggle theme"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -210,16 +208,16 @@ export function EditorToolbar({
 
           <button
             onClick={onOpenCertModal}
-            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors"
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-[#34765A]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>Certify</span>
           </button>
 
           <button
             onClick={onExport}
             disabled={isSaving}
-            className="px-3.5 py-1.5 rounded bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-2xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="px-3.5 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-2xs flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{isSaving ? 'Saving...' : 'Export'}</span>
@@ -227,8 +225,8 @@ export function EditorToolbar({
         </div>
       </div>
 
-      {/* 2. Acrobat Functional Editing Toolbar with Separators */}
-      <div className="h-10 px-4 flex items-center gap-2 overflow-x-auto bg-card border-b border-border/80">
+      {/* 2. Grouped Editing Toolbar */}
+      <div className="h-10 px-4 flex items-center gap-2 overflow-x-auto bg-card">
         {/* Navigation Group */}
         <div className="flex items-center gap-1">
           {navTools.map(renderToolButton)}

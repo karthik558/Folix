@@ -312,7 +312,7 @@ export default function BatchPage() {
               <button
                 onClick={handleStartBatch}
                 disabled={isProcessing || items.length === 0}
-                className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
               >
                 <Play className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing Queue...' : 'Start Batch Job'}</span>

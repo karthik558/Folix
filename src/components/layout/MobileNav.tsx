@@ -33,11 +33,11 @@ export function MobileNav() {
             className={cn(
               'flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-md text-[11px] transition-colors',
               isActive
-                ? 'text-[#C56848] font-semibold'
+                ? 'text-primary font-medium'
                 : 'text-muted-foreground hover:text-foreground font-normal'
             )}
           >
-            <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848]' : 'text-muted-foreground')} />
+            <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
             <span>{item.name}</span>
           </Link>
         );
