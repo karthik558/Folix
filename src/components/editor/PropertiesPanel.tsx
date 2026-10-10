@@ -114,7 +114,7 @@ export function PropertiesPanel({
           <button
             onClick={() => setIsBold(!isBold)}
             className={`p-1.5 rounded text-xs transition-colors ${
-              isBold ? 'bg-[#7C6CFF] text-white' : 'text-muted-foreground hover:text-foreground'
+              isBold ? 'bg-[#C56848] text-white' : 'text-muted-foreground hover:text-foreground'
             }`}
             title="Bold"
           >
@@ -123,7 +123,7 @@ export function PropertiesPanel({
           <button
             onClick={() => setIsItalic(!isItalic)}
             className={`p-1.5 rounded text-xs transition-colors ${
-              isItalic ? 'bg-[#7C6CFF] text-white' : 'text-muted-foreground hover:text-foreground'
+              isItalic ? 'bg-[#C56848] text-white' : 'text-muted-foreground hover:text-foreground'
             }`}
             title="Italic"
           >
@@ -132,7 +132,7 @@ export function PropertiesPanel({
           <button
             onClick={() => setIsUnderline(!isUnderline)}
             className={`p-1.5 rounded text-xs transition-colors ${
-              isUnderline ? 'bg-[#7C6CFF] text-white' : 'text-muted-foreground hover:text-foreground'
+              isUnderline ? 'bg-[#C56848] text-white' : 'text-muted-foreground hover:text-foreground'
             }`}
             title="Underline"
           >

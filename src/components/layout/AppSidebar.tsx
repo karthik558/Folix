@@ -18,11 +18,10 @@ import {
   PenTool,
   ShieldCheck,
   Highlighter,
-  MoreHorizontal,
   Settings,
   HelpCircle,
   FileText,
-  HardDrive,
+  Lock,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -38,41 +37,34 @@ export function AppSidebar() {
 
   const toolShortcuts = [
     { name: 'Edit PDF', href: '/editor', icon: PenLine },
-    { name: 'Convert PDF', href: '/convert', icon: Repeat },
+    { name: 'Combine Files', href: '/tools/merge-pdf', icon: Files },
     { name: 'Organize Pages', href: '/organize', icon: Layers },
-    { name: 'Merge PDF', href: '/tools/merge-pdf', icon: Files },
     { name: 'Split PDF', href: '/tools/split-pdf', icon: Scissors },
+    { name: 'Convert PDF', href: '/convert', icon: Repeat },
     { name: 'Compress PDF', href: '/tools/compress-pdf', icon: Minimize2 },
-    { name: 'OCR (Scan & OCR)', href: '/ocr', icon: ScanText },
+    { name: 'OCR', href: '/ocr', icon: ScanText },
     { name: 'Sign & Fill', href: '/sign', icon: PenTool },
-    { name: 'Protect PDF', href: '/tools/protect-pdf', icon: ShieldCheck },
-    { name: 'Annotate', href: '/editor', icon: Highlighter },
-    { name: 'More Tools', href: '/tools', icon: MoreHorizontal },
+    { name: 'Protect PDF', href: '/tools/protect-pdf', icon: Lock },
   ];
 
   return (
-    <aside className="w-60 flex-shrink-0 border-r border-border bg-[var(--sidebar)] flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
-      {/* Brand Header */}
-      <div className="h-16 px-5 flex items-center justify-between border-b border-border/80">
+    <aside className="w-56 flex-shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-colors">
+      {/* Brand Header: "Open PDF" - No Pro Badge */}
+      <div className="h-14 px-4 flex items-center justify-between border-b border-border">
         <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="w-8 h-8 rounded-lg bg-[#7C6CFF] flex items-center justify-center text-white shadow-sm transition-transform group-hover:scale-105">
-            <FileText className="w-4 h-4 stroke-[2.2]" />
+          <div className="w-7 h-7 rounded-md bg-[#C56848] flex items-center justify-center text-white shadow-xs transition-transform group-hover:scale-105">
+            <FileText className="w-4 h-4 stroke-[2]" />
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-base tracking-tight text-foreground">
-              OpenPDF Studio
-            </span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#7C6CFF]/15 text-[#7C6CFF] border border-[#7C6CFF]/30">
-              PRO
-            </span>
-          </div>
+          <span className="font-semibold text-sm tracking-tight text-foreground">
+            Open PDF
+          </span>
         </Link>
       </div>
 
       {/* Navigation Scrollable Body */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+      <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-5">
         {/* Main Nav Section */}
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {mainNav.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -85,13 +77,13 @@ export function AppSidebar() {
                 key={item.name}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors',
+                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
                   isActive
-                    ? 'bg-[#7C6CFF] text-white font-semibold shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                    ? 'bg-[#F5E6DE] text-[#C56848] font-semibold dark:bg-[#3E2B25] dark:text-[#E88C6E]'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
                 )}
               >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-white' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848] dark:text-[#E88C6E]' : 'text-muted-foreground')} />
                 <span>{item.name}</span>
               </Link>
             );
@@ -99,8 +91,8 @@ export function AppSidebar() {
         </div>
 
         {/* Tools Section */}
-        <div className="space-y-1">
-          <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 mb-1.5">
+        <div className="space-y-0.5">
+          <div className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 mb-1">
             Tools
           </div>
           {toolShortcuts.map((item) => {
@@ -112,13 +104,13 @@ export function AppSidebar() {
                 key={item.name}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-3 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors',
+                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
                   isActive
-                    ? 'bg-[#7C6CFF]/15 text-[#7C6CFF] dark:text-[#8D7EFF] font-semibold'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
+                    ? 'bg-[#F5E6DE] text-[#C56848] font-semibold dark:bg-[#3E2B25] dark:text-[#E88C6E]'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
                 )}
               >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-[#7C6CFF] dark:text-[#8D7EFF]' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848] dark:text-[#E88C6E]' : 'text-muted-foreground')} />
                 <span className="truncate">{item.name}</span>
               </Link>
             );
@@ -126,22 +118,14 @@ export function AppSidebar() {
         </div>
       </div>
 
-      {/* Bottom Storage & Settings Section */}
-      <div className="p-3 border-t border-border/80 space-y-2">
-        <div className="p-3 rounded-lg bg-muted/60 border border-border/60 text-xs space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground font-medium">
-            <span className="flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-[#7C6CFF]" />
-              <span>Local Privacy Mode</span>
-            </span>
-            <span className="text-emerald-500 font-semibold">100%</span>
-          </div>
-          <div className="w-full h-1 bg-border rounded-full overflow-hidden">
-            <div className="h-full bg-[#7C6CFF] rounded-full w-full" />
-          </div>
-          <div className="text-[10px] text-muted-foreground leading-tight">
-            In-memory browser execution
-          </div>
+      {/* Bottom Footer Section: Privacy and Settings */}
+      <div className="p-3 border-t border-border space-y-2">
+        <div className="px-2 py-1.5 rounded-md bg-secondary/50 border border-border/60 text-xs text-muted-foreground flex items-center justify-between">
+          <span className="text-[11px] flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#34765A]" />
+            <span>Local & Private</span>
+          </span>
+          <span className="text-[10px] font-mono text-muted-foreground/80">In-Browser</span>
         </div>
 
         <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">

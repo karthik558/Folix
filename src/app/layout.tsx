@@ -14,10 +14,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'OpenPDF Studio | Professional, Privacy-First PDF Productivity Platform',
+  title: 'Open PDF | Desktop PDF Productivity',
   description:
-    'Full desktop-class PDF editor, organizer, compressor, signer, and OCR studio. 100% free, open-source, and client-side private without paid API gates.',
+    'Full desktop-class PDF editor, organizer, compressor, signer, and converter. 100% free, open-source, and client-side private without paid API gates.',
   keywords: [
+    'Open PDF',
     'PDF Editor',
     'Merge PDF',
     'Split PDF',
@@ -28,12 +29,12 @@ export const metadata: Metadata = {
     'Client-Side OCR',
     'Privacy-First PDF',
   ],
-  authors: [{ name: 'OpenPDF Studio Team' }],
+  authors: [{ name: 'Open PDF Team' }],
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'OpenPDF Studio',
+    title: 'Open PDF',
   },
 };
 
@@ -41,7 +42,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#111318',
+  themeColor: '#F7F5F0',
 };
 
 export default function RootLayout({

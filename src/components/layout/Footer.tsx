@@ -12,13 +12,13 @@ export function Footer() {
           {/* Brand Info */}
           <div className="space-y-3 md:col-span-1">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-[#7C6CFF] flex items-center justify-center text-white">
+              <div className="w-7 h-7 rounded-md bg-[#C56848] flex items-center justify-center text-white">
                 <FileText className="w-4 h-4" />
               </div>
-              <span className="font-bold text-base text-foreground">OpenPDF Studio</span>
+              <span className="font-semibold text-sm text-foreground">Open PDF</span>
             </div>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Professional-grade, desktop-class PDF productivity studio. Free, open-source, and 100% privacy-first with local client-side processing.
+              Professional-grade, desktop-class PDF productivity application. Free, open-source, and 100% privacy-first with local in-browser processing.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-500 font-medium">
               <ShieldCheck className="w-4 h-4" />

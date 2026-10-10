@@ -155,7 +155,7 @@ export default function OcrPage() {
               <button
                 onClick={handleRunOcr}
                 disabled={isProcessing}
-                className="w-full sm:w-auto px-5 py-2 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="w-full sm:w-auto px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <ScanText className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing OCR...' : 'Start Local OCR Engine'}</span>
@@ -165,7 +165,7 @@ export default function OcrPage() {
 
           {/* Progress Bar */}
           {isProcessing && (
-            <div className="space-y-2 p-4 rounded-2xl bg-secondary/40 border border-border">
+            <div className="space-y-2 p-4 rounded-xl bg-secondary/40 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{progressStatus}</span>
                 <span>{progress}%</span>
@@ -173,7 +173,7 @@ export default function OcrPage() {
               <div className="w-full h-2 rounded-full bg-secondary overflow-hidden">
                 <div
                   style={{ width: `${progress}%` }}
-                  className="h-full bg-[#7C6CFF] transition-all duration-300 rounded-full"
+                  className="h-full bg-[#C56848] transition-all duration-300 rounded-full"
                 />
               </div>
             </div>

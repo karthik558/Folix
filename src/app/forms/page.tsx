@@ -209,7 +209,7 @@ export default function FormsPage() {
               <button
                 onClick={handleAddTemplateFormFields}
                 disabled={isProcessing}
-                className="px-4 py-2 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm inline-flex items-center gap-2"
+                className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs inline-flex items-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Interactive Form Fields</span>
@@ -299,7 +299,7 @@ export default function FormsPage() {
                 <button
                   onClick={handleSaveFilled}
                   disabled={isProcessing}
-                  className="px-5 py-2.5 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
                 >
                   <Save className="w-4 h-4" />
                   <span>Save & Download Filled Form</span>

@@ -36,13 +36,13 @@ export default function AllToolsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
   const categories = [
-    { id: 'all', label: 'All' },
+    { id: 'all', label: 'All Tools' },
     { id: 'edit', label: 'Edit' },
-    { id: 'convert', label: 'Convert' },
     { id: 'organize', label: 'Organize' },
-    { id: 'security', label: 'Security' },
-    { id: 'process', label: 'Process' },
-    { id: 'advanced', label: 'More' },
+    { id: 'convert', label: 'Convert' },
+    { id: 'process', label: 'Scan & Optimize' },
+    { id: 'security', label: 'Sign & Protect' },
+    { id: 'advanced', label: 'Advanced' },
   ];
 
   const getToolIcon = (iconName: string) => {
@@ -97,48 +97,50 @@ export default function AllToolsPage() {
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-7">
-      {/* Header matching screenshot */}
-      <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {/* Header */}
+      <div className="space-y-1 pb-2 border-b border-border">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
           All PDF Tools
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Everything you need to work with PDFs. In one place.
+        <p className="text-xs text-muted-foreground">
+          Complete suite of document productivity and manipulation tools running locally in your browser.
         </p>
       </div>
 
-      {/* Search Input matching screenshot */}
-      <div className="relative max-w-md">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search tools..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-card text-xs sm:text-sm text-foreground outline-none focus:ring-2 focus:ring-[#7C6CFF] shadow-sm"
-        />
+      {/* Search Input & Category Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search tools..."
+            className="w-full pl-8 pr-3 py-1.5 rounded-md border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-[#C56848]"
+          />
+        </div>
+
+        {/* Category Pills/Buttons */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {categories.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setSelectedCategory(c.id)}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                selectedCategory === c.id
+                  ? 'bg-[#C56848] text-white shadow-2xs'
+                  : 'bg-card hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Segmented Category Filter Tabs matching screenshot */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-        {categories.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setSelectedCategory(c.id)}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              selectedCategory === c.id
-                ? 'bg-[#7C6CFF] text-white shadow-sm'
-                : 'bg-card hover:bg-muted/70 text-muted-foreground hover:text-foreground border border-border'
-            }`}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
-
-      {/* 4-Column Tool Cards Grid matching screenshot */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {/* Grid of Tools: Clean Acrobat Style */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {filteredTools.map((tool) => {
           const IconComponent = getToolIcon(tool.icon);
 
@@ -146,27 +148,23 @@ export default function AllToolsPage() {
             <Link
               key={tool.id}
               href={tool.path}
-              className="p-4 rounded-xl border border-border bg-card hover:border-[#7C6CFF]/60 hover:bg-muted/30 transition-all duration-150 flex items-center justify-between group shadow-sm"
+              className="p-3.5 rounded-md border border-border bg-card hover:border-[#DDD8CE] dark:hover:border-[#59554E] hover:shadow-2xs transition-all flex items-center justify-between group"
             >
               <div className="flex items-start gap-3 min-w-0 pr-2">
-                <div
-                  className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    tool.iconColor || 'text-violet-500 bg-violet-500/10'
-                  } transition-transform group-hover:scale-105`}
-                >
-                  <IconComponent className="w-5 h-5 stroke-[2.2]" />
+                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-[#F5E6DE] group-hover:text-[#C56848] dark:group-hover:bg-[#3E2B25] dark:group-hover:text-[#E88C6E] flex-shrink-0 transition-colors">
+                  <IconComponent className="w-4 h-4 stroke-[1.8]" />
                 </div>
-                <div className="min-w-0 space-y-0.5">
-                  <h3 className="font-semibold text-xs sm:text-sm text-foreground group-hover:text-[#7C6CFF] dark:group-hover:text-[#8D7EFF] transition-colors truncate">
+                <div className="min-w-0">
+                  <h3 className="font-medium text-xs text-foreground group-hover:text-[#C56848] dark:group-hover:text-[#E88C6E] transition-colors truncate">
                     {tool.title}
                   </h3>
-                  <p className="text-[11px] text-muted-foreground leading-tight line-clamp-1">
+                  <p className="text-[11px] text-muted-foreground leading-snug line-clamp-1 mt-0.5">
                     {tool.description}
                   </p>
                 </div>
               </div>
 
-              <ChevronRight className="w-4 h-4 text-muted-foreground opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/60 group-hover:text-[#C56848] group-hover:translate-x-0.5 transition-all flex-shrink-0" />
             </Link>
           );
         })}

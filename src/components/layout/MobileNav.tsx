@@ -18,7 +18,7 @@ export function MobileNav() {
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 border-t border-border bg-card/95 backdrop-blur-md flex items-center justify-around px-2 z-40">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 h-14 border-t border-border bg-card flex items-center justify-around px-2 z-40 shadow-md">
       {navItems.map((item) => {
         const Icon = item.icon;
         const isActive =
@@ -31,13 +31,13 @@ export function MobileNav() {
             key={item.name}
             href={item.href}
             className={cn(
-              'flex flex-col items-center justify-center gap-1 py-1 px-3 rounded-lg text-[11px] font-medium transition-colors',
+              'flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-md text-[11px] transition-colors',
               isActive
-                ? 'text-[#7C6CFF] font-semibold'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'text-[#C56848] font-semibold'
+                : 'text-muted-foreground hover:text-foreground font-normal'
             )}
           >
-            <Icon className={cn('w-5 h-5', isActive ? 'text-[#7C6CFF]' : 'text-muted-foreground')} />
+            <Icon className={cn('w-4 h-4', isActive ? 'text-[#C56848]' : 'text-muted-foreground')} />
             <span>{item.name}</span>
           </Link>
         );

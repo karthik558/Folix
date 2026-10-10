@@ -116,7 +116,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                   onMouseEnter={() => setSelectedIndex(idx)}
                   className={`flex items-center justify-between p-2.5 rounded-lg cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-[#7C6CFF]/15 text-[#7C6CFF] dark:text-[#8D7EFF]'
+                      ? 'bg-[#F5E6DE] text-[#C56848] dark:bg-[#3E2B25] dark:text-[#E88C6E]'
                       : 'hover:bg-muted/70 text-foreground'
                   }`}
                 >
@@ -124,7 +124,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                     <div
                       className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                         isSelected
-                          ? 'bg-[#7C6CFF] text-white'
+                          ? 'bg-[#C56848] text-white'
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
@@ -141,7 +141,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
                   </div>
                   <ArrowRight
                     className={`w-4 h-4 opacity-0 transition-opacity ${
-                      isSelected ? 'opacity-100 text-[#7C6CFF]' : ''
+                      isSelected ? 'opacity-100 text-[#C56848]' : ''
                     }`}
                   />
                 </div>

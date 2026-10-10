@@ -54,8 +54,8 @@ export function EditorSidebar({
                 className={cn(
                   'w-24 sm:w-28 aspect-[1/1.414] bg-white rounded-md overflow-hidden flex items-center justify-center relative shadow-sm transition-all',
                   isSelected
-                    ? 'ring-2 ring-[#7C6CFF] shadow-md'
-                    : 'border border-border/80 hover:border-[#7C6CFF]/60'
+                    ? 'ring-2 ring-[#C56848] shadow-md'
+                    : 'border border-border/80 hover:border-[#C56848]/60'
                 )}
               >
                 {thumbSrc ? (
@@ -71,12 +71,12 @@ export function EditorSidebar({
                 )}
               </div>
 
-              {/* Page Number Label matching screenshot */}
+              {/* Page Number Label */}
               <div className="mt-1 flex items-center justify-between w-full px-1">
                 <span
                   className={cn(
                     'text-xs font-semibold',
-                    isSelected ? 'text-[#7C6CFF] font-bold' : 'text-muted-foreground'
+                    isSelected ? 'text-[#C56848] font-bold' : 'text-muted-foreground'
                   )}
                 >
                   {pageNum}

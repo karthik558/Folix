@@ -163,9 +163,9 @@ export default function SignPage() {
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <button
               onClick={() => setActiveTab('crypto')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
                 activeTab === 'crypto'
-                  ? 'bg-[#7C6CFF] text-white shadow-md shadow-[#7C6CFF]/20'
+                  ? 'bg-[#C56848] text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -174,9 +174,9 @@ export default function SignPage() {
             </button>
             <button
               onClick={() => setActiveTab('electronic')}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all ${
+              className={`px-4 py-2 rounded-lg text-xs font-medium flex items-center gap-2 transition-all ${
                 activeTab === 'electronic'
-                  ? 'bg-[#7C6CFF] text-white shadow-md shadow-[#7C6CFF]/20'
+                  ? 'bg-[#C56848] text-white shadow-xs'
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -236,7 +236,7 @@ export default function SignPage() {
                     <button
                       onClick={handleCryptographicSign}
                       disabled={isProcessing}
-                      className="px-5 py-2.5 rounded-xl bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-md shadow-[#7C6CFF]/20 flex items-center gap-2 disabled:opacity-50"
+                      className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
                     >
                       <Key className="w-4 h-4" />
                       <span>{isProcessing ? 'Generating RSA Seal...' : 'Sign & Certify PDF'}</span>
@@ -323,7 +323,7 @@ export default function SignPage() {
               <button
                 onClick={handleElectronicSign}
                 disabled={isProcessing}
-                className="px-5 py-2 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm flex items-center gap-2"
+                className="px-4 py-2 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs flex items-center gap-2"
               >
                 <Download className="w-4 h-4" />
                 <span>Place Electronic Signature & Download</span>

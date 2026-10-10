@@ -217,11 +217,11 @@ export default function OrganizePage() {
         <div className="flex-1 flex items-center justify-center p-6 canvas-bg">
           <div className="w-full max-w-xl bg-card border border-border rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6">
             <div className="text-center space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-[#7C6CFF] text-white flex items-center justify-center mx-auto shadow-sm">
+              <div className="w-10 h-10 rounded-md bg-[#C56848] text-white flex items-center justify-center mx-auto shadow-xs">
                 <Layers className="w-5 h-5" />
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Visual Page Organizer
+              <h1 className="text-xl font-semibold tracking-tight text-foreground">
+                Page Organizer
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 Reorder, rotate, delete, duplicate, and extract pages in a high-speed visual grid workspace.
@@ -311,7 +311,7 @@ export default function OrganizePage() {
               <button
                 onClick={handleExport}
                 disabled={isProcessing}
-                className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs transition-all disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isProcessing ? 'Saving...' : 'Export PDF'}</span>
@@ -329,10 +329,10 @@ export default function OrganizePage() {
                   <div
                     key={page.id}
                     onClick={() => toggleSelectPage(idx)}
-                    className={`group relative rounded-xl border-2 p-3 cursor-pointer transition-all duration-150 ${
+                    className={`group relative rounded-lg border-2 p-3 cursor-pointer transition-all duration-150 ${
                       isSelected
-                        ? 'border-[#7C6CFF] bg-[#7C6CFF]/10 shadow-sm'
-                        : 'border-border hover:border-[#7C6CFF]/40 bg-card shadow-sm'
+                        ? 'border-[#C56848] bg-[#F5E6DE]/30 dark:bg-[#3E2B25]/30 shadow-xs'
+                        : 'border-border hover:border-[#C56848]/40 bg-card shadow-xs'
                     }`}
                   >
                     {/* Checkbox indicator */}
@@ -340,7 +340,7 @@ export default function OrganizePage() {
                       <div
                         className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
                           isSelected
-                            ? 'bg-[#7C6CFF] border-[#7C6CFF] text-white'
+                            ? 'bg-[#C56848] border-[#C56848] text-white'
                             : 'bg-white/80 border-slate-300 opacity-0 group-hover:opacity-100'
                         }`}
                       >

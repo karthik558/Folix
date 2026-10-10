@@ -99,12 +99,12 @@ export function DropZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`relative group cursor-pointer rounded-xl border border-dashed transition-all ${
+        className={`relative group cursor-pointer rounded-lg border border-dashed transition-all ${
           compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
         } text-center ${
           isDragging
-            ? 'border-[#7C6CFF] bg-[#7C6CFF]/10 shadow-sm'
-            : 'border-border hover:border-[#7C6CFF]/60 hover:bg-muted/40 bg-card'
+            ? 'border-[#C56848] bg-[#F5E6DE]/40 dark:bg-[#3E2B25]/40 shadow-xs'
+            : 'border-border hover:border-[#C56848]/60 hover:bg-secondary/40 bg-card'
         }`}
       >
         <input
@@ -116,26 +116,26 @@ export function DropZone({
           className="hidden"
         />
 
-        <div className="flex flex-col items-center justify-center space-y-3">
+        <div className="flex flex-col items-center justify-center space-y-2.5">
           <div
-            className={`w-12 h-12 rounded-lg flex items-center justify-center transition-transform ${
+            className={`w-10 h-10 rounded-md flex items-center justify-center transition-transform ${
               isDragging
-                ? 'bg-[#7C6CFF] text-white'
-                : 'bg-[#7C6CFF]/10 text-[#7C6CFF] dark:text-[#8D7EFF]'
+                ? 'bg-[#C56848] text-white'
+                : 'bg-secondary text-[#C56848] dark:text-[#E88C6E]'
             }`}
           >
-            <UploadCloud className="w-6 h-6 stroke-[2]" />
+            <UploadCloud className="w-5 h-5 stroke-[1.8]" />
           </div>
 
           <div className="space-y-0.5">
-            <h3 className="text-sm sm:text-base font-semibold text-foreground">
+            <h3 className="text-xs sm:text-sm font-medium text-foreground">
               {title}
             </h3>
-            <p className="text-xs text-muted-foreground">{subtitle}</p>
+            <p className="text-[11px] text-muted-foreground">{subtitle}</p>
           </div>
 
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-[#7C6CFF] hover:bg-[#6957F5] text-white text-xs font-semibold shadow-sm transition-colors">
+            <span className="inline-flex items-center px-3 py-1.5 rounded-md bg-[#C56848] hover:bg-[#AD563A] text-white text-xs font-medium shadow-xs transition-colors">
               <FilePlus className="w-3.5 h-3.5 mr-1.5" />
               Open PDF
             </span>
@@ -147,7 +147,7 @@ export function DropZone({
                   e.stopPropagation();
                   handleLoadSample();
                 }}
-                className="inline-flex items-center px-3 py-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors"
+                className="inline-flex items-center px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium border border-border transition-colors"
               >
                 <FileText className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                 Sample Contract
