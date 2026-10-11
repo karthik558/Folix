@@ -104,9 +104,9 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
 
   return (
     <>
-      <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
+      <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
         {/* Left Side: Mobile Menu + Search Input */}
-        <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
+        <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
           {onToggleMobileNav && (
             <button
               onClick={onToggleMobileNav}

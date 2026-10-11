@@ -21,6 +21,11 @@ export function AppShell({ children }: AppShellProps) {
   // Active full-height workspace when editing a loaded document
   const isEditorWithDoc = pathname.startsWith('/editor') && !!pdfBytes;
 
+  // Auto close mobile drawer on route change
+  React.useEffect(() => {
+    setIsMobileSidebarOpen(false);
+  }, [pathname]);
+
   return (
     <div className="flex min-h-screen bg-background">
       {/* Persistent Left Sidebar on Desktop - Uniform across all pages */}
@@ -31,14 +36,14 @@ export function AppShell({ children }: AppShellProps) {
       {/* Mobile Drawer Overlay */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 md:hidden"
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs md:hidden flex animate-in fade-in duration-200"
           onClick={() => setIsMobileSidebarOpen(false)}
         >
           <div
-            className="w-64 h-full bg-sidebar"
+            className="w-72 max-w-[85vw] h-full bg-sidebar border-r border-border shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <AppSidebar />
+            <AppSidebar isMobile onCloseMobile={() => setIsMobileSidebarOpen(false)} />
           </div>
         </div>
       )}

@@ -487,7 +487,7 @@ export default function OrganizePage() {
 
         {/* Pages Grid Workspace */}
         <div className="flex-1 p-6 sm:p-8 canvas-workspace overflow-y-auto">
-          <div className="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+          <div className="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-5">
             {pages.map((page, idx) => {
               const isSelected = selectedPages.has(idx);
 

@@ -244,32 +244,39 @@ export default function HomePage() {
         }}
       />
 
-      {/* 1. Hero Banner: Spans fully across with light/dark adaptive artwork and typography */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#E8E2D8] dark:border-[#27272A] bg-gradient-to-br from-[#FFF6F2] via-[#FFF9F6] to-[#FDEDE6] dark:from-[#0E0E11] dark:to-[#0E0E11] min-h-[260px] sm:min-h-[290px] lg:min-h-[310px] w-full flex items-center shadow-sm dark:shadow-lg">
-        {/* Full Edge-to-Edge Banner Artwork Background (brightened in light mode, deep in dark mode) */}
+      {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-[250px] sm:min-h-[280px] lg:min-h-[300px] w-full flex items-center shadow-2xs transition-colors">
+        {/* Light Mode Artwork: Transparent background with vibrant 3D document cards & glowing rings */}
         <img
-          src="/banner.png"
+          src="/banner-light.png"
           alt="Folix Document Suite"
-          className="absolute inset-0 w-full h-full object-cover object-right md:object-center pointer-events-none select-none opacity-85 dark:opacity-100 mix-blend-multiply dark:mix-blend-normal filter brightness-115 dark:brightness-100 contrast-105"
+          className="block dark:hidden absolute right-0 top-0 bottom-0 w-full md:w-4/5 lg:w-2/3 h-full object-contain object-right pointer-events-none select-none opacity-95"
         />
 
-        {/* Gradient Overlay on the Left ensuring crystal-clear text readability in both modes */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#FFF6F2]/95 via-[#FFF6F2]/80 to-transparent dark:from-[#0E0E11] dark:via-[#0E0E11]/85 dark:to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
+        {/* Dark Mode Artwork: Blends into dark card #282724 */}
+        <img
+          src="/banner-dark.png"
+          alt="Folix Document Suite"
+          className="hidden dark:block absolute right-0 top-0 bottom-0 w-full md:w-4/5 lg:w-2/3 h-full object-cover object-right pointer-events-none select-none"
+        />
+
+        {/* Left Fading Gradient Overlay for crystal-clear readability */}
+        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
           {/* Left Text & Call to Actions */}
           <div className="max-w-xl space-y-3.5 sm:space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.22em] text-[#E05338] dark:text-[#FF5A36] uppercase select-none">
+            <div className="text-[11px] font-bold tracking-[0.22em] text-primary uppercase select-none">
               FOLIX DOCUMENT SUITE
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#18181B] dark:text-white leading-[1.12]">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-foreground leading-[1.12]">
                 Your documents.<br />
-                Your <span className="text-[#E05338] dark:text-[#FF5A36]">control.</span>
+                Your <span className="text-primary">control.</span>
               </h1>
-              <p className="text-xs sm:text-sm text-[#52525B] dark:text-[#D4D4D8] max-w-md leading-relaxed font-normal">
+              <p className="text-xs sm:text-sm text-muted-foreground max-w-md leading-relaxed font-normal">
                 Edit, convert, organize, sign and manage your PDF and Office documents — all in one place.
               </p>
             </div>
@@ -277,7 +284,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-lg bg-[#E05338] hover:bg-[#C9442C] dark:bg-gradient-to-r dark:from-[#FF5A36] dark:to-[#EA4A26] dark:hover:from-[#EA4A26] dark:hover:to-[#D43B1A] text-white font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <FileText className="w-4 h-4" />
                 <span>Open File</span>
@@ -286,20 +293,20 @@ export default function HomePage() {
 
               <button
                 onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-lg bg-white/90 hover:bg-white text-[#18181B] border border-[#E4E4E7] dark:bg-white/10 dark:hover:bg-white/15 dark:border-white/20 dark:text-white font-semibold text-xs sm:text-sm shadow-xs backdrop-blur-xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-4 py-2.5 rounded-lg bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
-                <Plus className="w-4 h-4 text-muted-foreground dark:text-white/80" />
+                <Plus className="w-4 h-4 text-muted-foreground" />
                 <span>Create PDF</span>
               </button>
             </div>
           </div>
 
-          {/* Far Right Taglines matching Reference Screenshot */}
-          <div className="hidden xl:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-[#71717A] dark:text-white/70 select-none pr-4 shrink-0">
+          {/* Far Right Taglines: Visible on desktop (lg and above) */}
+          <div className="hidden lg:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-muted-foreground select-none pr-4 shrink-0">
             <span>SIMPLE</span>
             <span>POWERFUL</span>
             <span>PRIVATE</span>
-            <div className="w-6 h-0.5 bg-[#E05338] dark:bg-[#FF5A36] rounded mt-1.5" />
+            <div className="w-6 h-0.5 bg-primary rounded mt-1.5" />
           </div>
         </div>
       </div>
@@ -466,10 +473,10 @@ export default function HomePage() {
                         </button>
                       </th>
                       <th className="py-2.5 px-4">Name</th>
-                      <th className="py-2.5 px-4 hidden sm:table-cell">Type</th>
-                      <th className="py-2.5 px-4 hidden md:table-cell">Size</th>
-                      <th className="py-2.5 px-4 hidden lg:table-cell">Last Opened</th>
-                      <th className="py-2.5 px-4 text-right w-24"></th>
+                      <th className="py-2.5 px-4 w-28 hidden sm:table-cell">Type</th>
+                      <th className="py-2.5 px-4 w-28 hidden md:table-cell">Size</th>
+                      <th className="py-2.5 px-4 w-44 hidden lg:table-cell">Last Opened</th>
+                      <th className="py-2.5 px-4 text-right w-20"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -486,10 +493,10 @@ export default function HomePage() {
                           onClick={() => handleOpenFile(item)}
                         >
                           {/* Checkbox */}
-                          <td className="py-3 px-4" onClick={(e) => toggleSelectOne(item.id, e)}>
+                          <td className="py-3 px-4 w-10" onClick={(e) => toggleSelectOne(item.id, e)}>
                             <button className="text-muted-foreground hover:text-foreground cursor-pointer flex items-center">
                               {isSelected ? (
-                                <CheckSquare className="w-4 h-4 text-[#FF5A36]" />
+                                <CheckSquare className="w-4 h-4 text-primary" />
                               ) : (
                                 <Square className="w-4 h-4 text-muted-foreground/60" />
                               )}
@@ -497,8 +504,8 @@ export default function HomePage() {
                           </td>
 
                           {/* File Icon & Name */}
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-3">
+                          <td className="py-3 px-4 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                               {fileType === 'PDF' && (
                                 <div className="w-6 h-6 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0">
                                   <FileText className="w-3.5 h-3.5 stroke-[2]" />
@@ -520,29 +527,29 @@ export default function HomePage() {
                                 </div>
                               )}
 
-                              <span className="font-medium text-foreground group-hover:text-[#FF5A36] transition-colors truncate max-w-xs sm:max-w-md">
+                              <span className="font-medium text-foreground group-hover:text-primary transition-colors truncate">
                                 {item.name}
                               </span>
                             </div>
                           </td>
 
                           {/* Type */}
-                          <td className="py-3 px-4 text-muted-foreground hidden sm:table-cell">
+                          <td className="py-3 px-4 w-28 text-muted-foreground hidden sm:table-cell">
                             {fileType}
                           </td>
 
                           {/* Size */}
-                          <td className="py-3 px-4 text-muted-foreground hidden md:table-cell font-mono text-[11px]">
+                          <td className="py-3 px-4 w-28 text-muted-foreground hidden md:table-cell font-mono text-[11px]">
                             {formatFileSize(item.size)}
                           </td>
 
                           {/* Last Opened */}
-                          <td className="py-3 px-4 text-muted-foreground hidden lg:table-cell">
+                          <td className="py-3 px-4 w-44 text-muted-foreground hidden lg:table-cell">
                             {item.modified}
                           </td>
 
                           {/* Row Actions: Star + More */}
-                          <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                          <td className="py-3 px-4 w-20 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => toggleStar(item.id)}
@@ -573,7 +580,7 @@ export default function HomePage() {
           </div>
         ) : (
           /* Grid View Cards */
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5">
             {filteredFiles.map((item) => {
               const fileType = item.type || (item.name.endsWith('.docx') ? 'Word' : item.name.endsWith('.xlsx') ? 'Excel' : item.name.endsWith('.pptx') ? 'PowerPoint' : 'PDF');
               return (

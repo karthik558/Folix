@@ -23,11 +23,16 @@ import {
   Presentation,
   Table,
   PanelLeftClose,
-  PanelLeftOpen,
+  X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function AppSidebar() {
+interface AppSidebarProps {
+  isMobile?: boolean;
+  onCloseMobile?: () => void;
+}
+
+export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -37,7 +42,7 @@ export function AppSidebar() {
     setMounted(true);
     try {
       const savedCollapsed = localStorage.getItem('folix_sidebar_collapsed');
-      if (savedCollapsed === 'true') {
+      if (savedCollapsed === 'true' && !isMobile) {
         setIsCollapsed(true);
       }
     } catch (e) {}
@@ -58,9 +63,10 @@ export function AppSidebar() {
       window.removeEventListener('folix-theme-change', syncTheme);
       observer.disconnect();
     };
-  }, []);
+  }, [isMobile]);
 
   const toggleCollapse = () => {
+    if (isMobile) return;
     setIsCollapsed((prev) => {
       const next = !prev;
       try {
@@ -68,6 +74,12 @@ export function AppSidebar() {
       } catch (e) {}
       return next;
     });
+  };
+
+  const handleLinkClick = () => {
+    if (isMobile && onCloseMobile) {
+      onCloseMobile();
+    }
   };
 
   const mainNav = [
@@ -95,16 +107,59 @@ export function AppSidebar() {
     { name: 'Excel / Sheets', href: '/excel', icon: Table, badge: 'XLSX' },
   ];
 
+  const effectiveCollapsed = isMobile ? false : isCollapsed;
+
   return (
     <aside
       className={cn(
-        'shrink-0 border-r border-border bg-sidebar flex flex-col h-screen sticky top-0 select-none z-30 transition-all duration-300 ease-in-out',
-        isCollapsed ? 'w-16' : 'w-56'
+        'shrink-0 flex flex-col select-none z-30 transition-all duration-300 ease-in-out',
+        isMobile
+          ? 'w-full h-full bg-sidebar border-none'
+          : cn(
+              'border-r border-border bg-sidebar h-screen sticky top-0',
+              effectiveCollapsed ? 'w-16' : 'w-56'
+            )
       )}
     >
       {/* Brand Header */}
       <div className="h-14 px-3 flex items-center justify-between border-b border-border">
-        {!isCollapsed ? (
+        {isMobile ? (
+          <>
+            <Link
+              href="/"
+              onClick={handleLinkClick}
+              className="flex items-center group transition-opacity hover:opacity-90 pl-1"
+            >
+              {mounted ? (
+                <Image
+                  src={isDarkMode ? '/folix-logo-dark.png' : '/folix-logo-light.png'}
+                  alt="Folix"
+                  width={105}
+                  height={32}
+                  className="h-7 w-auto object-contain"
+                  priority
+                />
+              ) : (
+                <Image
+                  src="/folix-logo-light.png"
+                  alt="Folix"
+                  width={105}
+                  height={32}
+                  className="folix-logo-light h-7 w-auto object-contain"
+                  priority
+                />
+              )}
+            </Link>
+
+            <button
+              onClick={onCloseMobile}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              aria-label="Close navigation"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </>
+        ) : !effectiveCollapsed ? (
           <>
             <Link href="/" className="flex items-center group transition-opacity hover:opacity-90 pl-1">
               {mounted ? (
@@ -149,12 +204,12 @@ export function AppSidebar() {
             </button>
           </>
         ) : (
-          /* Collapsed State: Only show Folix icon, clicking expands */
+          /* Collapsed State: Only show Folix icon without any hover icon overlay, clicking expands */
           <div className="w-full flex items-center justify-center">
             <button
               onClick={toggleCollapse}
-              className="relative group p-1.5 rounded-lg hover:bg-secondary transition-all cursor-pointer flex items-center justify-center"
-              title="Expand sidebar (Show text)"
+              className="p-1.5 rounded-lg hover:bg-secondary/80 active:scale-95 transition-all cursor-pointer flex items-center justify-center"
+              title="Expand sidebar"
               aria-label="Expand sidebar"
             >
               <Image
@@ -162,19 +217,16 @@ export function AppSidebar() {
                 alt="Folix"
                 width={28}
                 height={28}
-                className="w-7 h-7 rounded-md object-contain transition-transform group-hover:scale-95"
+                className="w-7 h-7 rounded-md object-contain transition-transform hover:scale-105"
                 priority
               />
-              <div className="absolute inset-0 bg-primary/10 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                <PanelLeftOpen className="w-4 h-4 text-primary" />
-              </div>
             </button>
           </div>
         )}
       </div>
 
       {/* Navigation Scrollable Body */}
-      <div className={cn('flex-1 overflow-y-auto py-3 space-y-4', isCollapsed ? 'px-2' : 'px-2.5')}>
+      <div className={cn('flex-1 overflow-y-auto py-3 space-y-4', effectiveCollapsed ? 'px-2' : 'px-2.5')}>
         {/* Main Nav Section */}
         <div className="space-y-1">
           {mainNav.map((item) => {
@@ -188,17 +240,18 @@ export function AppSidebar() {
               <Link
                 key={item.name}
                 href={item.href}
-                title={isCollapsed ? item.name : undefined}
+                onClick={handleLinkClick}
+                title={effectiveCollapsed ? item.name : undefined}
                 className={cn(
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
-                  isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
+                  effectiveCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
                     ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
-                {!isCollapsed && <span className="truncate">{item.name}</span>}
+                {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
           })}
@@ -206,7 +259,7 @@ export function AppSidebar() {
 
         {/* Tools Section */}
         <div className="space-y-1">
-          {!isCollapsed ? (
+          {!effectiveCollapsed ? (
             <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
               PDF TOOLS
             </div>
@@ -224,17 +277,18 @@ export function AppSidebar() {
               <Link
                 key={item.name}
                 href={item.href}
-                title={isCollapsed ? item.name : undefined}
+                onClick={handleLinkClick}
+                title={effectiveCollapsed ? item.name : undefined}
                 className={cn(
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
-                  isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
+                  effectiveCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
                     ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
-                {!isCollapsed && <span className="truncate">{item.name}</span>}
+                {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
           })}
@@ -242,7 +296,7 @@ export function AppSidebar() {
 
         {/* Office Suite Section */}
         <div className="space-y-1">
-          {!isCollapsed ? (
+          {!effectiveCollapsed ? (
             <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
               OFFICE SUITE
             </div>
@@ -258,10 +312,11 @@ export function AppSidebar() {
               <Link
                 key={item.name}
                 href={item.href}
-                title={isCollapsed ? item.name : undefined}
+                onClick={handleLinkClick}
+                title={effectiveCollapsed ? item.name : undefined}
                 className={cn(
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
-                  isCollapsed
+                  effectiveCollapsed
                     ? 'justify-center w-10 h-9 mx-auto'
                     : 'justify-between px-2.5 py-1.5',
                   isActive
@@ -271,9 +326,9 @@ export function AppSidebar() {
               >
                 <div className="flex items-center gap-2.5 truncate">
                   <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                  {!isCollapsed && <span className="truncate">{item.name}</span>}
+                  {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
                 </div>
-                {!isCollapsed && (
+                {!effectiveCollapsed && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary/80 text-muted-foreground font-mono font-medium border border-border/50">
                     {item.badge}
                   </span>
@@ -285,17 +340,18 @@ export function AppSidebar() {
       </div>
 
       {/* Bottom Footer Section: Settings */}
-      <div className={cn('border-t border-border bg-sidebar/80', isCollapsed ? 'p-2 flex justify-center' : 'p-2.5')}>
+      <div className={cn('border-t border-border bg-sidebar/80', effectiveCollapsed ? 'p-2 flex justify-center' : 'p-2.5')}>
         <Link
           href="/settings"
-          title={isCollapsed ? 'Settings' : undefined}
+          onClick={handleLinkClick}
+          title={effectiveCollapsed ? 'Settings' : undefined}
           className={cn(
             'flex items-center rounded-lg text-xs text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors',
-            isCollapsed ? 'w-10 h-9 justify-center' : 'gap-2 px-2.5 py-1.5'
+            effectiveCollapsed ? 'w-10 h-9 justify-center' : 'gap-2 px-2.5 py-1.5'
           )}
         >
           <Settings className="w-3.5 h-3.5 shrink-0" />
-          {!isCollapsed && <span>Settings</span>}
+          {!effectiveCollapsed && <span>Settings</span>}
         </Link>
       </div>
     </aside>

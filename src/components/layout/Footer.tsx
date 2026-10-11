@@ -6,7 +6,7 @@ import Link from 'next/link';
 export function Footer() {
   return (
     <footer className="border-t border-border bg-card/40 text-muted-foreground transition-colors no-print">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-center sm:text-left">
           <div className="flex items-center justify-center sm:justify-start gap-1">
             <span>© 2026</span>
