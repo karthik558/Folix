@@ -4,12 +4,18 @@
 let pdfjsLibCache: any = null;
 
 export async function getPdfjs(): Promise<any> {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
   if (pdfjsLibCache) {
     return pdfjsLibCache;
+  }
+
+  if (typeof window === 'undefined') {
+    try {
+      const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      pdfjsLibCache = pdfjs;
+      return pdfjs;
+    } catch (_) {
+      return null;
+    }
   }
 
   const pdfjs = await import('pdfjs-dist');
@@ -116,10 +122,18 @@ export async function renderPdfPageToCanvas(
   }
 }
 
+export interface ExtractTextOptions {
+  includePageHeaders?: boolean;
+}
+
 /**
- * Extracts plain text from all pages of a PDF document using PDF.js.
+ * Extracts structured plain text from all pages of a PDF document using PDF.js.
+ * Preserves true line breaks, paragraph spacing, and column tabs based on element coordinates.
  */
-export async function extractTextFromPdf(pdfBytes: Uint8Array): Promise<string> {
+export async function extractTextFromPdf(
+  pdfBytes: Uint8Array,
+  options: ExtractTextOptions = {}
+): Promise<string> {
   const pdfjs = await getPdfjs();
   if (!pdfjs) throw new Error('PDF.js is required for text extraction');
 
@@ -144,19 +158,132 @@ export async function extractTextFromPdf(pdfBytes: Uint8Array): Promise<string> 
   const pdfDoc = await loadingTask.promise;
   try {
     const pageCount = pdfDoc.numPages;
-    let fullText = '';
+    const pageOutputs: string[] = [];
 
     for (let i = 1; i <= pageCount; i++) {
       const page = await pdfDoc.getPage(i);
       const textContent = await page.getTextContent();
-      const pageText = textContent.items
-        .map((item: any) => ('str' in item ? item.str : ''))
-        .join(' ');
 
-      fullText += `--- Page ${i} ---\n${pageText}\n\n`;
+      interface TextEntry {
+        str: string;
+        x: number;
+        y: number;
+        width: number;
+        fontSize: number;
+      }
+
+      const rawItems: TextEntry[] = [];
+      for (const item of textContent.items) {
+        if ('str' in item && typeof (item as any).str === 'string') {
+          const str = (item as any).str;
+          if (str.length === 0) continue;
+          const transform = (item as any).transform || [1, 0, 0, 1, 0, 0];
+          const x = transform[4];
+          const y = transform[5];
+          const fontSize = Math.abs(transform[0] || (item as any).height || 10);
+          rawItems.push({
+            str,
+            x,
+            y,
+            width: (item as any).width || 0,
+            fontSize,
+          });
+        }
+      }
+
+      if (rawItems.length === 0) {
+        continue;
+      }
+
+      // Sort items: Y descending (top of page first), then X ascending (left to right)
+      rawItems.sort((a, b) => {
+        const yDiff = b.y - a.y;
+        if (Math.abs(yDiff) > 3) return yDiff;
+        return a.x - b.x;
+      });
+
+      // Group into lines by Y coordinate tolerance
+      interface LineGroup {
+        y: number;
+        fontSize: number;
+        items: TextEntry[];
+      }
+
+      const lines: LineGroup[] = [];
+      for (const it of rawItems) {
+        let placed = false;
+        for (const line of lines) {
+          const tol = Math.max(3, Math.min(line.fontSize, it.fontSize) * 0.4);
+          if (Math.abs(line.y - it.y) <= tol) {
+            line.items.push(it);
+            line.fontSize = Math.max(line.fontSize, it.fontSize);
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          lines.push({
+            y: it.y,
+            fontSize: it.fontSize,
+            items: [it],
+          });
+        }
+      }
+
+      // Re-sort lines from top to bottom
+      lines.sort((a, b) => b.y - a.y);
+
+      // Reconstruct text for each line with proper horizontal spacing
+      const lineStrings: string[] = [];
+      let prevY = lines[0]?.y || 0;
+
+      for (let li = 0; li < lines.length; li++) {
+        const line = lines[li];
+        // Sort items inside line by X ascending
+        line.items.sort((a, b) => a.x - b.x);
+
+        // Check if there was a large vertical gap indicating paragraph break
+        if (li > 0) {
+          const verticalGap = prevY - line.y;
+          if (verticalGap > line.fontSize * 1.8) {
+            lineStrings.push(''); // Blank line for paragraph separation
+          }
+        }
+        prevY = line.y;
+
+        let lineText = '';
+        for (let j = 0; j < line.items.length; j++) {
+          const curr = line.items[j];
+          if (j === 0) {
+            lineText = curr.str;
+          } else {
+            const prev = line.items[j - 1];
+            const gap = curr.x - (prev.x + prev.width);
+            if (gap > 45) {
+              // Large gap indicates tab / column
+              lineText += '\t' + curr.str;
+            } else if (gap > 1.5) {
+              lineText += ' ' + curr.str;
+            } else {
+              lineText += curr.str;
+            }
+          }
+        }
+
+        const trimmed = lineText.trim();
+        if (trimmed) {
+          lineStrings.push(trimmed);
+        }
+      }
+
+      let pageOutput = lineStrings.join('\n');
+      if (options.includePageHeaders) {
+        pageOutput = `--- Page ${i} ---\n` + pageOutput;
+      }
+      pageOutputs.push(pageOutput);
     }
 
-    return fullText;
+    return pageOutputs.join('\n\n');
   } finally {
     try {
       await pdfDoc.destroy();

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
-import { createDocxFile, convertDocToPdf } from '../lib/office/word';
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { createDocxFile, convertDocToPdf, convertPdfToDocx } from '../lib/office/word';
 import { createPptxFile, convertSlidesToPdf } from '../lib/office/slides';
 import {
   evaluateFormula,
@@ -182,5 +183,47 @@ describe('Folix Office Suite Engines', () => {
     expect(searchablePdf).toBeInstanceOf(Uint8Array);
     const meta = await getPdfMetadata(searchablePdf);
     expect(meta.pageCount).toBe(1);
+  });
+
+  it('10. Converts PDF directly to Word (.docx) preserving layout and omitting artificial headers', async () => {
+    const pdfDoc = await PDFDocument.create();
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const page = pdfDoc.addPage([595, 842]);
+
+    page.drawText('KARTHIK LAL', { x: 54, y: 790, size: 20, font: fontBold });
+    page.drawText('IT Manager | Cybersecurity Specialist', { x: 54, y: 768, size: 10, font });
+    page.drawText('PROFESSIONAL EXPERIENCE', { x: 54, y: 720, size: 11, font: fontBold });
+    page.drawText('IT Manager', { x: 54, y: 690, size: 10.5, font: fontBold });
+    page.drawText('May 2025 - Present', { x: 450, y: 690, size: 10, font });
+    page.drawText('- Handled property management systems', { x: 54, y: 660, size: 9, font });
+
+    const pdfBytes = await pdfDoc.save();
+
+    const docxBytes = await convertPdfToDocx(pdfBytes);
+    expect(docxBytes).toBeInstanceOf(Uint8Array);
+    expect(docxBytes.byteLength).toBeGreaterThan(1000);
+
+    const zip = await JSZip.loadAsync(docxBytes);
+    expect(zip.file('word/document.xml')).toBeDefined();
+
+    const docXml = await zip.file('word/document.xml')!.async('text');
+
+    // Verifying actual content is preserved
+    expect(docXml).toContain('KARTHIK LAL');
+    expect(docXml).toContain('IT Manager | Cybersecurity Specialist');
+    expect(docXml).toContain('PROFESSIONAL EXPERIENCE');
+    expect(docXml).toContain('May 2025 - Present');
+    expect(docXml).toContain('Handled property management systems');
+
+    // Verifying NO unwanted synthetic headers or Page 1 text exist
+    expect(docXml).not.toContain('Karthiklal receive');
+    expect(docXml).not.toContain('--- Page 1 ---');
+    expect(docXml).not.toContain('page 1');
+
+    // Verifying right tab stop exists for the date
+    expect(docXml).toContain('<w:tab w:val="right"');
+    // Verifying underline border exists for section header
+    expect(docXml).toContain('<w:bottom w:val="single"');
   });
 });

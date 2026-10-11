@@ -28,9 +28,9 @@ import { DropZone } from '@/components/common/DropZone';
 import { imagesToPdf, textToPdf, csvToPdf } from '@/lib/pdf/convert';
 import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loader';
 import { getPdfMetadata } from '@/lib/pdf/core';
-import { createDocxFile, convertDocToPdf } from '@/lib/office/word';
+import { createDocxFile, convertDocToPdf, convertPdfToDocx } from '@/lib/office/word';
 import { convertSlidesToPdf } from '@/lib/office/slides';
-import { importFromXlsx, exportToXlsx, convertSheetToPdfReport } from '@/lib/office/sheets';
+import { importFromXlsx, exportToXlsx, convertSheetToPdfReport, toCellRef } from '@/lib/office/sheets';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 import JSZip from 'jszip';
 
@@ -109,6 +109,7 @@ function ConvertContent() {
 
   // Mode: PDF to Text state
   const [extractedText, setExtractedText] = useState('');
+  const [textFileName, setTextFileName] = useState('');
 
   const handleSelectMode = (newMode: ConvertMode) => {
     setMode(newMode);
@@ -189,13 +190,9 @@ function ConvertContent() {
   const handleConvertPdfToWord = async () => {
     if (!pdfForWord) return;
     setIsProcessing(true);
-    setProgressText('Extracting PDF text layer & building OpenXML (.docx)...');
+    setProgressText('Preserving layout & generating Word (.docx)...');
     try {
-      const text = await extractTextFromPdf(pdfForWord.bytes);
-      const docxBytes = await createDocxFile({
-        title: pdfForWord.name.replace(/\.pdf$/i, ''),
-        content: text,
-      });
+      const docxBytes = await convertPdfToDocx(pdfForWord.bytes);
       downloadUint8Array(docxBytes, `${pdfForWord.name.replace(/\.pdf$/i, '')}.docx`);
     } catch (err: any) {
       alert('Error converting PDF to Word: ' + err.message);
@@ -234,8 +231,7 @@ function ConvertContent() {
         }
         maxCols = Math.max(maxCols, cells.length);
         cells.forEach((cellVal, colIdx) => {
-          const colLetter = String.fromCharCode(65 + (colIdx % 26));
-          const key = `${colLetter}${rowIdx + 1}`;
+          const key = toCellRef(colIdx, rowIdx);
           grid[key] = { value: cellVal.trim() };
         });
       });
@@ -393,6 +389,7 @@ function ConvertContent() {
     setIsProcessing(true);
     setProgressText('Extracting text layer...');
     try {
+      setTextFileName(files[0].name);
       const bytes = await fileToUint8Array(files[0]);
       const text = await extractTextFromPdf(bytes);
       setExtractedText(text);
@@ -879,7 +876,10 @@ function ConvertContent() {
                 <button
                   onClick={() => {
                     const blob = new Blob([extractedText], { type: 'text/plain;charset=utf-8' });
-                    downloadBlob(blob, 'extracted_document.txt');
+                    downloadBlob(
+                      blob,
+                      `${(textFileName || 'extracted_document').replace(/\.pdf$/i, '')}.txt`
+                    );
                   }}
                   className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >

@@ -208,25 +208,20 @@ export async function convertSheetToPdfReport(
   const margin = 40;
   const page = pdfDoc.addPage([pageWidth, pageHeight]);
 
-  // Title & Header
-  page.drawText(sheetTitle || 'Folix Spreadsheet Report', {
-    x: margin,
-    y: pageHeight - margin - 15,
-    size: 20,
-    font: fontBold,
-    color: rgb(0.12, 0.12, 0.14),
-  });
-
-  page.drawText(`Generated: ${new Date().toLocaleDateString()} • Client-Side Export`, {
-    x: margin,
-    y: pageHeight - margin - 32,
-    size: 9,
-    font: fontRegular,
-    color: rgb(0.5, 0.5, 0.52),
-  });
+  // Title & Header (only rendered if title is explicitly provided)
+  const hasTitle = Boolean(sheetTitle && sheetTitle.trim());
+  if (hasTitle) {
+    page.drawText(sheetTitle.trim(), {
+      x: margin,
+      y: pageHeight - margin - 15,
+      size: 20,
+      font: fontBold,
+      color: rgb(0.12, 0.12, 0.14),
+    });
+  }
 
   // Table geometry
-  const startY = pageHeight - margin - 55;
+  const startY = hasTitle ? pageHeight - margin - 45 : pageHeight - margin - 10;
   const colWidth = (pageWidth - margin * 2) / maxCols;
   const rowHeight = 22;
 

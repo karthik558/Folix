@@ -211,14 +211,6 @@ export async function convertSlidesToPdf(
       color: textColorMuted,
     });
 
-    page.drawText('Folix Presentation Studio', {
-      x: 60,
-      y: 35,
-      size: 11,
-      font: fontRegular,
-      color: textColorMuted,
-    });
-
     if (slide.layout === 'title') {
       // Large center title
       page.drawText(slide.title, {

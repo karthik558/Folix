@@ -184,7 +184,7 @@ export default function OcrPage() {
       {!fileBytes ? (
         <DropZone
           onFilesSelected={handleFileSelect}
-          accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/bmp,image/tiff"
+          accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.tiff,image/*,application/pdf"
           title="Drop image (PNG, JPG, WebP) or scanned PDF"
           subtitle="Extract text and convert scanned documents into searchable PDFs"
           buttonText="Choose Image or PDF"

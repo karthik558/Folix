@@ -77,15 +77,17 @@ export async function textToPdf(
   let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
   let currentY = pageHeight - margin;
 
-  // Title
-  currentPage.drawText(title, {
-    x: margin,
-    y: currentY,
-    size: 20,
-    font: fontBold,
-    color: rgb(0.1, 0.1, 0.1),
-  });
-  currentY -= 35;
+  // Title (only if explicitly provided and not placeholder)
+  if (title && title.trim() && title !== 'Document') {
+    currentPage.drawText(title.trim(), {
+      x: margin,
+      y: currentY,
+      size: 20,
+      font: fontBold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    currentY -= 35;
+  }
 
   const lines = textContent.split('\n');
 
@@ -139,7 +141,7 @@ export async function textToPdf(
   return await pdfDoc.save();
 }
 
-export async function csvToPdf(csvContent: string, title = 'Tabular Report'): Promise<Uint8Array> {
+export async function csvToPdf(csvContent: string, title?: string): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -150,14 +152,16 @@ export async function csvToPdf(csvContent: string, title = 'Tabular Report'): Pr
   const margin = 40;
   let currentY = pageHeight - margin;
 
-  page.drawText(title, {
-    x: margin,
-    y: currentY,
-    size: 18,
-    font: fontBold,
-    color: rgb(0.1, 0.1, 0.1),
-  });
-  currentY -= 30;
+  if (title && title.trim()) {
+    page.drawText(title.trim(), {
+      x: margin,
+      y: currentY,
+      size: 18,
+      font: fontBold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    currentY -= 30;
+  }
 
   const rows = csvContent
     .split('\n')

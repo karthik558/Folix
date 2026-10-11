@@ -52,6 +52,8 @@ import { sanitizePdfMetadata, getPdfMetadata } from '@/lib/pdf/core';
 import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loader';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { protectPdf } from '@/lib/pdf/protect';
+import { convertPdfToDocx } from '@/lib/office/word';
+import { exportToXlsx, toCellRef } from '@/lib/office/sheets';
 import { fileToUint8Array, downloadUint8Array, downloadBlob, formatFileSize } from '@/lib/utils';
 import JSZip from 'jszip';
 
@@ -153,9 +155,9 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     }
   }, [toolDef]);
 
-  // If this tool belongs to the universal converter, redirect with preselected mode
+  // If this tool belongs to the universal converter or another dedicated studio, redirect
   useEffect(() => {
-    if (toolDef && toolDef.path && toolDef.path.startsWith('/convert?')) {
+    if (toolDef && toolDef.path && !toolDef.path.startsWith('/tools/')) {
       window.location.replace(toolDef.path);
     }
   }, [toolDef]);
@@ -371,6 +373,30 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
         downloadBlob(blob, `${files[0].name.replace(/\.pdf$/i, '')}.txt`);
         setResultMsg(`Extracted text layer successfully!`);
+      } else if (toolId === 'pdf-to-word') {
+        const bytes = await fileToUint8Array(files[0]);
+        const docxBytes = await convertPdfToDocx(bytes);
+        downloadUint8Array(docxBytes, `${files[0].name.replace(/\.pdf$/i, '')}.docx`);
+        setResultMsg(`Converted PDF to Word (.docx) preserving layout and formatting!`);
+      } else if (toolId === 'pdf-to-excel') {
+        const bytes = await fileToUint8Array(files[0]);
+        const text = await extractTextFromPdf(bytes);
+        const lines = text.split('\n').filter((l) => l.trim().length > 0);
+        const grid: Record<string, { value: string }> = {};
+        let maxCols = 1;
+        lines.forEach((line, rowIdx) => {
+          let cells = line.split(/\t+/);
+          if (cells.length <= 1) cells = line.split(/\s{2,}/);
+          if (cells.length <= 1 && line.includes(',')) cells = line.split(',');
+          maxCols = Math.max(maxCols, cells.length);
+          cells.forEach((cellVal, colIdx) => {
+            const key = toCellRef(colIdx, rowIdx);
+            grid[key] = { value: cellVal.trim() };
+          });
+        });
+        const xlsxBytes = exportToXlsx(grid, Math.max(lines.length, 10), Math.max(maxCols, 5));
+        downloadUint8Array(xlsxBytes, `${files[0].name.replace(/\.pdf$/i, '')}.xlsx`);
+        setResultMsg(`Extracted data to Excel (.xlsx) spreadsheet successfully!`);
       } else if (toolId === 'compress-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const res = await compressPdf(bytes, compressPreset);
