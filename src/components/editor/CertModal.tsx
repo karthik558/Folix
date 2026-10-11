@@ -61,7 +61,7 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
 
       setSignedResult(result);
       // Update loaded document in workspace
-      await loadDocument(result.signedBytes, `certified_${fileName}`);
+      await loadDocument(result.signedBytes, fileName);
     } catch (err: any) {
       console.error(err);
       setError(err?.message || 'Failed to cryptographically sign document');

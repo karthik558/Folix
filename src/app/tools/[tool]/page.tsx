@@ -48,6 +48,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   const [resultMsg, setResultMsg] = useState<string | null>(null);
 
   // Specific Tool Settings
+  const [outputFileName, setOutputFileName] = useState('');
   const [splitRange, setSplitRange] = useState('1-2, 3');
   const [rotationAngle, setRotationAngle] = useState(90);
   const [deletePagesInput, setDeletePagesInput] = useState('1');
@@ -66,6 +67,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
   const handleFilesSelected = (newFiles: File[]) => {
     setFiles(newFiles);
+    setOutputFileName(newFiles[0]?.name || '');
     setResultMsg(null);
     setInspectionReport(null);
   };
@@ -75,44 +77,46 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     setIsProcessing(true);
     setResultMsg(null);
 
+    const finalName = outputFileName.trim() || files[0].name;
+
     try {
       if (toolId === 'merge-pdf') {
         const buffers = await Promise.all(files.map(fileToUint8Array));
         const merged = await mergePdfs(buffers);
-        downloadUint8Array(merged, 'merged_document.pdf');
+        downloadUint8Array(merged, outputFileName.trim() || 'merged_document.pdf');
         setResultMsg(`Successfully merged ${files.length} documents!`);
       } else if (toolId === 'split-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const splits = await splitPdf(bytes, splitRange);
         if (splits.length === 1) {
-          downloadUint8Array(splits[0].bytes, splits[0].filename);
+          downloadUint8Array(splits[0].bytes, finalName);
         } else {
           const zip = new JSZip();
           splits.forEach((s) => zip.file(s.filename, s.bytes));
           const zipBlob = await zip.generateAsync({ type: 'blob' });
-          downloadBlob(zipBlob, 'split_documents.zip');
+          downloadBlob(zipBlob, finalName.replace(/\.pdf$/i, '') + '.zip');
         }
         setResultMsg(`Split into ${splits.length} files successfully!`);
       } else if (toolId === 'rotate-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         // Rotate all pages by selected angle
         const rotated = await rotatePages(bytes, { 0: rotationAngle });
-        downloadUint8Array(rotated, `rotated_${files[0].name}`);
+        downloadUint8Array(rotated, finalName);
         setResultMsg(`Document pages rotated by ${rotationAngle}°!`);
       } else if (toolId === 'delete-pages') {
         const bytes = await fileToUint8Array(files[0]);
         const indices = parsePageRangeString(deletePagesInput, 100);
         const updated = await deletePages(bytes, indices);
-        downloadUint8Array(updated, `pages_deleted_${files[0].name}`);
+        downloadUint8Array(updated, finalName);
         setResultMsg(`Removed specified pages!`);
       } else if (toolId === 'compress-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const res = await compressPdf(bytes, compressPreset);
-        downloadUint8Array(res.outputBytes, `compressed_${files[0].name}`);
+        downloadUint8Array(res.outputBytes, finalName);
         setResultMsg(
           res.isReduced
             ? `Compressed from ${formatFileSize(res.originalSize)} to ${formatFileSize(res.compressedSize)} (-${res.reductionPercentage}%)!`
-            : `File is already fully optimized! Kept high-fidelity original.`
+            : `File is already fully optimized! Downloaded high-fidelity PDF.`
         );
       } else if (toolId === 'watermark-pdf') {
         const bytes = await fileToUint8Array(files[0]);
@@ -120,12 +124,12 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
           text: watermarkText,
           opacity: watermarkOpacity,
         });
-        downloadUint8Array(watermarked, `watermarked_${files[0].name}`);
+        downloadUint8Array(watermarked, finalName);
         setResultMsg(`Watermark applied successfully!`);
       } else if (toolId === 'page-numbers') {
         const bytes = await fileToUint8Array(files[0]);
         const numbered = await addPageNumbers(bytes, { position: pageNumberPos });
-        downloadUint8Array(numbered, `numbered_${files[0].name}`);
+        downloadUint8Array(numbered, finalName);
         setResultMsg(`Page numbers inserted!`);
       } else if (toolId === 'inspect-pdf') {
         const bytes = await fileToUint8Array(files[0]);
@@ -135,7 +139,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
       } else if (toolId === 'sanitize-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const sanitized = await sanitizePdfMetadata(bytes);
-        downloadUint8Array(sanitized, `sanitized_${files[0].name}`);
+        downloadUint8Array(sanitized, finalName);
         setResultMsg('Document metadata stripped and sanitized!');
       } else if (toolId === 'redact-pdf') {
         const bytes = await fileToUint8Array(files[0]);
@@ -143,7 +147,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         const redacted = await applyTrueRedactions(bytes, [
           { id: 'r1', pageIndex: 0, x: 50, y: 50, width: 250, height: 40 },
         ]);
-        downloadUint8Array(redacted.outputBytes, `redacted_${files[0].name}`);
+        downloadUint8Array(redacted.outputBytes, finalName);
         setResultMsg('Permanent redaction applied with underlying text stream purging!');
       } else if (toolId === 'protect-pdf') {
         if (!passwordInput || passwordInput.trim() === '') {
@@ -161,7 +165,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
           userPassword: passwordInput,
           watermarkProtection: lockPermissions,
         });
-        downloadUint8Array(protectedBytes, `protected_${files[0].name}`);
+        downloadUint8Array(protectedBytes, finalName);
         setResultMsg('Document secured with cryptographic password lock!');
       }
     } catch (err: any) {
@@ -223,6 +227,21 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
               >
                 Clear
               </button>
+            </div>
+
+            {/* Output File Name */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+                <span>Save Output As:</span>
+                <span className="text-[11px] text-muted-foreground font-normal">Original format preserved</span>
+              </label>
+              <input
+                type="text"
+                value={outputFileName}
+                onChange={(e) => setOutputFileName(e.target.value)}
+                placeholder={files[0]?.name || 'document.pdf'}
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+              />
             </div>
 
             {/* Tool specific configurations */}

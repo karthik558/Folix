@@ -98,13 +98,13 @@ export default function BatchPage() {
         if (operation === 'compress') {
           const res = await compressPdf(bytes, 'balanced');
           outputBytes = res.outputBytes;
-          outputName = `compressed_${item.name}`;
+          outputName = item.name;
         } else if (operation === 'sanitize') {
           outputBytes = await sanitizePdfMetadata(bytes);
-          outputName = `sanitized_${item.name}`;
+          outputName = item.name;
         } else if (operation === 'watermark') {
           outputBytes = await addWatermark(bytes, { text: watermarkText });
-          outputName = `watermarked_${item.name}`;
+          outputName = item.name;
         } else {
           outputBytes = bytes;
           outputName = item.name;

@@ -115,7 +115,7 @@ export default function EditorPage() {
       }
 
       // 3. Download clean PDF
-      const outName = fileName.replace(/\.pdf$/i, '') + '_edited.pdf';
+      const outName = fileName || 'document.pdf';
       downloadUint8Array(resultBytes, outName);
     } catch (err) {
       console.error('Failed to export PDF:', err);

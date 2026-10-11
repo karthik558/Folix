@@ -172,3 +172,45 @@ html.dark .folix-logo-dark,
   display: block !important;
 }
 
+@keyframes preloader-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.02);
+  }
+}
+
+@keyframes preloader-blink {
+  0%, 100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scaleX(0.75);
+  }
+}
+
+@keyframes shimmer-bar {
+  0% {
+    transform: translateX(-150%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.animate-preloader-bounce {
+  animation: preloader-bounce 1.2s ease-in-out infinite;
+}
+
+.animate-preloader-blink {
+  animation: preloader-blink 1.2s ease-in-out infinite;
+}
+
+.animate-shimmer-bar {
+  animation: shimmer-bar 1.3s ease-in-out infinite;
+}
+
+

@@ -141,7 +141,7 @@ export default function OcrPage() {
   const handleDownloadSearchablePdf = () => {
     if (searchablePdfBytes) {
       const baseName = fileName.replace(/\.[^/.]+$/, '');
-      downloadUint8Array(searchablePdfBytes, `searchable_${baseName}.pdf`);
+      downloadUint8Array(searchablePdfBytes, `${baseName}.pdf`);
     }
   };
 
@@ -149,7 +149,7 @@ export default function OcrPage() {
     if (ocrText) {
       const blob = new Blob([ocrText], { type: 'text/plain' });
       const baseName = fileName.replace(/\.[^/.]+$/, '');
-      downloadBlob(blob, `ocr_extracted_${baseName}.txt`);
+      downloadBlob(blob, `${baseName}.txt`);
     }
   };
 

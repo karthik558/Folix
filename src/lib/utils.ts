@@ -21,11 +21,32 @@ export function downloadBlob(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Keep object URL alive for 60 seconds to ensure browsers finish file saving
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function downloadUint8Array(data: Uint8Array, filename: string, mimeType = 'application/pdf'): void {
-  const blob = new Blob([data as unknown as BlobPart], { type: mimeType });
+export function downloadUint8Array(data: Uint8Array, filename: string, mimeType?: string): void {
+  let detectedMime = mimeType;
+  if (!detectedMime) {
+    const lower = filename.toLowerCase();
+    if (lower.endsWith('.pdf')) detectedMime = 'application/pdf';
+    else if (lower.endsWith('.docx')) detectedMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    else if (lower.endsWith('.pptx')) detectedMime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    else if (lower.endsWith('.xlsx')) detectedMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    else if (lower.endsWith('.png')) detectedMime = 'image/png';
+    else if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) detectedMime = 'image/jpeg';
+    else if (lower.endsWith('.txt')) detectedMime = 'text/plain';
+    else if (lower.endsWith('.zip')) detectedMime = 'application/zip';
+    else detectedMime = 'application/pdf';
+  }
+
+  // Ensure byte buffer is cleanly isolated without extra bytes
+  const bufferSlice =
+    data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
+      ? data.buffer
+      : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+
+  const blob = new Blob([bufferSlice as unknown as BlobPart], { type: detectedMime });
   downloadBlob(blob, filename);
 }
 

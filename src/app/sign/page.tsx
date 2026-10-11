@@ -120,7 +120,7 @@ export default function SignPage() {
         reason,
       });
 
-      downloadUint8Array(updated, `signed_${fileName}`);
+      downloadUint8Array(updated, fileName);
     } catch (err) {
       console.error(err);
       alert('Failed to place electronic signature');
@@ -295,7 +295,7 @@ export default function SignPage() {
                   </div>
 
                   <button
-                    onClick={() => downloadUint8Array(signedResult.signedBytes, `certified_${fileName}`)}
+                    onClick={() => downloadUint8Array(signedResult.signedBytes, fileName)}
                     className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
                   >
                     <Download className="w-3.5 h-3.5" />

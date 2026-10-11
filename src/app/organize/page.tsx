@@ -186,7 +186,7 @@ export default function OrganizePage() {
         output = await rotatePages(output, rotationMap);
       }
 
-      downloadUint8Array(output, `organized_${fileName}`);
+      downloadUint8Array(output, fileName);
     } catch (err) {
       console.error(err);
       alert('Failed to export organized PDF.');
@@ -204,7 +204,7 @@ export default function OrganizePage() {
     try {
       const selectedIndices = Array.from(selectedPages).map((i) => pages[i].originalIndex);
       const extracted = await extractPages(pdfBytes, selectedIndices);
-      downloadUint8Array(extracted, `extracted_${fileName}`);
+      downloadUint8Array(extracted, fileName);
     } catch (err) {
       console.error(err);
       alert('Failed to extract pages.');
