@@ -24,8 +24,6 @@ import {
   Table,
   PanelLeftClose,
   PanelLeftOpen,
-  Users,
-  Cloud,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -77,8 +75,6 @@ export function AppSidebar() {
     { name: 'All Tools', href: '/tools', icon: LayoutGrid },
     { name: 'Recent Files', href: '/#recent-files', icon: Clock },
     { name: 'Starred', href: '/#starred', icon: Star },
-    { name: 'Shared', href: '/#shared', icon: Users },
-    { name: 'Cloud Drive', href: '/#cloud', icon: Cloud },
   ];
 
   const toolsNav = [
@@ -186,8 +182,7 @@ export function AppSidebar() {
             const isActive =
               item.href === '/'
                 ? pathname === '/'
-                : pathname === item.href ||
-                  (item.href !== '/#recent-files' && item.href !== '/#starred' && pathname.startsWith(item.href));
+                : pathname === item.href;
 
             return (
               <Link
@@ -223,7 +218,7 @@ export function AppSidebar() {
             const Icon = item.icon;
             const isActive =
               pathname === item.href ||
-              (item.href !== '/tools' && item.href !== '/editor' && pathname.startsWith(item.href));
+              (item.href === '/convert' && pathname.startsWith('/convert'));
 
             return (
               <Link

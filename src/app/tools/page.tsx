@@ -258,7 +258,7 @@ export default function AllToolsPage() {
   const q = searchQuery.toLowerCase().trim();
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-9 text-foreground">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-7 space-y-8 text-foreground">
       {/* Top Header & Search Bar matching Screenshot */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
         <div className="space-y-1">

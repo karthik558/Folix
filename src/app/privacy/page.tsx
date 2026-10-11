@@ -6,7 +6,7 @@ import { ArrowLeft, ShieldCheck, Lock, Cpu, EyeOff, ServerOff } from 'lucide-rea
 
 export default function PrivacyPage() {
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
       {/* Back button */}
       <Link
         href="/tools"

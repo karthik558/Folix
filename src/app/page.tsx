@@ -244,32 +244,32 @@ export default function HomePage() {
         }}
       />
 
-      {/* 1. Hero Banner: Spans fully across with high-contrast text and edge-to-edge artwork */}
-      <div className="relative overflow-hidden rounded-2xl border border-[#27272A] bg-[#0E0E11] min-h-[260px] sm:min-h-[290px] lg:min-h-[310px] w-full flex items-center shadow-lg">
-        {/* Full Edge-to-Edge Banner Artwork Background */}
+      {/* 1. Hero Banner: Spans fully across with light/dark adaptive artwork and typography */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#E8E2D8] dark:border-[#27272A] bg-gradient-to-br from-[#FFF6F2] via-[#FFF9F6] to-[#FDEDE6] dark:from-[#0E0E11] dark:to-[#0E0E11] min-h-[260px] sm:min-h-[290px] lg:min-h-[310px] w-full flex items-center shadow-sm dark:shadow-lg">
+        {/* Full Edge-to-Edge Banner Artwork Background (brightened in light mode, deep in dark mode) */}
         <img
           src="/banner.png"
           alt="Folix Document Suite"
-          className="absolute inset-0 w-full h-full object-cover object-right md:object-center pointer-events-none select-none"
+          className="absolute inset-0 w-full h-full object-cover object-right md:object-center pointer-events-none select-none opacity-85 dark:opacity-100 mix-blend-multiply dark:mix-blend-normal filter brightness-115 dark:brightness-100 contrast-105"
         />
 
-        {/* Subtle Dark Gradient Overlay on the Left ensuring 100% crystal-clear readability in both light & dark mode */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0E0E11] via-[#0E0E11]/85 to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
+        {/* Gradient Overlay on the Left ensuring crystal-clear text readability in both modes */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#FFF6F2]/95 via-[#FFF6F2]/80 to-transparent dark:from-[#0E0E11] dark:via-[#0E0E11]/85 dark:to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
           {/* Left Text & Call to Actions */}
           <div className="max-w-xl space-y-3.5 sm:space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.22em] text-[#FF5A36] uppercase select-none">
+            <div className="text-[11px] font-bold tracking-[0.22em] text-[#E05338] dark:text-[#FF5A36] uppercase select-none">
               FOLIX DOCUMENT SUITE
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-white leading-[1.12]">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-[#18181B] dark:text-white leading-[1.12]">
                 Your documents.<br />
-                Your <span className="text-[#FF5A36]">control.</span>
+                Your <span className="text-[#E05338] dark:text-[#FF5A36]">control.</span>
               </h1>
-              <p className="text-xs sm:text-sm text-[#D4D4D8] max-w-md leading-relaxed font-normal">
+              <p className="text-xs sm:text-sm text-[#52525B] dark:text-[#D4D4D8] max-w-md leading-relaxed font-normal">
                 Edit, convert, organize, sign and manage your PDF and Office documents — all in one place.
               </p>
             </div>
@@ -277,7 +277,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-lg bg-gradient-to-r from-[#FF5A36] to-[#EA4A26] hover:from-[#EA4A26] hover:to-[#D43B1A] text-white font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-5 py-2.5 rounded-lg bg-[#E05338] hover:bg-[#C9442C] dark:bg-gradient-to-r dark:from-[#FF5A36] dark:to-[#EA4A26] dark:hover:from-[#EA4A26] dark:hover:to-[#D43B1A] text-white font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <FileText className="w-4 h-4" />
                 <span>Open File</span>
@@ -286,20 +286,20 @@ export default function HomePage() {
 
               <button
                 onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs sm:text-sm backdrop-blur-xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-4 py-2.5 rounded-lg bg-white/90 hover:bg-white text-[#18181B] border border-[#E4E4E7] dark:bg-white/10 dark:hover:bg-white/15 dark:border-white/20 dark:text-white font-semibold text-xs sm:text-sm shadow-xs backdrop-blur-xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
-                <Plus className="w-4 h-4 text-white/80" />
+                <Plus className="w-4 h-4 text-muted-foreground dark:text-white/80" />
                 <span>Create PDF</span>
               </button>
             </div>
           </div>
 
           {/* Far Right Taglines matching Reference Screenshot */}
-          <div className="hidden xl:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-white/70 select-none pr-4 shrink-0">
+          <div className="hidden xl:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-[#71717A] dark:text-white/70 select-none pr-4 shrink-0">
             <span>SIMPLE</span>
             <span>POWERFUL</span>
             <span>PRIVATE</span>
-            <div className="w-6 h-0.5 bg-[#FF5A36] rounded mt-1.5" />
+            <div className="w-6 h-0.5 bg-[#E05338] dark:bg-[#FF5A36] rounded mt-1.5" />
           </div>
         </div>
       </div>

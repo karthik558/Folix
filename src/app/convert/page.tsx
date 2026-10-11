@@ -414,7 +414,7 @@ function ConvertContent() {
   ];
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
       {/* Back button */}
       <Link
         href="/tools"
@@ -934,7 +934,7 @@ export default function ConvertPage() {
   return (
     <Suspense
       fallback={
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
           <div className="h-4 w-28 bg-secondary/60 rounded animate-pulse" />
           <div className="h-10 w-72 bg-secondary/60 rounded animate-pulse" />
           <div className="h-48 bg-card border border-border rounded-lg animate-pulse" />
