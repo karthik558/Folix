@@ -151,13 +151,16 @@ describe('Folix Office Suite Engines', () => {
     const blank = await createBlankPdf({ pageCount: 2, title: 'Confidential Internal' });
     const protectedPdfBytes = await protectPdf(blank, {
       userPassword: 'SecretPassword123',
-      watermarkProtection: true,
     });
 
     expect(protectedPdfBytes.byteLength).toBeGreaterThan(blank.byteLength);
     const meta = await getPdfMetadata(protectedPdfBytes);
     expect(meta.pageCount).toBe(2);
-    expect(meta.subject).toContain('Folix Cryptographically Secured');
+
+    // Verify true PDF standard encryption dictionary exists in the output
+    const rawString = Buffer.from(protectedPdfBytes).toString('latin1');
+    expect(rawString).toContain('/Encrypt');
+    expect(rawString).toContain('/V 5');
   });
 
   it('9. Creates searchable PDF from an image with OCR text layer', async () => {

@@ -11,15 +11,33 @@ export async function getPdfMetadata(bytes: Uint8Array): Promise<PdfMetadata> {
   const firstPage = pageCount > 0 ? pdfDoc.getPage(0) : null;
   const pageSize = firstPage ? { width: firstPage.getWidth(), height: firstPage.getHeight() } : undefined;
 
+  let title: string | undefined;
+  let author: string | undefined;
+  let subject: string | undefined;
+  let keywords: string[] | undefined;
+  let creator: string | undefined;
+  let producer: string | undefined;
+  let creationDate: Date | undefined;
+  let modificationDate: Date | undefined;
+
+  try { title = pdfDoc.getTitle(); } catch (_) {}
+  try { author = pdfDoc.getAuthor(); } catch (_) {}
+  try { subject = pdfDoc.getSubject(); } catch (_) {}
+  try { keywords = pdfDoc.getKeywords() ? pdfDoc.getKeywords()!.split(';') : undefined; } catch (_) {}
+  try { creator = pdfDoc.getCreator(); } catch (_) {}
+  try { producer = pdfDoc.getProducer(); } catch (_) {}
+  try { creationDate = pdfDoc.getCreationDate(); } catch (_) {}
+  try { modificationDate = pdfDoc.getModificationDate(); } catch (_) {}
+
   return {
-    title: pdfDoc.getTitle(),
-    author: pdfDoc.getAuthor(),
-    subject: pdfDoc.getSubject(),
-    keywords: pdfDoc.getKeywords() ? pdfDoc.getKeywords()!.split(';') : undefined,
-    creator: pdfDoc.getCreator(),
-    producer: pdfDoc.getProducer(),
-    creationDate: pdfDoc.getCreationDate(),
-    modificationDate: pdfDoc.getModificationDate(),
+    title,
+    author,
+    subject,
+    keywords,
+    creator,
+    producer,
+    creationDate,
+    modificationDate,
     pageCount,
     fileSize: bytes.byteLength,
     pageSize,

@@ -450,7 +450,9 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         const bytes = await fileToUint8Array(files[0]);
         const protectedBytes = await protectPdf(bytes, {
           userPassword: passwordInput,
-          watermarkProtection: lockPermissions,
+          allowModifying: !lockPermissions,
+          allowCopying: !lockPermissions,
+          allowPrinting: !lockPermissions,
         });
         downloadUint8Array(protectedBytes, finalName);
         setResultMsg('Document secured with cryptographic password lock!');
