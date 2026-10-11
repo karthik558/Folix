@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   Image as ImageIcon,
   FileText,
@@ -29,24 +30,57 @@ import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loade
 import { getPdfMetadata } from '@/lib/pdf/core';
 import { createDocxFile, convertDocToPdf } from '@/lib/office/word';
 import { convertSlidesToPdf } from '@/lib/office/slides';
-import { importFromXlsx, convertSheetToPdfReport } from '@/lib/office/sheets';
+import { importFromXlsx, exportToXlsx, convertSheetToPdfReport } from '@/lib/office/sheets';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 import JSZip from 'jszip';
 
-type ConvertMode =
-  | 'word-to-pdf'
+export type ConvertMode =
   | 'pdf-to-word'
+  | 'word-to-pdf'
+  | 'pdf-to-excel'
   | 'excel-to-pdf'
-  | 'slides-to-pdf'
   | 'images-to-pdf'
   | 'pdf-to-images'
+  | 'pdf-to-text'
   | 'text-to-pdf'
-  | 'pdf-to-text';
+  | 'slides-to-pdf';
 
-export default function ConvertPage() {
-  const [mode, setMode] = useState<ConvertMode>('word-to-pdf');
+function resolveMode(param: string | null): ConvertMode {
+  if (!param) return 'pdf-to-word';
+  const p = param.toLowerCase().trim();
+  if (p === 'pdf-to-word' || p === 'pdf2word' || p === 'pdftoword') return 'pdf-to-word';
+  if (p === 'word-to-pdf' || p === 'word2pdf' || p === 'wordtopdf' || p === 'word')
+    return 'word-to-pdf';
+  if (p === 'pdf-to-excel' || p === 'pdf2excel' || p === 'pdftoexcel') return 'pdf-to-excel';
+  if (p === 'excel-to-pdf' || p === 'excel2pdf' || p === 'exceltopdf' || p === 'excel')
+    return 'excel-to-pdf';
+  if (p === 'images-to-pdf' || p === 'image-to-pdf' || p === 'images') return 'images-to-pdf';
+  if (p === 'pdf-to-images' || p === 'pdf-to-image') return 'pdf-to-images';
+  if (p === 'pdf-to-text' || p === 'pdf2text') return 'pdf-to-text';
+  if (p === 'text-to-pdf' || p === 'text2pdf' || p === 'text') return 'text-to-pdf';
+  if (p === 'slides-to-pdf' || p === 'powerpoint-to-pdf' || p === 'pptx-to-pdf')
+    return 'slides-to-pdf';
+  return 'pdf-to-word';
+}
+
+function ConvertContent() {
+  const searchParams = useSearchParams();
+  const rawParam =
+    searchParams.get('mode') || searchParams.get('tab') || searchParams.get('tool');
+  const initialMode = resolveMode(rawParam);
+
+  const [mode, setMode] = useState<ConvertMode>(initialMode);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progressText, setProgressText] = useState('');
+
+  // Sync mode whenever URL query param changes
+  useEffect(() => {
+    const requested =
+      searchParams.get('mode') || searchParams.get('tab') || searchParams.get('tool');
+    if (requested) {
+      setMode(resolveMode(requested));
+    }
+  }, [searchParams]);
 
   // Mode: Word to PDF state
   const [wordFile, setWordFile] = useState<{ name: string; content: string } | null>(null);
@@ -56,6 +90,9 @@ export default function ConvertPage() {
 
   // Mode: Excel to PDF state
   const [excelFile, setExcelFile] = useState<{ name: string; buffer: ArrayBuffer } | null>(null);
+
+  // Mode: PDF to Excel state
+  const [pdfForExcel, setPdfForExcel] = useState<{ name: string; bytes: Uint8Array } | null>(null);
 
   // Mode: Images to PDF state
   const [selectedImages, setSelectedImages] = useState<{ name: string; dataUrl: string }[]>([]);
@@ -73,6 +110,15 @@ export default function ConvertPage() {
   // Mode: PDF to Text state
   const [extractedText, setExtractedText] = useState('');
 
+  const handleSelectMode = (newMode: ConvertMode) => {
+    setMode(newMode);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', newMode);
+      window.history.replaceState(null, '', url.toString());
+    }
+  };
+
   // --- Handlers ---
 
   // 1. Word (.docx / .txt) to PDF
@@ -89,7 +135,6 @@ export default function ConvertPage() {
         const zip = await JSZip.loadAsync(buffer);
         const docXml = await zip.file('word/document.xml')?.async('text');
         if (docXml) {
-          // Parse XML paragraphs cleanly
           const parser = new DOMParser();
           const xmlDoc = parser.parseFromString(docXml, 'application/xml');
           const paragraphs = Array.from(xmlDoc.getElementsByTagName('w:p'));
@@ -160,7 +205,57 @@ export default function ConvertPage() {
     }
   };
 
-  // 3. Excel (.xlsx / .csv) to PDF
+  // 3. PDF to Excel (.xlsx)
+  const handlePdfSelectedForExcel = async (files: File[]) => {
+    if (files.length === 0) return;
+    const file = files[0];
+    const bytes = await fileToUint8Array(file);
+    setPdfForExcel({ name: file.name, bytes });
+  };
+
+  const handleConvertPdfToExcel = async () => {
+    if (!pdfForExcel) return;
+    setIsProcessing(true);
+    setProgressText('Extracting tabular data & structured text from PDF...');
+    try {
+      const text = await extractTextFromPdf(pdfForExcel.bytes);
+      const lines = text.split('\n').filter((l) => l.trim().length > 0);
+
+      const grid: Record<string, { value: string }> = {};
+      let maxCols = 1;
+
+      lines.forEach((line, rowIdx) => {
+        let cells = line.split(/\t+/);
+        if (cells.length <= 1) {
+          cells = line.split(/\s{2,}/);
+        }
+        if (cells.length <= 1 && line.includes(',')) {
+          cells = line.split(',');
+        }
+        maxCols = Math.max(maxCols, cells.length);
+        cells.forEach((cellVal, colIdx) => {
+          const colLetter = String.fromCharCode(65 + (colIdx % 26));
+          const key = `${colLetter}${rowIdx + 1}`;
+          grid[key] = { value: cellVal.trim() };
+        });
+      });
+
+      const xlsxBytes = exportToXlsx(
+        grid,
+        Math.max(lines.length, 10),
+        Math.max(maxCols, 5)
+      );
+      downloadUint8Array(xlsxBytes, `${pdfForExcel.name.replace(/\.pdf$/i, '')}.xlsx`);
+    } catch (err: any) {
+      console.error(err);
+      alert('Error converting PDF to Excel spreadsheet: ' + err.message);
+    } finally {
+      setIsProcessing(false);
+      setProgressText('');
+    }
+  };
+
+  // 4. Excel (.xlsx / .csv) to PDF
   const handleExcelSelected = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
@@ -185,13 +280,16 @@ export default function ConvertPage() {
     }
   };
 
-  // 4. Images to PDF
+  // 5. Images to PDF
   const handleImagesSelected = (files: File[]) => {
     files.forEach((file) => {
       const reader = new FileReader();
       reader.onload = () => {
         if (typeof reader.result === 'string') {
-          setSelectedImages((prev) => [...prev, { name: file.name, dataUrl: reader.result as string }]);
+          setSelectedImages((prev) => [
+            ...prev,
+            { name: file.name, dataUrl: reader.result as string },
+          ]);
         }
       };
       reader.readAsDataURL(file);
@@ -222,10 +320,7 @@ export default function ConvertPage() {
     if (selectedImages.length === 0) return;
     setIsProcessing(true);
     try {
-      const pdfBytes = await imagesToPdf(
-        selectedImages,
-        { pageSize }
-      );
+      const pdfBytes = await imagesToPdf(selectedImages, { pageSize });
       downloadUint8Array(pdfBytes, 'converted_images.pdf');
     } catch (err) {
       console.error(err);
@@ -235,7 +330,7 @@ export default function ConvertPage() {
     }
   };
 
-  // 5. PDF to Images
+  // 6. PDF to Images
   const handlePdfSelectedForImages = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
@@ -278,7 +373,7 @@ export default function ConvertPage() {
     }
   };
 
-  // 6. Text to PDF
+  // 7. Text to PDF
   const handleConvertTextToPdf = async () => {
     setIsProcessing(true);
     try {
@@ -292,7 +387,7 @@ export default function ConvertPage() {
     }
   };
 
-  // 7. PDF to Text
+  // 8. PDF to Text
   const handlePdfSelectedForText = async (files: File[]) => {
     if (files.length === 0) return;
     setIsProcessing(true);
@@ -311,13 +406,14 @@ export default function ConvertPage() {
   };
 
   const navModes: { id: ConvertMode; label: string; icon: React.ElementType }[] = [
-    { id: 'word-to-pdf', label: 'Word to PDF', icon: FileText },
     { id: 'pdf-to-word', label: 'PDF to Word (.docx)', icon: FileText },
+    { id: 'word-to-pdf', label: 'Word to PDF', icon: FileText },
+    { id: 'pdf-to-excel', label: 'PDF to Excel (.xlsx)', icon: Table },
     { id: 'excel-to-pdf', label: 'Excel to PDF', icon: FileSpreadsheet },
     { id: 'images-to-pdf', label: 'Images to PDF', icon: ImageIcon },
     { id: 'pdf-to-images', label: 'PDF to Images (ZIP)', icon: FileImage },
-    { id: 'text-to-pdf', label: 'Text to PDF', icon: FileText },
     { id: 'pdf-to-text', label: 'PDF to Text', icon: FileText },
+    { id: 'text-to-pdf', label: 'Text to PDF', icon: FileText },
   ];
 
   return (
@@ -349,10 +445,10 @@ export default function ConvertPage() {
           return (
             <button
               key={m.id}
-              onClick={() => setMode(m.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all ${
+              onClick={() => handleSelectMode(m.id)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-primary text-white shadow-xs'
+                  ? 'bg-primary text-white shadow-xs font-semibold'
                   : 'bg-secondary/70 hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
               }`}
             >
@@ -365,7 +461,46 @@ export default function ConvertPage() {
 
       {/* Mode Workspace */}
       <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
-        {/* 1. Word to PDF */}
+        {/* 1. PDF to Word */}
+        {mode === 'pdf-to-word' && (
+          <div className="space-y-4">
+            {!pdfForWord ? (
+              <DropZone
+                onFilesSelected={handlePdfSelectedForWord}
+                accept="application/pdf"
+                title="Select PDF document to convert to Word (.docx)"
+                subtitle="Generates native Microsoft Word (.docx) files without formatting breaks"
+                buttonText="Choose PDF Document"
+              />
+            ) : (
+              <div className="space-y-4">
+                <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
+                  <div>
+                    <div className="font-semibold text-foreground">{pdfForWord.name}</div>
+                    <div className="text-muted-foreground">Ready for OpenXML Word (.docx) generation</div>
+                  </div>
+                  <button
+                    onClick={() => setPdfForWord(null)}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Change File
+                  </button>
+                </div>
+
+                <button
+                  onClick={handleConvertPdfToWord}
+                  disabled={isProcessing}
+                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{progressText || 'Convert to Word Document (.docx)'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. Word to PDF */}
         {mode === 'word-to-pdf' && (
           <div className="space-y-4">
             {!wordFile ? (
@@ -406,7 +541,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertWordToPdf}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>{progressText || 'Convert to Letter PDF'}</span>
@@ -416,26 +551,26 @@ export default function ConvertPage() {
           </div>
         )}
 
-        {/* 2. PDF to Word */}
-        {mode === 'pdf-to-word' && (
+        {/* 3. PDF to Excel */}
+        {mode === 'pdf-to-excel' && (
           <div className="space-y-4">
-            {!pdfForWord ? (
+            {!pdfForExcel ? (
               <DropZone
-                onFilesSelected={handlePdfSelectedForWord}
+                onFilesSelected={handlePdfSelectedForExcel}
                 accept="application/pdf"
-                title="Select PDF document to convert to Word"
-                subtitle="Generates native Microsoft Word (.docx) files without formatting breaks"
+                title="Select PDF document to convert to Excel (.xlsx)"
+                subtitle="Extracts tables, rows, and structured cells into an editable spreadsheet"
                 buttonText="Choose PDF Document"
               />
             ) : (
               <div className="space-y-4">
                 <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
                   <div>
-                    <div className="font-semibold text-foreground">{pdfForWord.name}</div>
-                    <div className="text-muted-foreground">Ready for OpenXML Word generation</div>
+                    <div className="font-semibold text-foreground">{pdfForExcel.name}</div>
+                    <div className="text-muted-foreground">Ready for Excel spreadsheet extraction</div>
                   </div>
                   <button
-                    onClick={() => setPdfForWord(null)}
+                    onClick={() => setPdfForExcel(null)}
                     className="text-xs text-muted-foreground hover:text-foreground"
                   >
                     Change File
@@ -443,35 +578,35 @@ export default function ConvertPage() {
                 </div>
 
                 <button
-                  onClick={handleConvertPdfToWord}
+                  onClick={handleConvertPdfToExcel}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
-                  <span>{progressText || 'Export to Word (.docx)'}</span>
+                  <span>{progressText || 'Convert to Excel Spreadsheet (.xlsx)'}</span>
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* 3. Excel to PDF */}
+        {/* 4. Excel to PDF */}
         {mode === 'excel-to-pdf' && (
           <div className="space-y-4">
             {!excelFile ? (
               <DropZone
                 onFilesSelected={handleExcelSelected}
                 accept=".xlsx,.xls,.csv"
-                title="Select Excel Spreadsheet (.xlsx) or CSV"
-                subtitle="Generates crisp tabular PDF reports with automatic column formatting"
-                buttonText="Choose Spreadsheet File"
+                title="Select Excel (.xlsx) or CSV file"
+                subtitle="Calculates formulas and generates formatted PDF table reports"
+                buttonText="Choose Spreadsheet"
               />
             ) : (
               <div className="space-y-4">
                 <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
                   <div>
                     <div className="font-semibold text-foreground">{excelFile.name}</div>
-                    <div className="text-muted-foreground">Ready for formatted tabular report generation</div>
+                    <div className="text-muted-foreground">Tabular workbook loaded</div>
                   </div>
                   <button
                     onClick={() => setExcelFile(null)}
@@ -484,7 +619,7 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertExcelToPdf}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>{progressText || 'Generate PDF Table Report'}</span>
@@ -494,7 +629,7 @@ export default function ConvertPage() {
           </div>
         )}
 
-        {/* 4. Images to PDF */}
+        {/* 5. Images to PDF */}
         {mode === 'images-to-pdf' && (
           <div className="space-y-6">
             <DropZone
@@ -507,7 +642,6 @@ export default function ConvertPage() {
 
             {selectedImages.length > 0 && (
               <div className="space-y-4 pt-4 border-t border-border">
-                {/* Hidden input for adding more images */}
                 <input
                   type="file"
                   ref={addMoreImagesRef}
@@ -560,7 +694,9 @@ export default function ConvertPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <label className="text-muted-foreground font-medium text-[11px]">Page Size:</label>
+                    <label className="text-muted-foreground font-medium text-[11px]">
+                      Page Size:
+                    </label>
                     <select
                       value={pageSize}
                       onChange={(e) => setPageSize(e.target.value as any)}
@@ -592,7 +728,6 @@ export default function ConvertPage() {
                           : 'border-border hover:border-primary/50 hover:shadow-xs'
                       }`}
                     >
-                      {/* Top Header */}
                       <div className="flex items-center justify-between mb-1.5">
                         <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center">
                           {idx + 1}
@@ -609,7 +744,6 @@ export default function ConvertPage() {
                         </button>
                       </div>
 
-                      {/* Image Preview */}
                       <div className="aspect-square rounded-md border border-border/60 overflow-hidden bg-secondary relative mb-1.5">
                         <img
                           src={img.dataUrl}
@@ -618,12 +752,13 @@ export default function ConvertPage() {
                         />
                       </div>
 
-                      {/* Filename */}
-                      <p className="text-[10px] font-medium text-foreground truncate mb-1.5" title={img.name}>
+                      <p
+                        className="text-[10px] font-medium text-foreground truncate mb-1.5"
+                        title={img.name}
+                      >
                         {img.name}
                       </p>
 
-                      {/* Reorder Buttons */}
                       <div className="pt-1.5 border-t border-border/60 flex items-center justify-between text-muted-foreground">
                         <button
                           type="button"
@@ -634,7 +769,10 @@ export default function ConvertPage() {
                         >
                           <ChevronLeft className="w-3.5 h-3.5" />
                         </button>
-                        <div className="cursor-grab text-muted-foreground/60 hover:text-foreground" title="Drag to rearrange">
+                        <div
+                          className="cursor-grab text-muted-foreground/60 hover:text-foreground"
+                          title="Drag to rearrange"
+                        >
                           <GripVertical className="w-3 h-3" />
                         </div>
                         <button
@@ -669,7 +807,7 @@ export default function ConvertPage() {
           </div>
         )}
 
-        {/* 5. PDF to Images */}
+        {/* 6. PDF to Images */}
         {mode === 'pdf-to-images' && (
           <div className="space-y-6">
             {!pdfForImages ? (
@@ -683,7 +821,7 @@ export default function ConvertPage() {
                 <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
                   <div>
                     <div className="font-semibold text-foreground">{pdfForImages.name}</div>
-                    <div className="text-muted-foreground">Ready to extract high-DPI page images</div>
+                    <div className="text-muted-foreground">Ready for multi-page image export</div>
                   </div>
                   <button
                     onClick={() => setPdfForImages(null)}
@@ -696,50 +834,13 @@ export default function ConvertPage() {
                 <button
                   onClick={handleConvertPdfToImages}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
-                  <FileImage className="w-4 h-4" />
-                  <span>{progressText || 'Extract All Pages to PNG ZIP'}</span>
+                  <Download className="w-4 h-4" />
+                  <span>{progressText || 'Extract All Pages as PNG (ZIP)'}</span>
                 </button>
               </div>
             )}
-          </div>
-        )}
-
-        {/* 6. Text to PDF */}
-        {mode === 'text-to-pdf' && (
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-foreground block mb-1">
-                Document Title
-              </label>
-              <input
-                type="text"
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-foreground block mb-1">
-                Content (Plain Text or Markdown)
-              </label>
-              <textarea
-                rows={10}
-                value={textInput}
-                onChange={(e) => setTextInput(e.target.value)}
-                placeholder="Type or paste your text or markdown here..."
-                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
-              />
-            </div>
-            <button
-              onClick={handleConvertTextToPdf}
-              disabled={isProcessing || !textInput.trim()}
-              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" />
-              <span>Generate Formatted PDF</span>
-            </button>
           </div>
         )}
 
@@ -748,35 +849,99 @@ export default function ConvertPage() {
           <div className="space-y-4">
             <DropZone
               onFilesSelected={handlePdfSelectedForText}
-              title="Select PDF to extract text layer"
-              subtitle="Parses glyphs and strings directly in the browser"
+              accept="application/pdf"
+              title="Select PDF to extract raw text"
+              subtitle="Parses vector text streams and reconstructs paragraphs"
             />
 
             {extractedText && (
-              <div className="space-y-2 pt-4 border-t border-border">
+              <div className="space-y-4 pt-4 border-t border-border">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-foreground">Extracted Text Content</span>
                   <button
                     onClick={() => {
-                      const blob = new Blob([extractedText], { type: 'text/plain' });
-                      downloadBlob(blob, 'extracted_text.txt');
+                      navigator.clipboard.writeText(extractedText);
+                      alert('Copied extracted text to clipboard!');
                     }}
-                    className="text-primary hover:text-primary-hover font-medium transition-colors"
+                    className="text-primary hover:underline text-xs"
                   >
-                    Download as .txt
+                    Copy to Clipboard
                   </button>
                 </div>
+
                 <textarea
-                  rows={10}
+                  rows={8}
                   readOnly
                   value={extractedText}
-                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground"
+                  className="w-full p-3 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none"
                 />
+
+                <button
+                  onClick={() => {
+                    const blob = new Blob([extractedText], { type: 'text/plain;charset=utf-8' });
+                    downloadBlob(blob, 'extracted_document.txt');
+                  }}
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Text (.txt)</span>
+                </button>
               </div>
             )}
           </div>
         )}
+
+        {/* 8. Text to PDF */}
+        {mode === 'text-to-pdf' && (
+          <div className="space-y-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">Document Title:</label>
+              <input
+                type="text"
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value)}
+                className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">Body Text Content:</label>
+              <textarea
+                rows={10}
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                placeholder="Type or paste your text content here. It will automatically flow into structured PDF pages with Helvetica typography..."
+                className="w-full p-3 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+              />
+            </div>
+
+            <button
+              onClick={handleConvertTextToPdf}
+              disabled={isProcessing || !textInput.trim()}
+              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50"
+            >
+              <Download className="w-4 h-4" />
+              <span>Generate Clean PDF Document</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+export default function ConvertPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
+          <div className="h-4 w-28 bg-secondary/60 rounded animate-pulse" />
+          <div className="h-10 w-72 bg-secondary/60 rounded animate-pulse" />
+          <div className="h-48 bg-card border border-border rounded-lg animate-pulse" />
+        </div>
+      }
+    >
+      <ConvertContent />
+    </Suspense>
   );
 }

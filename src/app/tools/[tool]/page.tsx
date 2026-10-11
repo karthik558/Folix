@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, use } from 'react';
+import React, { useState, useRef, useEffect, use } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -146,6 +146,13 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   if (!toolDef) {
     notFound();
   }
+
+  // If this tool belongs to the universal converter, redirect with preselected mode
+  useEffect(() => {
+    if (toolDef && toolDef.path && toolDef.path.startsWith('/convert?')) {
+      window.location.replace(toolDef.path);
+    }
+  }, [toolDef]);
 
   const isCombineMode = toolId === 'merge-pdf' || toolId === 'images-to-pdf';
 
