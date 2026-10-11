@@ -32,50 +32,17 @@ import {
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 
 export default function ExcelSpreadsheetPage() {
-  const [sheetTitle, setSheetTitle] = useState('Financial_Ledger');
-  const [rows, setRows] = useState(16);
-  const [cols, setCols] = useState(8);
+  const [sheetTitle, setSheetTitle] = useState('Untitled_Spreadsheet');
+  const [rows, setRows] = useState(20);
+  const [cols, setCols] = useState(10);
   const [activeCellRef, setActiveCellRef] = useState('A1');
   const [formulaInput, setFormulaInput] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Initialize sample spreadsheet with realistic financial data
-  const [grid, setGrid] = useState<GridData>(() => {
-    const initial: GridData = {
-      A1: { value: 'Item Description', computed: 'Item Description', style: { bold: true } },
-      B1: { value: 'Quarter 1 ($)', computed: 'Quarter 1 ($)', style: { bold: true, align: 'right' } },
-      C1: { value: 'Quarter 2 ($)', computed: 'Quarter 2 ($)', style: { bold: true, align: 'right' } },
-      D1: { value: 'Quarter 3 ($)', computed: 'Quarter 3 ($)', style: { bold: true, align: 'right' } },
-      E1: { value: 'Total ($)', computed: 'Total ($)', style: { bold: true, align: 'right' } },
-
-      A2: { value: 'Enterprise Software', computed: 'Enterprise Software' },
-      B2: { value: '14200', computed: '14200', style: { align: 'right' } },
-      C2: { value: '18500', computed: '18500', style: { align: 'right' } },
-      D2: { value: '21000', computed: '21000', style: { align: 'right' } },
-      E2: { value: '=SUM(B2:D2)', computed: '53700', style: { align: 'right', bold: true } },
-
-      A3: { value: 'Infrastructure & Cloud', computed: 'Infrastructure & Cloud' },
-      B3: { value: '6200', computed: '6200', style: { align: 'right' } },
-      C3: { value: '5900', computed: '5900', style: { align: 'right' } },
-      D3: { value: '6400', computed: '6400', style: { align: 'right' } },
-      E3: { value: '=SUM(B3:D3)', computed: '18500', style: { align: 'right', bold: true } },
-
-      A4: { value: 'Consulting & Services', computed: 'Consulting & Services' },
-      B4: { value: '8500', computed: '8500', style: { align: 'right' } },
-      C4: { value: '9200', computed: '9200', style: { align: 'right' } },
-      D4: { value: '11000', computed: '11000', style: { align: 'right' } },
-      E4: { value: '=SUM(B4:D4)', computed: '28700', style: { align: 'right', bold: true } },
-
-      A5: { value: 'Total Revenue', computed: 'Total Revenue', style: { bold: true } },
-      B5: { value: '=SUM(B2:B4)', computed: '28900', style: { align: 'right', bold: true } },
-      C5: { value: '=SUM(C2:C4)', computed: '33600', style: { align: 'right', bold: true } },
-      D5: { value: '=SUM(D2:D4)', computed: '38400', style: { align: 'right', bold: true } },
-      E5: { value: '=SUM(E2:E4)', computed: '100900', style: { align: 'right', bold: true } },
-    };
-    return initial;
-  });
+  // Clean empty spreadsheet on start with zero fake data
+  const [grid, setGrid] = useState<GridData>({});
 
   // Re-evaluate formulas whenever grid changes
   const recomputeGrid = (currentGrid: GridData): GridData => {

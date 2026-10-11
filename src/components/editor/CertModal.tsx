@@ -18,10 +18,10 @@ interface CertModalProps {
 export function CertModal({ isOpen, onClose }: CertModalProps) {
   const { pdfBytes, fileName, loadDocument } = usePdfStore();
 
-  const [signerName, setSignerName] = useState('Alex Morgan, Legal Counsel');
-  const [organization, setOrganization] = useState('Global Operations LLC');
+  const [signerName, setSignerName] = useState('');
+  const [organization, setOrganization] = useState('');
   const [country, setCountry] = useState('US');
-  const [reason, setReason] = useState('Formal Document Certification & Verification');
+  const [reason, setReason] = useState('');
   
   const [cert, setCert] = useState<GeneratedCertificate | null>(null);
   const [signedResult, setSignedResult] = useState<any | null>(null);
@@ -40,8 +40,12 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
     setError(null);
 
     try {
+      const sName = signerName.trim() || 'Authorized Signer';
+      const org = organization.trim() || 'Organization';
+      const rsn = reason.trim() || 'Formal Document Certification & Verification';
+
       // 1. Generate local 2048-bit RSA X.509 certificate
-      const newCert = generateSelfSignedCertificate(signerName, organization, country);
+      const newCert = generateSelfSignedCertificate(sName, org, country);
       setCert(newCert);
 
       // 2. Cryptographically sign PDF digest
@@ -50,8 +54,8 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
         newCert.privateKeyPem,
         newCert.certificatePem,
         {
-          signerName,
-          reason,
+          signerName: sName,
+          reason: rsn,
         }
       );
 
@@ -117,7 +121,8 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={signerName}
                     onChange={(e) => setSignerName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    placeholder="e.g. John Doe, Legal Counsel"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -128,7 +133,8 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={organization}
                     onChange={(e) => setOrganization(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    placeholder="e.g. Acme Corporation"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                   />
                 </div>
                 <div className="col-span-2">
@@ -139,7 +145,8 @@ export function CertModal({ isOpen, onClose }: CertModalProps) {
                     type="text"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    placeholder="e.g. Formal Document Certification & Verification"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                   />
                 </div>
               </div>

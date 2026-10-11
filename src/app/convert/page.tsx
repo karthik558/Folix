@@ -59,10 +59,8 @@ export default function ConvertPage() {
   const [pdfForImages, setPdfForImages] = useState<{ name: string; bytes: Uint8Array } | null>(null);
 
   // Mode: Text to PDF state
-  const [textInput, setTextInput] = useState(
-    '## Folix Report\n\nThis document was converted locally in the browser.\nSupports multi-line text, titles, and clean word-wrapped layouts.'
-  );
-  const [docTitle, setDocTitle] = useState('Converted_Document');
+  const [textInput, setTextInput] = useState('');
+  const [docTitle, setDocTitle] = useState('Untitled_Document');
 
   // Mode: PDF to Text state
   const [extractedText, setExtractedText] = useState('');
@@ -592,13 +590,14 @@ export default function ConvertPage() {
                 rows={10}
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                placeholder="Type or paste your text or markdown here..."
+                className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
               />
             </div>
             <button
               onClick={handleConvertTextToPdf}
-              disabled={isProcessing}
-              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
+              disabled={isProcessing || !textInput.trim()}
+              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
             >
               <Download className="w-4 h-4" />
               <span>Generate Formatted PDF</span>

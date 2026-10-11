@@ -220,68 +220,6 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         {/* PDF Render Canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
-        {/* Template Document Cover for Business_Proposal matching Screenshot */}
-        {(fileName.includes('Business_Proposal') || !pdfBytes || pdfBytes.byteLength === 0) && currentPage === 1 && (
-          <div className="absolute inset-0 w-full h-full p-8 sm:p-12 flex flex-col justify-between pointer-events-none text-slate-900 bg-white">
-            {/* Top Brand Logo */}
-            <div className="space-y-6">
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 flex items-center justify-center font-bold text-slate-900 text-sm">
-                  ▲
-                </div>
-                <span className="text-[11px] font-extrabold tracking-widest text-slate-900 uppercase">
-                  AURORA TECH
-                </span>
-              </div>
-
-              {/* Title & Subtitle matching Screenshot */}
-              <div className="pt-4 space-y-2 max-w-sm">
-                <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-950 tracking-tight leading-tight font-serif">
-                  Business Proposal
-                </h1>
-                <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                  Driving Growth Through Strategic Collaboration
-                </p>
-              </div>
-            </div>
-
-            {/* Architecture Illustration Graphic matching Screenshot */}
-            <div className="my-auto w-full h-44 rounded-xl overflow-hidden bg-gradient-to-tr from-slate-200 via-slate-100 to-slate-200 border border-slate-200/90 relative shadow-inner flex items-center justify-center">
-              <div className="absolute inset-0 bg-[radial-gradient(#94a3b8_1px,transparent_1px)] [background-size:16px_16px] opacity-25" />
-              <div className="relative text-center space-y-1.5 p-4">
-                <div className="w-10 h-10 rounded-full bg-white/90 mx-auto flex items-center justify-center text-primary shadow-xs font-bold">
-                  ▲
-                </div>
-                <div className="text-xs font-bold text-slate-700 tracking-wide">
-                  Modern Architecture & Infrastructure
-                </div>
-                <div className="text-[10px] text-slate-400">Aurora Headquarters Facility</div>
-              </div>
-            </div>
-
-            {/* Footer Metadata matching Screenshot */}
-            <div className="space-y-4 pt-4 border-t border-slate-200">
-              <div className="grid grid-cols-2 gap-6 text-[11px]">
-                <div className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400 font-medium">Prepared for</span>
-                  <div className="font-bold text-slate-800">Client Name</div>
-                  <div className="text-[10px] text-slate-500">client@company.com</div>
-                </div>
-                <div className="space-y-0.5">
-                  <span className="text-[10px] text-slate-400 font-medium">Prepared by</span>
-                  <div className="font-bold text-slate-800">Aurora Tech</div>
-                  <div className="text-[10px] text-slate-500">contact@auroratech.com</div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono pt-2 border-t border-slate-100">
-                <span>April 24, 2024</span>
-                <span>Page 1 of 12</span>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Annotations Overlay Layer */}
         <div className="absolute inset-0 w-full h-full pointer-events-auto">
           {/* Active Drawing Box Preview */}

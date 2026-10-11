@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Presentation,
@@ -9,6 +9,7 @@ import {
   Trash2,
   Copy,
   Download,
+  Upload,
   Palette,
   Layout,
   ArrowLeft,
@@ -22,52 +23,99 @@ import { SlideItem, PresentationData, createPptxFile, convertSlidesToPdf } from 
 import { downloadUint8Array } from '@/lib/utils';
 
 export default function PowerPointStudioPage() {
-  const [deckTitle, setDeckTitle] = useState('Executive_Keynote');
+  const [deckTitle, setDeckTitle] = useState('Untitled_Presentation');
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [slides, setSlides] = useState<SlideItem[]>([
     {
       id: 'slide-1',
-      title: 'Folix Office Suite',
-      subtitle: 'Desktop Productivity Without Compromise',
-      content: [
-        'Unified editing for Word, PowerPoint, Excel, and PDF.',
-        '100% private, client-side execution with zero cloud lock-in.',
-      ],
+      title: '',
+      subtitle: '',
+      content: [],
       layout: 'title',
-      theme: 'vermilion',
-      notes: 'Introduce the vision and architectural philosophy.',
-    },
-    {
-      id: 'slide-2',
-      title: 'Strategic Architecture',
-      subtitle: 'Engineered for Performance and Privacy',
-      content: [
-        'WebAssembly engines deliver sub-second document operations.',
-        'Native OpenXML exporters generate standard Office files.',
-        'Zero behavioral telemetry ensures strict enterprise compliance.',
-        'High-DPI vector rendering avoids letter collisions and artifacts.',
-      ],
-      layout: 'content',
-      theme: 'dark',
-      notes: 'Highlight technical differentiators and speed benchmarks.',
-    },
-    {
-      id: 'slide-3',
-      title: 'Cross-Format Compatibility',
-      subtitle: 'Seamless Bi-directional Conversions',
-      content: [
-        'DOCX, PPTX, XLSX, and PDF interchange without format degradation.',
-        'Integrated neural OCR scans images into searchable PDFs directly.',
-        'Cryptographic digital signatures safeguard legal document integrity.',
-      ],
-      layout: 'content',
       theme: 'minimal',
-      notes: 'Summarize conversion capabilities and enterprise value.',
+      notes: '',
     },
   ]);
+
+  const handleImportPresentation = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setDeckTitle(file.name.replace(/\.[^/.]+$/, ''));
+    try {
+      if (file.name.endsWith('.pptx')) {
+        const JSZip = (await import('jszip')).default;
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const importedSlides: SlideItem[] = [];
+
+        const slideFiles = Object.keys(zip.files)
+          .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
+          .sort((a, b) => {
+            const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
+            const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
+            return numA - numB;
+          });
+
+        for (let i = 0; i < slideFiles.length; i++) {
+          const xml = await zip.files[slideFiles[i]].async('text');
+          const textMatches = xml.match(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g) || [];
+          const texts = textMatches
+            .map((t) => t.replace(/<[^>]+>/g, '').trim())
+            .filter((t) => t.length > 0);
+
+          if (texts.length > 0) {
+            importedSlides.push({
+              id: `imported-slide-${i + 1}`,
+              title: texts[0] || `Slide ${i + 1}`,
+              subtitle: texts[1] || '',
+              content: texts.slice(2),
+              layout: i === 0 ? 'title' : 'content',
+              theme: i % 2 === 0 ? 'minimal' : 'vermilion',
+            });
+          }
+        }
+
+        if (importedSlides.length > 0) {
+          setSlides(importedSlides);
+          setActiveSlideIdx(0);
+        }
+      } else if (file.name.endsWith('.txt') || file.name.endsWith('.md')) {
+        const text = await file.text();
+        const lines = text.split('\n').filter((l) => l.trim().length > 0);
+        const importedSlides: SlideItem[] = [];
+        let curSlide: SlideItem | null = null;
+
+        lines.forEach((line) => {
+          if (line.startsWith('#') || !curSlide) {
+            if (curSlide) importedSlides.push(curSlide);
+            curSlide = {
+              id: `slide-${importedSlides.length + 1}`,
+              title: line.replace(/^#+\s*/, ''),
+              subtitle: '',
+              content: [],
+              layout: importedSlides.length === 0 ? 'title' : 'content',
+              theme: 'minimal',
+            };
+          } else if (curSlide) {
+            curSlide.content.push(line.replace(/^[-*]\s*/, ''));
+          }
+        });
+        if (curSlide) importedSlides.push(curSlide);
+
+        if (importedSlides.length > 0) {
+          setSlides(importedSlides);
+          setActiveSlideIdx(0);
+        }
+      }
+    } catch (err: any) {
+      console.error('Error importing presentation:', err);
+      alert('Could not parse presentation file: ' + err.message);
+    }
+  };
 
   const activeSlide = slides[activeSlideIdx] || slides[0];
 
@@ -185,6 +233,21 @@ export default function PowerPointStudioPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pptx,.ppt,.txt,.md"
+              className="hidden"
+              onChange={handleImportPresentation}
+            />
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>Import Presentation</span>
+            </button>
+
             <button
               onClick={() => setIsFullscreen(true)}
               className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors shadow-2xs"
@@ -322,7 +385,7 @@ export default function PowerPointStudioPage() {
                         : 'bg-card text-foreground'
                     }`}
                   >
-                    <div className="text-[10px] font-bold truncate">{slide.title}</div>
+                    <div className="text-[10px] font-bold truncate">{slide.title || `Slide ${idx + 1}`}</div>
                     {slide.subtitle && (
                       <div className="text-[8px] opacity-75 truncate">{slide.subtitle}</div>
                     )}
@@ -361,20 +424,25 @@ export default function PowerPointStudioPage() {
                   type="text"
                   value={activeSlide.title}
                   onChange={(e) => handleUpdateSlide({ title: e.target.value })}
-                  placeholder="Enter Slide Title"
+                  placeholder="Click to add title"
                   className="w-full bg-transparent border-none outline-none text-2xl sm:text-4xl font-extrabold tracking-tight placeholder:opacity-40"
                 />
                 <input
                   type="text"
                   value={activeSlide.subtitle || ''}
                   onChange={(e) => handleUpdateSlide({ subtitle: e.target.value })}
-                  placeholder="Enter Subtitle or Category"
+                  placeholder="Click to add subtitle"
                   className="w-full bg-transparent border-none outline-none text-sm sm:text-lg opacity-75 placeholder:opacity-40"
                 />
               </div>
 
               {/* Body Content / Bullet Lines */}
               <div className="flex-1 my-6 space-y-3 overflow-y-auto">
+                {activeSlide.content.length === 0 && (
+                  <div className="text-xs opacity-40 italic py-2">
+                    Click &apos;+ Add Bullet Point&apos; below or &apos;Import Presentation&apos; above to add content.
+                  </div>
+                )}
                 {activeSlide.content.map((bullet, bIdx) => (
                   <div key={bIdx} className="flex items-center gap-3">
                     <span

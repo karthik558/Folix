@@ -20,12 +20,12 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
   const [strokeColor, setStrokeColor] = useState('#0f172a');
 
   // Typing state
-  const [typedName, setTypedName] = useState('Alex Morgan');
+  const [typedName, setTypedName] = useState('');
   const [fontFamily, setFontFamily] = useState('cursive');
 
   // Metadata
-  const [signerName, setSignerName] = useState('Alex Morgan');
-  const [reason, setReason] = useState('Reviewed & Approved');
+  const [signerName, setSignerName] = useState('');
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (isOpen && activeTab === 'draw' && canvasRef.current) {
@@ -267,7 +267,8 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                     setTypedName(e.target.value);
                     setSignerName(e.target.value);
                   }}
-                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/50 text-foreground text-xs outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                  placeholder="Type your name here..."
+                  className="w-full px-3 py-2 rounded-md border border-border bg-secondary/50 text-foreground text-xs outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                 />
               </div>
 
@@ -310,7 +311,8 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                 type="text"
                 value={signerName}
                 onChange={(e) => setSignerName(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs"
+                placeholder="e.g. John Doe"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs placeholder:text-muted-foreground/50"
               />
             </div>
             <div>
@@ -321,7 +323,8 @@ export function SignatureModal({ isOpen, onClose }: SignatureModalProps) {
                 type="text"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs"
+                placeholder="e.g. Reviewed & Approved"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs placeholder:text-muted-foreground/50"
               />
             </div>
           </div>

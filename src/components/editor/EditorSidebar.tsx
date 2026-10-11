@@ -29,7 +29,7 @@ export function EditorSidebar({
   const { pageCount, currentPage, setCurrentPage, thumbnails } = usePdfStore();
   const [activeTab, setActiveTab] = useState<'pages' | 'bookmarks' | 'attachments'>('pages');
 
-  const totalPages = Math.max(pageCount || 4, 4);
+  const totalPages = Math.max(pageCount || 1, 1);
 
   return (
     <aside className="w-48 sm:w-52 shrink-0 border-r border-border bg-card flex flex-col h-full select-none overflow-hidden transition-colors">
@@ -142,32 +142,9 @@ export function EditorSidebar({
                     className="w-full h-full object-contain pointer-events-none"
                   />
                 ) : (
-                  /* Stylized Page Representation matching Document Cover when no raster thumb */
-                  <div className="w-full h-full p-2 flex flex-col justify-between text-[6px] text-gray-500 bg-white select-none pointer-events-none">
-                    {pageNum === 1 ? (
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-0.5 text-orange-600 font-bold text-[7px]">
-                          <span>▲</span>
-                          <span>AURORA TECH</span>
-                        </div>
-                        <div className="font-bold text-gray-800 text-[8px] leading-tight pt-1">
-                          Business Proposal
-                        </div>
-                        <div className="text-[5px] text-gray-400">Driving Growth...</div>
-                        <div className="w-full h-8 bg-gray-100 rounded my-1 border border-gray-200" />
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <div className="w-12 h-1 bg-gray-300 rounded" />
-                        <div className="w-full h-0.5 bg-gray-200 rounded" />
-                        <div className="w-full h-0.5 bg-gray-200 rounded" />
-                        <div className="w-4/5 h-0.5 bg-gray-200 rounded" />
-                        <div className="w-full h-6 bg-gray-100 rounded my-1 border border-gray-200" />
-                      </div>
-                    )}
-                    <div className="text-right text-[6px] text-gray-400 font-mono">
-                      Page {pageNum}
-                    </div>
+                  <div className="w-full h-full p-2 flex flex-col items-center justify-center text-muted-foreground bg-white select-none pointer-events-none gap-1">
+                    <FileText className="w-5 h-5 opacity-40 text-muted-foreground stroke-1" />
+                    <span className="text-[9px] text-muted-foreground/70 font-mono">Page {pageNum}</span>
                   </div>
                 )}
               </div>

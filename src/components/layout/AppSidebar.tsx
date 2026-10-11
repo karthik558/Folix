@@ -18,7 +18,6 @@ import {
   ScanText,
   PenTool,
   Settings,
-  HelpCircle,
   FileText,
   Lock,
   Presentation,
@@ -202,24 +201,15 @@ export function AppSidebar() {
         </div>
       </div>
 
-      {/* Bottom Footer Section: Settings and Help & Feedback */}
-      <div className="p-3 border-t border-border bg-sidebar/80">
-        <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-          <Link
-            href="/settings"
-            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded-md transition-colors"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>Settings</span>
-          </Link>
-          <Link
-            href="/about"
-            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded-md transition-colors"
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span>Help & Feedback</span>
-          </Link>
-        </div>
+      {/* Bottom Footer Section: Settings */}
+      <div className="p-2.5 border-t border-border bg-sidebar/80">
+        <Link
+          href="/settings"
+          className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground px-2.5 py-1.5 rounded-lg hover:bg-secondary/70 transition-colors"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span>Settings</span>
+        </Link>
       </div>
     </aside>
   );

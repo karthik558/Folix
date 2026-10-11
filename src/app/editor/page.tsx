@@ -35,18 +35,6 @@ export default function EditorPage() {
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
-  // Auto-initialize sample document if empty so the editor workspace matches the reference screenshot
-  useEffect(() => {
-    if (!pdfBytes || pdfBytes.byteLength === 0) {
-      createBlankPdf({
-        pageCount: 12,
-        title: 'Business Proposal',
-      }).then((blankBytes) => {
-        loadDocument(blankBytes, 'Business_Proposal.pdf');
-      });
-    }
-  }, [pdfBytes, loadDocument]);
-
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];

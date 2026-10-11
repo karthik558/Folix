@@ -29,14 +29,14 @@ export default function SignPage() {
   const [activeTab, setActiveTab] = useState<'electronic' | 'crypto'>('crypto');
 
   // Electronic Signature state
-  const [typedName, setTypedName] = useState('Jordan Lee');
-  const [signerReason, setSignerReason] = useState('Approved and verified');
+  const [typedName, setTypedName] = useState('');
+  const [signerReason, setSignerReason] = useState('');
 
   // Cryptographic Signature state
-  const [commonName, setCommonName] = useState('Jordan Lee, Managing Director');
-  const [organization, setOrganization] = useState('Enterprise Solutions LLC');
+  const [commonName, setCommonName] = useState('');
+  const [organization, setOrganization] = useState('');
   const [country, setCountry] = useState('US');
-  const [cryptoReason, setCryptoReason] = useState('Cryptographic document authorization & integrity sealing');
+  const [cryptoReason, setCryptoReason] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [signedResult, setSignedResult] = useState<any | null>(null);
 
@@ -55,8 +55,12 @@ export default function SignPage() {
     setIsProcessing(true);
 
     try {
+      const signer = commonName.trim() || 'Authorized Signer';
+      const org = organization.trim() || 'Organization';
+      const reason = cryptoReason.trim() || 'Cryptographic document authorization & integrity sealing';
+
       // 1. Generate local RSA 2048-bit certificate
-      const cert = generateSelfSignedCertificate(commonName, organization, country);
+      const cert = generateSelfSignedCertificate(signer, org, country);
 
       // 2. Compute SHA-256 hash and sign
       const result = await applyCryptographicSignature(
@@ -64,8 +68,8 @@ export default function SignPage() {
         cert.privateKeyPem,
         cert.certificatePem,
         {
-          signerName: commonName,
-          reason: cryptoReason,
+          signerName: signer,
+          reason,
         }
       );
 
@@ -85,6 +89,9 @@ export default function SignPage() {
     setIsProcessing(true);
 
     try {
+      const signer = typedName.trim() || 'Authorized Signer';
+      const reason = signerReason.trim() || 'Approved and verified';
+
       // Create cursive signature image on canvas
       const canvas = document.createElement('canvas');
       canvas.width = 400;
@@ -95,7 +102,7 @@ export default function SignPage() {
         ctx.fillStyle = '#0f172a';
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
-        ctx.fillText(typedName, 200, 60);
+        ctx.fillText(signer, 200, 60);
       }
       const dataUrl = canvas.toDataURL('image/png');
 
@@ -108,9 +115,9 @@ export default function SignPage() {
         height: 60,
         dataUrl,
         type: 'typed',
-        signerName: typedName,
+        signerName: signer,
         timestamp: new Date().toLocaleDateString(),
-        reason: signerReason,
+        reason,
       });
 
       downloadUint8Array(updated, `signed_${fileName}`);
@@ -216,7 +223,8 @@ export default function SignPage() {
                       type="text"
                       value={commonName}
                       onChange={(e) => setCommonName(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      placeholder="e.g. John Doe, Director"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                     />
                   </div>
                   <div className="col-span-2 sm:col-span-1">
@@ -227,7 +235,8 @@ export default function SignPage() {
                       type="text"
                       value={organization}
                       onChange={(e) => setOrganization(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      placeholder="e.g. Organization or Company"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                     />
                   </div>
                   <div className="col-span-2">
@@ -238,7 +247,8 @@ export default function SignPage() {
                       type="text"
                       value={cryptoReason}
                       onChange={(e) => setCryptoReason(e.target.value)}
-                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                      placeholder="e.g. Cryptographic document authorization & integrity sealing"
+                      className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                     />
                   </div>
 
@@ -308,7 +318,8 @@ export default function SignPage() {
                     type="text"
                     value={typedName}
                     onChange={(e) => setTypedName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    placeholder="Enter your full name"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                   />
                 </div>
                 <div className="col-span-2 sm:col-span-1">
@@ -319,7 +330,8 @@ export default function SignPage() {
                     type="text"
                     value={signerReason}
                     onChange={(e) => setSignerReason(e.target.value)}
-                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                    placeholder="e.g. Approved and verified"
+                    className="w-full px-3 py-2 rounded-md border border-border bg-secondary/40 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary placeholder:text-muted-foreground/50"
                   />
                 </div>
               </div>

@@ -30,27 +30,11 @@ import { createDocxFile, convertDocToPdf } from '@/lib/office/word';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 
 export default function WordProcessorPage() {
-  const [docTitle, setDocTitle] = useState('Executive_Document');
-  const [content, setContent] = useState(`## Executive Strategy Proposal
-Date: October 10, 2026
-Author: Folix Office Suite
+  const [docTitle, setDocTitle] = useState('Untitled_Document');
+  const [content, setContent] = useState('');
 
-### 1. Executive Summary
-This document provides a modern, high-fidelity word processing environment engineered for precision letter typography and zero-distortion export. All formatting, kerning, line spacing, and paragraph margins are processed directly on your device with complete privacy.
-
-### 2. Core Objectives
-- Real-time rich text composition with structured headings, lists, and tables.
-- Bi-directional conversion between Microsoft Word (.docx), PDF, and Markdown.
-- Strict typography preservation ensuring no letter collisions or line overlaps.
-- Complete client-side security with zero cloud tracking.
-
-### 3. Key Deliverables
-- Fully formatted business proposals, letters, and contracts.
-- Native OpenXML document creation matching Microsoft Office standards.
-- Instant high-resolution vector PDF export.`);
-
-  const [wordCount, setWordCount] = useState(115);
-  const [charCount, setCharCount] = useState(820);
+  const [wordCount, setWordCount] = useState(0);
+  const [charCount, setCharCount] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [isExporting, setIsExporting] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -135,11 +119,30 @@ This document provides a modern, high-fidelity word processing environment engin
     if (!file) return;
 
     setDocTitle(file.name.replace(/\.[^/.]+$/, ''));
-    if (file.name.endsWith('.txt') || file.name.endsWith('.md')) {
-      const text = await file.text();
-      updateStats(text);
-    } else {
-      // For binary or other formats, read text stream or preview
+    try {
+      if (file.name.endsWith('.docx')) {
+        const JSZip = (await import('jszip')).default;
+        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const docXml = await zip.file('word/document.xml')?.async('text');
+        if (docXml) {
+          const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
+          const textLines = paragraphs.map((p) => {
+            const texts = p.match(/<w:t[\s>][\s\S]*?<\/w:t>/g) || [];
+            return texts.map((t) => t.replace(/<[^>]+>/g, '')).join('');
+          }).filter((line) => line.trim().length > 0);
+          updateStats(textLines.join('\n\n'));
+        } else {
+          const text = await file.text();
+          updateStats(text);
+        }
+      } else {
+        const text = await file.text();
+        updateStats(text);
+      }
+      setStatusNotice(`Imported ${file.name} successfully`);
+      setTimeout(() => setStatusNotice(null), 3000);
+    } catch (err: any) {
+      console.error('Error importing document:', err);
       const text = await file.text();
       updateStats(text);
     }

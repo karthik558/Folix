@@ -59,8 +59,12 @@ export function EditorToolbar({
     isSaving,
   } = usePdfStore();
 
-  const [docName, setDocName] = useState(fileName || 'Business_Proposal.pdf');
+  const [docName, setDocName] = useState(fileName || 'Untitled_Document.pdf');
   const [isEditingName, setIsEditingName] = useState(false);
+
+  React.useEffect(() => {
+    if (fileName) setDocName(fileName);
+  }, [fileName]);
 
   const tools: { id: EditorTool; label: string; icon: React.ElementType }[] = [
     { id: 'select', label: 'Select', icon: MousePointer },

@@ -237,12 +237,12 @@ export default function HomePage() {
               <div className="absolute top-0 right-10 w-52 h-40 rounded-xl bg-card border border-border shadow-lg p-3.5 flex flex-col justify-between transform -rotate-3 transition-transform group-hover:-rotate-1">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[9px] font-bold tracking-widest text-primary uppercase">AURORA TECH</span>
+                    <span className="text-[9px] font-bold tracking-widest text-primary uppercase">FOLIX STUDIO</span>
                     <div className="w-2 h-2 rounded-full bg-primary/40" />
                   </div>
                   <div className="pt-1">
-                    <div className="text-[12px] font-bold text-foreground leading-tight">Business Proposal</div>
-                    <div className="text-[8px] text-muted-foreground mt-0.5">Strategic Collaboration 2026</div>
+                    <div className="text-[12px] font-bold text-foreground leading-tight">Document Studio</div>
+                    <div className="text-[8px] text-muted-foreground mt-0.5">Private Client-Side Processing</div>
                   </div>
                   <div className="space-y-1 pt-1.5 opacity-60">
                     <div className="h-1 bg-muted-foreground/30 rounded w-full" />
@@ -251,8 +251,8 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-border/60 text-[8px] text-muted-foreground">
-                  <span>Client Name</span>
-                  <span className="font-mono text-primary font-bold">Page 1 of 12</span>
+                  <span>Protected Document</span>
+                  <span className="font-mono text-primary font-bold">100% Private</span>
                 </div>
               </div>
             </div>

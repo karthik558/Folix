@@ -18,45 +18,10 @@ interface RecentFilesState {
   clearFiles: () => void;
 }
 
-const DEFAULT_RECENT_FILES: RecentFileItem[] = [
-  {
-    id: 'rf-sample-1',
-    name: 'Business_Proposal.pdf',
-    size: 2.4 * 1024 * 1024,
-    modified: '2 minutes ago',
-    pageCount: 12,
-    isStarred: true,
-  },
-  {
-    id: 'rf-sample-2',
-    name: 'Project_Report.pdf',
-    size: 1.8 * 1024 * 1024,
-    modified: '1 hour ago',
-    pageCount: 8,
-    isStarred: false,
-  },
-  {
-    id: 'rf-sample-3',
-    name: 'Invoice_2024.pdf',
-    size: 1.2 * 1024 * 1024,
-    modified: '3 hours ago',
-    pageCount: 3,
-    isStarred: false,
-  },
-  {
-    id: 'rf-sample-4',
-    name: 'Contract.pdf',
-    size: 1.6 * 1024 * 1024,
-    modified: '1 day ago',
-    pageCount: 10,
-    isStarred: false,
-  },
-];
-
 export const useRecentFilesStore = create<RecentFilesState>()(
   persist(
     (set) => ({
-      files: DEFAULT_RECENT_FILES,
+      files: [],
 
       addFile: (fileData) => {
         set((state) => {
