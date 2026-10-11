@@ -253,11 +253,11 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   effectiveCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    ? 'bg-[#F9823F] text-white font-medium shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
-                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-white' : 'text-muted-foreground')} />
                 {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
@@ -290,11 +290,11 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   effectiveCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    ? 'bg-[#F9823F] text-white font-medium shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
-                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-white' : 'text-muted-foreground')} />
                 {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
@@ -327,16 +327,23 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
                     ? 'justify-center w-10 h-9 mx-auto'
                     : 'justify-between px-2.5 py-1.5',
                   isActive
-                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    ? 'bg-[#F9823F] text-white font-medium shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <div className="flex items-center gap-2.5 truncate">
-                  <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                  <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-white' : 'text-muted-foreground')} />
                   {!effectiveCollapsed && <span className="truncate">{item.name}</span>}
                 </div>
                 {!effectiveCollapsed && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-secondary/80 text-muted-foreground font-mono font-medium border border-border/50">
+                  <span
+                    className={cn(
+                      'text-[10px] px-1.5 py-0.5 rounded font-mono font-medium',
+                      isActive
+                        ? 'bg-white/20 text-white'
+                        : 'bg-secondary/80 text-muted-foreground border border-border/50'
+                    )}
+                  >
                     {item.badge}
                   </span>
                 )}

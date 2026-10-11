@@ -14,7 +14,7 @@ import { createBlankPdf } from '@/lib/pdf/core';
 import { applyAnnotationsToPdf, addWatermark } from '@/lib/pdf/annotations';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { duplicatePages, deletePages, insertBlankPages } from '@/lib/pdf/organize';
-import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
+import { fileToUint8Array, downloadUint8Array, base64ToUint8Array } from '@/lib/utils';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 
 export default function EditorPage() {
@@ -36,7 +36,30 @@ export default function EditorPage() {
 
   useEffect(() => {
     document.title = 'Folix | PDF Editor';
-  }, []);
+
+    // Check if a generated PDF was opened from Convert / Text to PDF or another window
+    try {
+      const staged = sessionStorage.getItem('folix_open_document') || localStorage.getItem('folix_open_document');
+      if (staged) {
+        sessionStorage.removeItem('folix_open_document');
+        localStorage.removeItem('folix_open_document');
+        const parsed = JSON.parse(staged);
+        if (parsed.bytes && parsed.name) {
+          const bytes = base64ToUint8Array(parsed.bytes);
+          loadDocument(bytes, parsed.name);
+          addFile({
+            name: parsed.name,
+            size: bytes.byteLength,
+            modified: 'Just now',
+            pageCount: 1,
+            isStarred: false,
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to auto-load staged document in editor:', err);
+    }
+  }, [loadDocument, addFile]);
 
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;

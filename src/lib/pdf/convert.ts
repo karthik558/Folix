@@ -63,12 +63,16 @@ export async function imagesToPdf(
 
 export async function textToPdf(
   textContent: string,
-  options: { title?: string; fontSize?: number } = {}
+  options: { title?: string; fontSize?: number; includeTitleHeader?: boolean } = {}
 ): Promise<Uint8Array> {
-  const { title = 'Document', fontSize = 11 } = options;
+  const { title, fontSize = 11, includeTitleHeader = false } = options;
   const pdfDoc = await PDFDocument.create();
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  if (title && title.trim()) {
+    pdfDoc.setTitle(sanitizeTextForPdf(title.trim(), fontBold));
+  }
 
   const [pageWidth, pageHeight] = PageSizes.A4;
   const margin = 50;
@@ -78,8 +82,8 @@ export async function textToPdf(
   let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
   let currentY = pageHeight - margin;
 
-  // Title (only if explicitly provided and not placeholder)
-  if (title && title.trim() && title !== 'Document') {
+  // Visual Title Header (only if explicitly requested via includeTitleHeader: true)
+  if (includeTitleHeader && title && title.trim() && title !== 'Document') {
     const cleanTitle = sanitizeTextForPdf(title.trim(), fontBold);
     currentPage.drawText(cleanTitle, {
       x: margin,

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Image as ImageIcon,
   FileText,
@@ -22,6 +22,7 @@ import {
   Plus,
   ArrowUpDown,
   GripVertical,
+  ExternalLink,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { imagesToPdf, textToPdf, csvToPdf } from '@/lib/pdf/convert';
@@ -30,7 +31,7 @@ import { getPdfMetadata } from '@/lib/pdf/core';
 import { createDocxFile, convertDocToPdf, convertPdfToDocx } from '@/lib/office/word';
 import { convertSlidesToPdf } from '@/lib/office/slides';
 import { importFromXlsx, exportToXlsx, convertSheetToPdfReport, toCellRef } from '@/lib/office/sheets';
-import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
+import { fileToUint8Array, downloadUint8Array, downloadBlob, uint8ArrayToBase64 } from '@/lib/utils';
 import JSZip from 'jszip';
 
 export type ConvertMode =
@@ -64,6 +65,7 @@ function resolveMode(param: string | null): ConvertMode {
 
 function ConvertContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const rawParam =
     searchParams.get('mode') || searchParams.get('tab') || searchParams.get('tool');
   const initialMode = resolveMode(rawParam);
@@ -370,15 +372,46 @@ function ConvertContent() {
 
   // 7. Text to PDF
   const handleConvertTextToPdf = async () => {
+    if (!textInput.trim()) return;
     setIsProcessing(true);
     try {
-      const pdfBytes = await textToPdf(textInput, { title: docTitle });
-      downloadUint8Array(pdfBytes, `${docTitle.toLowerCase().replace(/\s+/g, '_')}.pdf`);
+      const cleanDocTitle = docTitle.trim() || 'Untitled_Document';
+      const pdfBytes = await textToPdf(textInput, { title: cleanDocTitle, includeTitleHeader: false });
+      downloadUint8Array(pdfBytes, `${cleanDocTitle.toLowerCase().replace(/\s+/g, '_')}.pdf`);
     } catch (err) {
       console.error(err);
       alert('Error generating PDF from text');
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleOpenTextPdfInEditor = async () => {
+    if (!textInput.trim()) return;
+    setIsProcessing(true);
+    setProgressText('Generating clean PDF & opening editor...');
+    try {
+      const cleanDocTitle = docTitle.trim() || 'Untitled_Document';
+      const filename = `${cleanDocTitle.toLowerCase().replace(/\s+/g, '_')}.pdf`;
+      const pdfBytes = await textToPdf(textInput, { title: cleanDocTitle, includeTitleHeader: false });
+      const base64 = uint8ArrayToBase64(pdfBytes);
+      const payload = JSON.stringify({ bytes: base64, name: filename });
+      try {
+        sessionStorage.setItem('folix_open_document', payload);
+        localStorage.setItem('folix_open_document', payload);
+      } catch (storageErr) {
+        console.warn('Storage quota issue:', storageErr);
+      }
+      const newWin = window.open('/editor', '_blank');
+      if (!newWin || newWin.closed || typeof newWin.closed === 'undefined') {
+        router.push('/editor');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Error opening PDF in editor');
+    } finally {
+      setIsProcessing(false);
+      setProgressText('');
     }
   };
 
@@ -886,11 +919,12 @@ function ConvertContent() {
         {mode === 'text-to-pdf' && (
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">Document Title:</label>
+              <label className="text-xs font-semibold text-foreground">Document / File Name:</label>
               <input
                 type="text"
                 value={docTitle}
                 onChange={(e) => setDocTitle(e.target.value)}
+                placeholder="e.g. My_Document"
                 className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
             </div>
@@ -901,19 +935,30 @@ function ConvertContent() {
                 rows={10}
                 value={textInput}
                 onChange={(e) => setTextInput(e.target.value)}
-                placeholder="Type or paste your text content here. It will automatically flow into structured PDF pages with Helvetica typography..."
+                placeholder="Type or paste your text content here. It will automatically flow cleanly into structured PDF pages with Helvetica typography..."
                 className="w-full p-3 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
             </div>
 
-            <button
-              onClick={handleConvertTextToPdf}
-              disabled={isProcessing || !textInput.trim()}
-              className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" />
-              <span>Generate Clean PDF Document</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                onClick={handleConvertTextToPdf}
+                disabled={isProcessing || !textInput.trim()}
+                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Generate & Download PDF</span>
+              </button>
+
+              <button
+                onClick={handleOpenTextPdfInEditor}
+                disabled={isProcessing || !textInput.trim()}
+                className="px-4 py-2 rounded-md bg-secondary hover:bg-secondary/80 text-foreground border border-border text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <ExternalLink className="w-4 h-4 text-primary" />
+                <span>Open & Edit in Editor (New Window)</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
