@@ -229,4 +229,41 @@ describe('Folix Office Suite Engines', () => {
     // Verifying underline border exists for section header
     expect(docXml).toContain('<w:bottom w:val="single"');
   });
+
+  it('11. Converts complex tabular and form PDF into native Word tables with borders and shading', async () => {
+    const pdfDoc = await PDFDocument.create();
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const page = pdfDoc.addPage([595, 842]);
+
+    page.drawText('CLAIM FORM', { x: 220, y: 800, size: 14, font: fontBold });
+    // Form fields
+    page.drawText('Name', { x: 50, y: 760, size: 10, font: fontBold });
+    page.drawText('KARTHIK', { x: 140, y: 760, size: 10, font });
+    page.drawText('Date', { x: 300, y: 760, size: 10, font: fontBold });
+    page.drawText('02/12/2025', { x: 420, y: 760, size: 10, font });
+    // Table rows
+    page.drawText('Item Description', { x: 50, y: 700, size: 10, font: fontBold });
+    page.drawText('Qty', { x: 250, y: 700, size: 10, font: fontBold });
+    page.drawText('Amount', { x: 400, y: 700, size: 10, font: fontBold });
+    page.drawText('SIM RECHARGE', { x: 50, y: 670, size: 10, font });
+    page.drawText('1', { x: 250, y: 670, size: 10, font });
+    page.drawText('361', { x: 400, y: 670, size: 10, font });
+
+    const pdfBytes = await pdfDoc.save();
+    const docxBytes = await convertPdfToDocx(pdfBytes);
+    expect(docxBytes).toBeInstanceOf(Uint8Array);
+
+    const zip = await JSZip.loadAsync(docxBytes);
+    const docXml = await zip.file('word/document.xml')!.async('text');
+
+    // Verifying native Word table grid was generated
+    expect(docXml).toContain('<w:tbl>');
+    expect(docXml).toContain('<w:tblGrid>');
+    expect(docXml).toContain('<w:gridCol');
+    expect(docXml).toContain('SIM RECHARGE');
+    expect(docXml).toContain('361');
+    expect(docXml).toContain('KARTHIK');
+    expect(docXml).toContain('02/12/2025');
+  });
 });

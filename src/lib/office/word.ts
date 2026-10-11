@@ -164,10 +164,99 @@ export async function createDocxFile(
   return await zip.generateAsync({ type: 'uint8array' });
 }
 
+function fixSpacedText(s: string): string {
+  // Normalize tracked typography e.g. "B a n g a r a m" or "T R A V E L L I N G"
+  return s
+    .split(/\s{2,}/)
+    .map((chunk) => {
+      const words = chunk.split(' ');
+      if (
+        words.length >= 2 &&
+        words.every((w) => w.length === 1 || !/^[A-Za-z0-9]/.test(w))
+      ) {
+        return words.join('');
+      }
+      return chunk;
+    })
+    .join(' ');
+}
+
+function clusterCoordinates(coords: number[], threshold = 25): number[] {
+  if (coords.length === 0) return [];
+  const sorted = [...coords].sort((a, b) => a - b);
+  const clusters: number[][] = [[sorted[0]]];
+  for (let i = 1; i < sorted.length; i++) {
+    const val = sorted[i];
+    const lastCluster = clusters[clusters.length - 1];
+    const avg = lastCluster.reduce((a, b) => a + b, 0) / lastCluster.length;
+    if (Math.abs(val - avg) <= threshold) {
+      lastCluster.push(val);
+    } else {
+      clusters.push([val]);
+    }
+  }
+  return clusters.map((c) =>
+    Math.round(c.reduce((a, b) => a + b, 0) / c.length)
+  );
+}
+
+function rgbaToPngBytes(
+  width: number,
+  height: number,
+  data: Uint8Array | Uint8ClampedArray
+): Uint8Array | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const imgData = ctx.createImageData(width, height);
+    if (data.length === width * height * 4) {
+      imgData.data.set(data);
+    } else if (data.length === width * height * 3) {
+      for (let i = 0, j = 0; i < data.length; i += 3, j += 4) {
+        imgData.data[j] = data[i];
+        imgData.data[j + 1] = data[i + 1];
+        imgData.data[j + 2] = data[i + 2];
+        imgData.data[j + 3] = 255;
+      }
+    } else {
+      return null;
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    const dataUrl = canvas.toDataURL('image/png');
+    const base64 = dataUrl.split(',')[1];
+    if (!base64) return null;
+
+    const binStr = atob(base64);
+    const bytes = new Uint8Array(binStr.length);
+    for (let i = 0; i < binStr.length; i++) {
+      bytes[i] = binStr.charCodeAt(i);
+    }
+    return bytes;
+  } catch (_) {
+    return null;
+  }
+}
+
+interface ExtractedImageObj {
+  id: string;
+  rId: string;
+  bytes: Uint8Array;
+  widthPt: number;
+  heightPt: number;
+  x: number;
+  y: number;
+}
+
 /**
  * Converts a PDF document into a high-fidelity Microsoft Word (.docx) file.
- * Preserves exact text layout, section headings with dividers, right-aligned dates/roles,
- * bullet lists with hanging indents, and multi-page integrity without adding synthetic titles.
+ * Preserves exact tables, form fields, borders, background shading, section headings,
+ * right-aligned dates/roles, bullet lists, typography, and embedded signatures/images.
  */
 export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array> {
   const pdfjs = await getPdfjs();
@@ -187,8 +276,11 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   });
 
   const pdfDoc = await loadingTask.promise;
-
   let bodyXml = '';
+  const embeddedImages: ExtractedImageObj[] = [];
+  let imageCounter = 0;
+  let firstPageWidthTwips = 11909; // A4 default
+  let firstPageHeightTwips = 16834;
 
   try {
     const pageCount = pdfDoc.numPages;
@@ -196,18 +288,70 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
     for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
       const textContent = await page.getTextContent();
+      const pageWidthPt = page.view[2] || 595.28;
+      const pageHeightPt = page.view[3] || 841.89;
+      const pageWidthTwips = Math.round(pageWidthPt * 20);
+      const pageHeightTwips = Math.round(pageHeightPt * 20);
+      if (pageNum === 1) {
+        firstPageWidthTwips = pageWidthTwips;
+        firstPageHeightTwips = pageHeightTwips;
+      }
+      const marginTwips = 720; // 0.5 inch margins
+      const contentWidthTwips = pageWidthTwips - marginTwips * 2;
 
-      interface TextItemObj {
+      // 1. Extract embedded images / signatures if available
+      try {
+        const ops = await page.getOperatorList();
+        let currentTransform = [1, 0, 0, 1, 0, 0];
+        for (let i = 0; i < ops.fnArray.length; i++) {
+          const fn = ops.fnArray[i];
+          if (fn === pdfjs.OPS.transform) {
+            currentTransform = ops.argsArray[i];
+          } else if (fn === pdfjs.OPS.paintImageXObject) {
+            const imgName = ops.argsArray[i][0];
+            const imgObj = await new Promise<any>((resolve) => {
+              try {
+                page.objs.get(imgName, (res: any) => resolve(res));
+              } catch (_) {
+                resolve(null);
+              }
+            });
+
+            if (imgObj && imgObj.data && imgObj.width > 20 && imgObj.height > 10) {
+              const pngBytes = rgbaToPngBytes(imgObj.width, imgObj.height, imgObj.data);
+              if (pngBytes) {
+                imageCounter++;
+                const imgW = Math.max(30, Math.min(220, Math.abs(currentTransform[0]) || 120));
+                const imgH = Math.max(15, Math.min(120, Math.abs(currentTransform[3]) || 50));
+                embeddedImages.push({
+                  id: `img_${pageNum}_${imageCounter}`,
+                  rId: `rIdImg${imageCounter}`,
+                  bytes: pngBytes,
+                  widthPt: imgW,
+                  heightPt: imgH,
+                  x: currentTransform[4] || 50,
+                  y: currentTransform[5] || 100,
+                });
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // Image extraction gracefully bypassed if canvas unavailable
+      }
+
+      // 2. Extract and sanitize text items
+      interface RawTextItem {
         str: string;
         x: number;
         y: number;
-        width: number;
+        w: number;
         fontSize: number;
         fontName: string;
         isBold: boolean;
       }
 
-      const rawItems: TextItemObj[] = [];
+      const rawItems: RawTextItem[] = [];
       for (const item of textContent.items) {
         if ('str' in item && typeof (item as any).str === 'string') {
           const str = (item as any).str;
@@ -224,10 +368,10 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
             fontName.includes('b');
 
           rawItems.push({
-            str,
+            str: fixSpacedText(str.trim()),
             x,
             y,
-            width: (item as any).width || 0,
+            w: (item as any).width || 0,
             fontSize,
             fontName,
             isBold,
@@ -237,234 +381,439 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
 
       if (rawItems.length === 0) {
         if (pageNum < pageCount) {
-          bodyXml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+          bodyXml += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
         }
         continue;
       }
 
-      // Sort items: Y descending (top of page first), then X ascending (left to right)
+      // 3. Sort items top-to-bottom (Y descending), left-to-right (X ascending)
       rawItems.sort((a, b) => {
         const yDiff = b.y - a.y;
-        if (Math.abs(yDiff) > 3) return yDiff;
+        if (Math.abs(yDiff) > 4) return yDiff;
         return a.x - b.x;
       });
 
-      // Group into lines by Y coordinate tolerance
-      interface LineGroup {
+      // 4. Group items into lines
+      interface LineObj {
         y: number;
-        fontSize: number;
-        items: TextItemObj[];
+        items: RawTextItem[];
       }
-
-      const lines: LineGroup[] = [];
+      const lines: LineObj[] = [];
       for (const it of rawItems) {
         let placed = false;
-        for (const line of lines) {
-          const tol = Math.max(3, Math.min(line.fontSize, it.fontSize) * 0.4);
-          if (Math.abs(line.y - it.y) <= tol) {
-            line.items.push(it);
-            line.fontSize = Math.max(line.fontSize, it.fontSize);
+        for (const l of lines) {
+          if (Math.abs(l.y - it.y) <= 4) {
+            l.items.push(it);
             placed = true;
             break;
           }
         }
         if (!placed) {
-          lines.push({
-            y: it.y,
-            fontSize: it.fontSize,
-            items: [it],
-          });
+          lines.push({ y: it.y, items: [it] });
+        }
+      }
+      lines.sort((a, b) => b.y - a.y);
+
+      // 5. Segment each line into discrete cells based on horizontal gaps
+      interface CellObj {
+        x: number;
+        text: string;
+        isBold: boolean;
+        fontSize: number;
+        endX: number;
+      }
+      interface ProcessedLine {
+        y: number;
+        cells: CellObj[];
+      }
+
+      const processedLines: ProcessedLine[] = lines.map((line) => {
+        line.items.sort((a, b) => a.x - b.x);
+        const cells: CellObj[] = [];
+        let currentCell: CellObj | null = null;
+
+        for (const it of line.items) {
+          if (!currentCell) {
+            currentCell = {
+              x: it.x,
+              text: it.str,
+              isBold: it.isBold,
+              fontSize: it.fontSize,
+              endX: it.x + it.w,
+            };
+          } else {
+            const gap = it.x - currentCell.endX;
+            // Merge into same cell if items are adjacent
+            if (gap < 20) {
+              currentCell.text += ' ' + it.str;
+              currentCell.endX = it.x + it.w;
+              currentCell.isBold = currentCell.isBold || it.isBold;
+            } else {
+              cells.push(currentCell);
+              currentCell = {
+                x: it.x,
+                text: it.str,
+                isBold: it.isBold,
+                fontSize: it.fontSize,
+                endX: it.x + it.w,
+              };
+            }
+          }
+        }
+        if (currentCell) cells.push(currentCell);
+        return { y: line.y, cells };
+      });
+
+      // 6. Partition lines into semantic blocks (Table Grids vs. Paragraphs)
+      interface BlockObj {
+        type: 'table' | 'paragraph';
+        lines: ProcessedLine[];
+      }
+      const blocks: BlockObj[] = [];
+      let currentTableLines: ProcessedLine[] = [];
+
+      const isTableLine = (
+        l: ProcessedLine,
+        idx: number,
+        all: ProcessedLine[]
+      ): boolean => {
+        if (l.cells.length >= 2) {
+          // If line has exactly 2 cells, but cell 2 is far right (>350) and neither neighbor is multi-cell,
+          // treat as a 2-part resume line with right-aligned tab instead of a table
+          if (l.cells.length === 2 && l.cells[1].x > 350) {
+            const prev = all[idx - 1];
+            const next = all[idx + 1];
+            const prevMulti = prev && prev.cells.length >= 2;
+            const nextMulti = next && next.cells.length >= 2;
+            if (!prevMulti && !nextMulti) {
+              return false;
+            }
+          }
+          return true;
+        }
+
+        if (l.cells.length === 1) {
+          const text = l.cells[0].text.toUpperCase();
+          const tableKeywords = [
+            'TRAVEL',
+            'EXPENSE',
+            'INCIDENTAL EXPENSE',
+            'TOTAL AMOUNT',
+            'ADVANCE',
+            'BALANCE',
+            'CLAIM FORM',
+          ];
+          if (tableKeywords.some((k) => text.includes(k))) {
+            return true;
+          }
+          const prev = all[idx - 1];
+          const next = all[idx + 1];
+          if (prev && prev.cells.length >= 2 && next && next.cells.length >= 2) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      for (let li = 0; li < processedLines.length; li++) {
+        const line = processedLines[li];
+        if (isTableLine(line, li, processedLines)) {
+          currentTableLines.push(line);
+        } else {
+          if (currentTableLines.length > 0) {
+            blocks.push({ type: 'table', lines: currentTableLines });
+            currentTableLines = [];
+          }
+          blocks.push({ type: 'paragraph', lines: [line] });
+        }
+      }
+      if (currentTableLines.length > 0) {
+        blocks.push({ type: 'table', lines: currentTableLines });
+      }
+
+      // 7. Render blocks to OpenXML
+      for (const block of blocks) {
+        if (block.type === 'table') {
+          // Compute unified column anchors across all lines in this table block
+          const allX: number[] = [];
+          for (const l of block.lines) {
+            for (const c of l.cells) {
+              allX.push(c.x);
+            }
+          }
+          const colAnchors = clusterCoordinates(allX, 28);
+          const numCols = Math.max(1, colAnchors.length);
+
+          const colWidthsTwips: number[] = [];
+          for (let c = 0; c < numCols; c++) {
+            const nextX = colAnchors[c + 1] || pageWidthPt - 40;
+            const currX = colAnchors[c];
+            colWidthsTwips.push(Math.max(800, Math.round((nextX - currX) * 20)));
+          }
+          const sumColWidths = colWidthsTwips.reduce((a, b) => a + b, 0);
+          const finalColWidths = colWidthsTwips.map((w) =>
+            Math.round((w / sumColWidths) * contentWidthTwips)
+          );
+
+          bodyXml += `<w:tbl>
+            <w:tblPr>
+              <w:tblW w:w="${contentWidthTwips}" w:type="dxa"/>
+              <w:tblLayout w:type="fixed"/>
+              <w:tblBorders>
+                <w:top w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
+                <w:left w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
+                <w:bottom w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
+                <w:right w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
+                <w:insideH w:val="single" w:sz="4" w:space="0" w:color="D0D0D0"/>
+                <w:insideV w:val="single" w:sz="4" w:space="0" w:color="D0D0D0"/>
+              </w:tblBorders>
+              <w:tblCellMar>
+                <w:top w:w="80" w:type="dxa"/>
+                <w:left w:w="120" w:type="dxa"/>
+                <w:bottom w:w="80" w:type="dxa"/>
+                <w:right w:w="120" w:type="dxa"/>
+              </w:tblCellMar>
+            </w:tblPr>
+            <w:tblGrid>
+              ${finalColWidths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}
+            </w:tblGrid>`;
+
+          for (const l of block.lines) {
+            // Full-width shaded section header row
+            if (l.cells.length === 1 && numCols > 1) {
+              const cell = l.cells[0];
+              bodyXml += `<w:tr>
+                <w:trPr><w:cantSplit/></w:trPr>
+                <w:tc>
+                  <w:tcPr>
+                    <w:gridSpan w:val="${numCols}"/>
+                    <w:shd w:val="clear" w:color="auto" w:fill="E5E7EB"/>
+                    <w:tcBorders>
+                      <w:top w:val="single" w:sz="6" w:color="999999"/>
+                      <w:bottom w:val="single" w:sz="6" w:color="999999"/>
+                    </w:tcBorders>
+                  </w:tcPr>
+                  <w:p>
+                    <w:pPr>
+                      <w:spacing w:before="60" w:after="60"/>
+                      ${cell.text.includes('CLAIM FORM') ? '<w:jc w:val="center"/>' : ''}
+                    </w:pPr>
+                    <w:r>
+                      <w:rPr>
+                        <w:b/>
+                        <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
+                        <w:color w:val="111827"/>
+                      </w:rPr>
+                      <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
+                    </w:r>
+                  </w:p>
+                </w:tc>
+              </w:tr>`;
+              continue;
+            }
+
+            // Multi-column row: match cells to closest column anchor
+            const rowCells: (CellObj | null)[] = new Array(numCols).fill(null);
+            for (const c of l.cells) {
+              let closestCol = 0;
+              let minDist = Infinity;
+              for (let ci = 0; ci < numCols; ci++) {
+                const dist = Math.abs(c.x - colAnchors[ci]);
+                if (dist < minDist) {
+                  minDist = dist;
+                  closestCol = ci;
+                }
+              }
+              if (rowCells[closestCol]) {
+                rowCells[closestCol]!.text += ' ' + c.text;
+              } else {
+                rowCells[closestCol] = c;
+              }
+            }
+
+            bodyXml += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
+            for (let ci = 0; ci < numCols; ci++) {
+              const c = rowCells[ci];
+              const colWidth = finalColWidths[ci];
+              const isNumber = c && /^\$?\d+(\.\d+)?%?$/.test(c.text.trim());
+              const align = isNumber ? 'right' : 'left';
+
+              bodyXml += `<w:tc>
+                <w:tcPr>
+                  <w:tcW w:w="${colWidth}" w:type="dxa"/>
+                </w:tcPr>
+                <w:p>
+                  <w:pPr>
+                    <w:jc w:val="${align}"/>
+                    <w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>
+                  </w:pPr>
+                  ${
+                    c
+                      ? `<w:r>
+                    <w:rPr>
+                      ${c.isBold ? '<w:b/>' : ''}
+                      <w:sz w:val="${Math.round(c.fontSize * 2)}"/>
+                      <w:color w:val="111827"/>
+                    </w:rPr>
+                    <w:t xml:space="preserve">${escapeXml(c.text)}</w:t>
+                  </w:r>`
+                      : ''
+                  }
+                </w:p>
+              </w:tc>`;
+            }
+            bodyXml += '</w:tr>';
+          }
+
+          bodyXml += '</w:tbl><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr></w:p>';
+        } else {
+          // Standard Paragraph or Heading Block
+          const l = block.lines[0];
+
+          // 2-part resume line (Role on left, Date on right)
+          if (l.cells.length === 2 && l.cells[1].x > 350) {
+            const leftCell = l.cells[0];
+            const rightCell = l.cells[1];
+            bodyXml += `<w:p>
+              <w:pPr>
+                <w:tabs><w:tab w:val="right" w:pos="${contentWidthTwips}"/></w:tabs>
+                <w:spacing w:before="60" w:after="30" w:line="240" w:lineRule="auto"/>
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  ${leftCell.isBold ? '<w:b/>' : ''}
+                  <w:sz w:val="${Math.round(leftCell.fontSize * 2)}"/>
+                  <w:color w:val="111827"/>
+                </w:rPr>
+                <w:t xml:space="preserve">${escapeXml(leftCell.text)}</w:t>
+              </w:r>
+              <w:r><w:tab/></w:r>
+              <w:r>
+                <w:rPr>
+                  ${rightCell.isBold ? '<w:b/>' : ''}
+                  <w:sz w:val="${Math.round(rightCell.fontSize * 2)}"/>
+                  <w:color w:val="4B5563"/>
+                </w:rPr>
+                <w:t xml:space="preserve">${escapeXml(rightCell.text)}</w:t>
+              </w:r>
+            </w:p>`;
+            continue;
+          }
+
+          const cell = l.cells[0];
+          if (!cell || !cell.text.trim()) continue;
+
+          const isHeading1 = cell.fontSize >= 15;
+          const isBullet = /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/.test(cell.text);
+          const isSectionHeader =
+            /^[A-Z0-9\s&|—–\-/]{4,}$/.test(cell.text) &&
+            cell.text.length < 50 &&
+            (cell.fontSize >= 10 || cell.isBold);
+
+          if (isHeading1) {
+            bodyXml += `<w:p>
+              <w:pPr>
+                <w:spacing w:before="120" w:after="60" w:line="260" w:lineRule="auto"/>
+                ${cell.text.includes('CLAIM FORM') ? '<w:jc w:val="center"/>' : ''}
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  <w:b/>
+                  <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
+                  <w:color w:val="111827"/>
+                </w:rPr>
+                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
+              </w:r>
+            </w:p>`;
+          } else if (isSectionHeader) {
+            bodyXml += `<w:p>
+              <w:pPr>
+                <w:spacing w:before="140" w:after="60"/>
+                <w:pBdr>
+                  <w:bottom w:val="single" w:sz="6" w:space="1" w:color="333333"/>
+                </w:pBdr>
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  <w:b/>
+                  <w:sz w:val="${Math.max(22, Math.round(cell.fontSize * 2))}"/>
+                  <w:color w:val="111827"/>
+                </w:rPr>
+                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
+              </w:r>
+            </w:p>`;
+          } else if (isBullet) {
+            const content = cell.text.replace(
+              /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/,
+              ''
+            );
+            bodyXml += `<w:p>
+              <w:pPr>
+                <w:ind w:left="360" w:hanging="240"/>
+                <w:spacing w:before="24" w:after="36" w:line="240" w:lineRule="auto"/>
+              </w:pPr>
+              <w:r><w:rPr><w:sz w:val="${Math.round(cell.fontSize * 2)}"/><w:color w:val="1F2937"/></w:rPr><w:t>•</w:t></w:r>
+              <w:r><w:tab/></w:r>
+              <w:r><w:rPr><w:sz w:val="${Math.round(cell.fontSize * 2)}"/><w:color w:val="1F2937"/></w:rPr><w:t xml:space="preserve">${escapeXml(content)}</w:t></w:r>
+            </w:p>`;
+          } else {
+            bodyXml += `<w:p>
+              <w:pPr>
+                <w:spacing w:before="30" w:after="30" w:line="240" w:lineRule="auto"/>
+              </w:pPr>
+              <w:r>
+                <w:rPr>
+                  ${cell.isBold ? '<w:b/>' : ''}
+                  <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
+                  <w:color w:val="1F2937"/>
+                </w:rPr>
+                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
+              </w:r>
+            </w:p>`;
+          }
         }
       }
 
-      // Re-sort lines from top to bottom
-      lines.sort((a, b) => b.y - a.y);
-
-      for (let li = 0; li < lines.length; li++) {
-        const line = lines[li];
-        line.items.sort((a, b) => a.x - b.x);
-
-        // Check if line has a two-part split (e.g. left role/company and right date/location)
-        let splitIdx = -1;
-        for (let j = 0; j < line.items.length - 1; j++) {
-          const curr = line.items[j];
-          const next = line.items[j + 1];
-          const gap = next.x - (curr.x + curr.width);
-          if ((gap > 45 || next.x - curr.x > 80) && next.x > 300) {
-            splitIdx = j + 1;
-            break;
-          }
+      // 8. Append page images / signatures if extracted
+      const pageImages = embeddedImages.filter((img) => img.id.startsWith(`img_${pageNum}_`));
+      if (pageImages.length > 0) {
+        bodyXml += '<w:p><w:pPr><w:spacing w:before="100" w:after="60"/></w:pPr>';
+        for (const img of pageImages) {
+          const cx = Math.round(img.widthPt * 12700);
+          const cy = Math.round(img.heightPt * 12700);
+          bodyXml += `<w:r>
+            <w:drawing>
+              <wp:inline distT="0" distB="0" distL="0" distR="0">
+                <wp:extent cx="${cx}" cy="${cy}"/>
+                <wp:docPr id="${img.rId.replace('rIdImg', '')}" name="Image"/>
+                <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                    <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+                      <pic:nvPicPr>
+                        <pic:cNvPr id="${img.rId.replace('rIdImg', '')}" name="Image"/>
+                        <pic:cNvPicPr/>
+                      </pic:nvPicPr>
+                      <pic:blipFill>
+                        <a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${img.rId}"/>
+                        <a:stretch><a:fillRect/></a:stretch>
+                      </pic:blipFill>
+                      <pic:spPr>
+                        <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
+                        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+                      </pic:spPr>
+                    </pic:pic>
+                  </a:graphicData>
+                </a:graphic>
+              </wp:inline>
+            </w:drawing>
+          </w:r>`;
         }
-
-        if (splitIdx > 0) {
-          const leftItems = line.items.slice(0, splitIdx);
-          const rightItems = line.items.slice(splitIdx);
-
-          const leftText = leftItems.map((i) => i.str).join(' ').trim();
-          const rightText = rightItems.map((i) => i.str).join(' ').trim();
-          const leftFontSize = Math.max(...leftItems.map((i) => i.fontSize));
-          const rightFontSize = Math.max(...rightItems.map((i) => i.fontSize));
-          const isLeftBold = leftItems.some((i) => i.isBold);
-          const isRightBold = rightItems.some((i) => i.isBold);
-
-          bodyXml += `<w:p>
-            <w:pPr>
-              <w:tabs><w:tab w:val="right" w:pos="9360"/></w:tabs>
-              <w:spacing w:before="60" w:after="30" w:line="240" w:lineRule="auto"/>
-            </w:pPr>
-            <w:r>
-              <w:rPr>
-                ${isLeftBold ? '<w:b/>' : ''}
-                <w:sz w:val="${Math.round(leftFontSize * 2)}"/>
-                <w:color w:val="111827"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(leftText)}</w:t>
-            </w:r>
-            <w:r><w:tab/></w:r>
-            <w:r>
-              <w:rPr>
-                ${isRightBold ? '<w:b/>' : ''}
-                <w:sz w:val="${Math.round(rightFontSize * 2)}"/>
-                <w:color w:val="4B5563"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(rightText)}</w:t>
-            </w:r>
-          </w:p>`;
-          continue;
-        }
-
-        // Single continuous line
-        let fullLineText = '';
-        for (let j = 0; j < line.items.length; j++) {
-          const curr = line.items[j];
-          if (j === 0) {
-            fullLineText = curr.str;
-          } else {
-            const prev = line.items[j - 1];
-            const gap = curr.x - (prev.x + prev.width);
-            fullLineText += (gap > 1.5 ? ' ' : '') + curr.str;
-          }
-        }
-        const trimmed = fullLineText.trim();
-        if (!trimmed) continue;
-
-        const isBold = line.items.some((i) => i.isBold);
-        const fontSize = line.fontSize;
-
-        // 1. Main Document Header (Name / Title)
-        if (fontSize >= 15) {
-          bodyXml += `<w:p>
-            <w:pPr>
-              <w:spacing w:before="80" w:after="40" w:line="260" w:lineRule="auto"/>
-            </w:pPr>
-            <w:r>
-              <w:rPr>
-                <w:b/>
-                <w:sz w:val="${Math.round(fontSize * 2)}"/>
-                <w:color w:val="111827"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(trimmed)}</w:t>
-            </w:r>
-          </w:p>`;
-          continue;
-        }
-
-        // 2. Section Heading with clean bottom underline rule
-        const isAllCaps = /^[A-Z0-9\s&|—–\-/]{4,}$/.test(trimmed) && trimmed.length < 50;
-        const sectionKeywords = [
-          'SUMMARY', 'EXPERIENCE', 'SKILLS', 'EDUCATION', 'CERTIFICATIONS',
-          'PROJECTS', 'EMPLOYMENT', 'AWARDS', 'PUBLICATIONS', 'LANGUAGES',
-          'PROFILE', 'ABOUT', 'CONTACT', 'REFERENCES'
-        ];
-        const matchesKeyword = sectionKeywords.some((kw) => trimmed.toUpperCase().includes(kw));
-        const isSectionHeader =
-          (isAllCaps && trimmed.length < 45) ||
-          (matchesKeyword && trimmed.length < 40 && (fontSize >= 10.5 || isBold));
-
-        if (isSectionHeader) {
-          bodyXml += `<w:p>
-            <w:pPr>
-              <w:spacing w:before="160" w:after="70"/>
-              <w:pBdr>
-                <w:bottom w:val="single" w:sz="6" w:space="1" w:color="333333"/>
-              </w:pBdr>
-            </w:pPr>
-            <w:r>
-              <w:rPr>
-                <w:b/>
-                <w:sz w:val="${Math.max(22, Math.round(fontSize * 2))}"/>
-                <w:color w:val="111827"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(trimmed)}</w:t>
-            </w:r>
-          </w:p>`;
-          continue;
-        }
-
-        // 3. Bullet Point with true hanging indent
-        const isBullet = /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/.test(trimmed);
-        if (isBullet) {
-          const bulletContent = trimmed.replace(/^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/, '');
-          bodyXml += `<w:p>
-            <w:pPr>
-              <w:ind w:left="360" w:hanging="240"/>
-              <w:spacing w:before="24" w:after="36" w:line="240" w:lineRule="auto"/>
-            </w:pPr>
-            <w:r>
-              <w:rPr>
-                <w:sz w:val="${Math.round(fontSize * 2)}"/>
-                <w:color w:val="1F2937"/>
-              </w:rPr>
-              <w:t>•</w:t>
-            </w:r>
-            <w:r><w:tab/></w:r>
-            <w:r>
-              <w:rPr>
-                <w:sz w:val="${Math.round(fontSize * 2)}"/>
-                <w:color w:val="1F2937"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(bulletContent)}</w:t>
-            </w:r>
-          </w:p>`;
-          continue;
-        }
-
-        // 4. Subheadings / Roles / Organizations
-        if (isBold && trimmed.length < 85) {
-          bodyXml += `<w:p>
-            <w:pPr>
-              <w:spacing w:before="50" w:after="25" w:line="240" w:lineRule="auto"/>
-            </w:pPr>
-            <w:r>
-              <w:rPr>
-                <w:b/>
-                <w:sz w:val="${Math.round(fontSize * 2)}"/>
-                <w:color w:val="111827"/>
-              </w:rPr>
-              <w:t xml:space="preserve">${escapeXml(trimmed)}</w:t>
-            </w:r>
-          </w:p>`;
-          continue;
-        }
-
-        // 5. Regular Body Paragraph
-        bodyXml += `<w:p>
-          <w:pPr>
-            <w:spacing w:before="20" w:after="25" w:line="240" w:lineRule="auto"/>
-          </w:pPr>
-          <w:r>
-            <w:rPr>
-              <w:sz w:val="${Math.round(fontSize * 2)}"/>
-              <w:color w:val="374151"/>
-            </w:rPr>
-            <w:t xml:space="preserve">${escapeXml(trimmed)}</w:t>
-          </w:r>
-        </w:p>`;
+        bodyXml += '</w:p>';
       }
 
       // Add page break if there are subsequent pages
       if (pageNum < pageCount) {
-        bodyXml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+        bodyXml += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
       }
     }
   } finally {
@@ -482,6 +831,9 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="jpeg" ContentType="image/jpeg"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>`
@@ -497,13 +849,26 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   );
 
   // 3. word/_rels/document.xml.rels
+  const imageRels = embeddedImages
+    .map(
+      (img) =>
+        `<Relationship Id="${img.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${img.id}.png"/>`
+    )
+    .join('\n  ');
+
   zip.file(
     'word/_rels/document.xml.rels',
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  ${imageRels}
 </Relationships>`
   );
+
+  // Embed image files
+  for (const img of embeddedImages) {
+    zip.file(`word/media/${img.id}.png`, img.bytes);
+  }
 
   // 4. word/styles.xml
   zip.file(
@@ -514,7 +879,7 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
     <w:rPrDefault>
       <w:rPr>
         <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
-        <w:sz w:val="22"/>
+        <w:sz w:val="20"/>
         <w:color w:val="1F2937"/>
         <w:lang w:val="en-US"/>
       </w:rPr>
@@ -531,8 +896,8 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   <w:body>
     ${bodyXml}
     <w:sectPr>
-      <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+      <w:pgSz w:w="${firstPageWidthTwips}" w:h="${firstPageHeightTwips}"/>
+      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/>
     </w:sectPr>
   </w:body>
 </w:document>`
