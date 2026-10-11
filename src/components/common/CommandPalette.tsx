@@ -43,6 +43,11 @@ import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
 import { saveFileBytes, getFileBytes } from '@/lib/cache/fileCache';
 import { fileToUint8Array } from '@/lib/utils';
 import { createSampleDocumentPdf } from '@/lib/pdf/sampleDocs';
+import {
+  createSampleWordDoc,
+  createSampleExcelDoc,
+  createSamplePowerPointDoc,
+} from '@/lib/office/sampleOfficeDocs';
 import { usePdfStore } from '@/store/pdfStore';
 
 // Map icon string names from toolsData.ts to Lucide components
@@ -141,19 +146,27 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     const name = file.name.toLowerCase();
     onClose();
 
+    const bytes = await fileToUint8Array(file);
+    const fileId = `rf-${Date.now()}`;
+    await saveFileBytes(fileId, bytes);
+    await saveFileBytes(file.name, bytes);
+    try {
+      sessionStorage.setItem('folix_open_file_id', fileId);
+    } catch (e) {}
+
     if (name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.md')) {
-      addFile({ name: file.name, type: 'Word', size: file.size, modified: 'Just now' });
-      router.push('/word');
+      addFile({ id: fileId, name: file.name, type: 'Word', size: file.size, modified: 'Just now' });
+      router.push(`/word?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.pptx') || name.endsWith('.ppt')) {
-      addFile({ name: file.name, type: 'PowerPoint', size: file.size, modified: 'Just now' });
-      router.push('/powerpoint');
+      addFile({ id: fileId, name: file.name, type: 'PowerPoint', size: file.size, modified: 'Just now' });
+      router.push(`/powerpoint?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')) {
-      addFile({ name: file.name, type: 'Excel', size: file.size, modified: 'Just now' });
-      router.push('/excel');
+      addFile({ id: fileId, name: file.name, type: 'Excel', size: file.size, modified: 'Just now' });
+      router.push(`/excel?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp')) {
@@ -161,10 +174,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       return;
     }
 
-    const bytes = await fileToUint8Array(file);
-    const fileId = `rf-${Date.now()}`;
-    await saveFileBytes(fileId, bytes);
-    await saveFileBytes(file.name, bytes);
+    // Default: PDF Editor
     await loadDocument(bytes, file.name);
 
     addFile({
@@ -183,16 +193,41 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
   const handleOpenRecent = async (item: RecentFileItem) => {
     onClose();
     const type = item.type || 'PDF';
+    try {
+      sessionStorage.setItem('folix_open_file_id', item.id);
+    } catch (e) {}
+
     if (type === 'Word') {
-      router.push('/word');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSampleWordDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/word?file=${encodeURIComponent(item.id)}`);
       return;
     }
     if (type === 'Excel') {
-      router.push('/excel');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSampleExcelDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/excel?file=${encodeURIComponent(item.id)}`);
       return;
     }
     if (type === 'PowerPoint') {
-      router.push('/powerpoint');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSamplePowerPointDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/powerpoint?file=${encodeURIComponent(item.id)}`);
       return;
     }
 

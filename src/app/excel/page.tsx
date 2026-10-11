@@ -30,6 +30,9 @@ import {
   convertSheetToPdfReport,
 } from '@/lib/office/sheets';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
+import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
+import { useRecentFilesStore } from '@/store/recentFilesStore';
+import { createSampleExcelDoc } from '@/lib/office/sampleOfficeDocs';
 
 export default function ExcelSpreadsheetPage() {
   const [sheetTitle, setSheetTitle] = useState('Untitled_Spreadsheet');
@@ -40,9 +43,51 @@ export default function ExcelSpreadsheetPage() {
   const [isExporting, setIsExporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addFile = useRecentFilesStore((state) => state.addFile);
 
   // Clean empty spreadsheet on start with zero fake data
   const [grid, setGrid] = useState<GridData>({});
+
+  // Auto-load file when opened from Home, Recent Files, or direct URL
+  useEffect(() => {
+    const loadFromStorage = async () => {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        if (!fileParam) return;
+
+        sessionStorage.removeItem('folix_open_file_id');
+
+        let bytes = await getFileBytes(fileParam);
+        let title = fileParam;
+
+        const recent = useRecentFilesStore.getState().files;
+        const matched = recent.find((f) => f.id === fileParam || f.name === fileParam);
+        if (matched) {
+          title = matched.name;
+          if (!bytes) bytes = await getFileBytes(matched.name);
+        }
+
+        if (!bytes && (title.toLowerCase().endsWith('.xlsx') || title.toLowerCase().endsWith('.xls') || title.toLowerCase().endsWith('.csv') || title.toLowerCase().includes('inventory'))) {
+          bytes = await createSampleExcelDoc(title);
+          await saveFileBytes(fileParam, bytes);
+          await saveFileBytes(title, bytes);
+        }
+
+        if (bytes) {
+          setSheetTitle(title.replace(/\.[^/.]+$/, ''));
+          const imported = importFromXlsx(bytes);
+          setGrid(recomputeGrid(imported.grid));
+          setRows(imported.rows);
+          setCols(imported.cols);
+        }
+      } catch (err) {
+        console.error('Failed to auto-load spreadsheet:', err);
+      }
+    };
+
+    loadFromStorage();
+  }, []);
 
   // Re-evaluate formulas whenever grid changes
   const recomputeGrid = (currentGrid: GridData): GridData => {
@@ -133,19 +178,48 @@ export default function ExcelSpreadsheetPage() {
     }
   };
 
+  const processSpreadsheetFile = async (file: File) => {
+    const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
+    setSheetTitle(cleanTitle);
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const fileId = `rf-${Date.now()}`;
+      await saveFileBytes(fileId, bytes);
+      await saveFileBytes(file.name, bytes);
+      addFile({
+        id: fileId,
+        name: file.name,
+        type: 'Excel',
+        size: file.size,
+        modified: 'Just now',
+      });
+
+      const imported = importFromXlsx(bytes);
+      setGrid(recomputeGrid(imported.grid));
+      setRows(imported.rows);
+      setCols(imported.cols);
+    } catch (err: any) {
+      alert('Error reading spreadsheet file: ' + err.message);
+    }
+  };
+
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    await processSpreadsheetFile(file);
+    e.target.value = '';
+  };
 
-    setSheetTitle(file.name.replace(/\.[^/.]+$/, ''));
-    try {
-      const buffer = await file.arrayBuffer();
-      const imported = importFromXlsx(buffer);
-      setGrid(recomputeGrid(imported.grid));
-      setRows(Math.max(imported.rows, 15));
-      setCols(Math.max(imported.cols, 8));
-    } catch (err: any) {
-      alert('Error reading spreadsheet file: ' + err.message);
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      await processSpreadsheetFile(file);
     }
   };
 
@@ -170,7 +244,11 @@ export default function ExcelSpreadsheetPage() {
   const stats = computeStats();
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      className="min-h-screen bg-background text-foreground flex flex-col"
+    >
       {/* Top Header */}
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">

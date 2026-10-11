@@ -165,28 +165,78 @@ export function exportToXlsx(grid: GridData, maxRows = 20, maxCols = 10): Uint8A
 /**
  * Imports an Excel or CSV file into GridData.
  */
-export function importFromXlsx(data: ArrayBuffer): { grid: GridData; rows: number; cols: number } {
-  const wb = XLSX.read(data, { type: 'array' });
+export function importFromXlsx(
+  data: ArrayBuffer | Uint8Array | string
+): { grid: GridData; rows: number; cols: number } {
+  let wb: XLSX.WorkBook;
+  try {
+    if (typeof data === 'string') {
+      wb = XLSX.read(data, { type: 'string' });
+    } else if (data instanceof Uint8Array) {
+      wb = XLSX.read(data, { type: 'array' });
+    } else {
+      wb = XLSX.read(new Uint8Array(data), { type: 'array' });
+    }
+  } catch (e: any) {
+    // Fallback: try reading as binary string
+    wb = XLSX.read(data as any, { type: 'binary' });
+  }
+
+  if (!wb || !wb.SheetNames || wb.SheetNames.length === 0) {
+    return { grid: {}, rows: 20, cols: 10 };
+  }
+
   const sheetName = wb.SheetNames[0];
   const ws = wb.Sheets[sheetName];
-  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
+  if (!ws) {
+    return { grid: {}, rows: 20, cols: 10 };
+  }
 
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
   const grid: GridData = {};
-  const rows = Math.max(aoa.length, 15);
+
+  let maxRows = Math.max(aoa.length, 15);
   let maxCols = 8;
 
+  // 1. Populate from AOA array
   aoa.forEach((row, r) => {
-    if (row.length > maxCols) maxCols = row.length;
-    row.forEach((val, c) => {
-      const ref = toCellRef(c, r);
-      grid[ref] = {
-        value: val !== null && val !== undefined ? String(val) : '',
-        computed: val !== null && val !== undefined ? String(val) : '',
-      };
-    });
+    if (Array.isArray(row)) {
+      if (row.length > maxCols) maxCols = row.length;
+      row.forEach((val, c) => {
+        const ref = toCellRef(c, r);
+        const cell = ws[ref];
+        const hasFormula = Boolean(cell && cell.f);
+        const cellVal = hasFormula ? `=${cell.f}` : val !== null && val !== undefined ? String(val) : '';
+        const computedVal = cell && cell.w !== undefined ? String(cell.w) : val !== null && val !== undefined ? String(val) : '';
+
+        grid[ref] = {
+          value: cellVal,
+          computed: computedVal,
+        };
+      });
+    }
   });
 
-  return { grid, rows, cols: maxCols };
+  // 2. Scan ws directly for any cells that may have formulas or keys outside AOA
+  Object.keys(ws).forEach((cellKey) => {
+    if (cellKey.startsWith('!')) return;
+    const parsed = parseCellRef(cellKey);
+    if (!parsed) return;
+
+    if (parsed.row + 1 > maxRows) maxRows = parsed.row + 1;
+    if (parsed.col + 1 > maxCols) maxCols = parsed.col + 1;
+
+    const cell = ws[cellKey];
+    if (cell && !grid[cellKey]) {
+      const hasFormula = Boolean(cell.f);
+      grid[cellKey] = {
+        value: hasFormula ? `=${cell.f}` : cell.w !== undefined ? String(cell.w) : cell.v !== undefined ? String(cell.v) : '',
+        computed: cell.w !== undefined ? String(cell.w) : cell.v !== undefined ? String(cell.v) : '',
+      };
+    }
+  });
+
+  return { grid, rows: Math.min(Math.max(maxRows + 2, 20), 100), cols: Math.min(Math.max(maxCols + 2, 10), 26) };
 }
 
 /**

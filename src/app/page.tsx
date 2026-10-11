@@ -26,6 +26,11 @@ import { fileToUint8Array, formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { createSampleDocumentPdf } from '@/lib/pdf/sampleDocs';
+import {
+  createSampleWordDoc,
+  createSampleExcelDoc,
+  createSamplePowerPointDoc,
+} from '@/lib/office/sampleOfficeDocs';
 
 type FilterTab = 'All Files' | 'PDF' | 'Word' | 'Excel' | 'PowerPoint' | 'Starred';
 type ViewMode = 'list' | 'grid';
@@ -69,35 +74,46 @@ export default function HomePage() {
     const file = files[0];
     const name = file.name.toLowerCase();
 
+    const bytes = await fileToUint8Array(file);
+    const fileId = `rf-${Date.now()}`;
+    await saveFileBytes(fileId, bytes);
+    await saveFileBytes(file.name, bytes);
+    try {
+      sessionStorage.setItem('folix_open_file_id', fileId);
+    } catch (e) {}
+
     // Universal file format router
     if (name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.md')) {
       addFile({
+        id: fileId,
         name: file.name,
         type: 'Word',
         size: file.size,
         modified: 'Just now',
       });
-      router.push('/word');
+      router.push(`/word?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.pptx') || name.endsWith('.ppt')) {
       addFile({
+        id: fileId,
         name: file.name,
         type: 'PowerPoint',
         size: file.size,
         modified: 'Just now',
       });
-      router.push('/powerpoint');
+      router.push(`/powerpoint?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')) {
       addFile({
+        id: fileId,
         name: file.name,
         type: 'Excel',
         size: file.size,
         modified: 'Just now',
       });
-      router.push('/excel');
+      router.push(`/excel?file=${encodeURIComponent(fileId)}`);
       return;
     }
     if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp')) {
@@ -105,10 +121,7 @@ export default function HomePage() {
       return;
     }
 
-    const bytes = await fileToUint8Array(file);
-    const fileId = `rf-${Date.now()}`;
-    await saveFileBytes(fileId, bytes);
-    await saveFileBytes(file.name, bytes);
+    // Default: PDF Editor
     await loadDocument(bytes, file.name);
 
     addFile({
@@ -126,16 +139,41 @@ export default function HomePage() {
 
   const handleOpenFile = async (item: RecentFileItem) => {
     const type = item.type || 'PDF';
+    try {
+      sessionStorage.setItem('folix_open_file_id', item.id);
+    } catch (e) {}
+
     if (type === 'Word') {
-      router.push('/word');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSampleWordDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/word?file=${encodeURIComponent(item.id)}`);
       return;
     }
     if (type === 'Excel') {
-      router.push('/excel');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSampleExcelDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/excel?file=${encodeURIComponent(item.id)}`);
       return;
     }
     if (type === 'PowerPoint') {
-      router.push('/powerpoint');
+      let bytes = await getFileBytes(item.id);
+      if (!bytes && item.name) bytes = await getFileBytes(item.name);
+      if (!bytes) {
+        bytes = await createSamplePowerPointDoc(item.name);
+        await saveFileBytes(item.id, bytes);
+        await saveFileBytes(item.name, bytes);
+      }
+      router.push(`/powerpoint?file=${encodeURIComponent(item.id)}`);
       return;
     }
 

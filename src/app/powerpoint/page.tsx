@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 import { SlideItem, PresentationData, createPptxFile, convertSlidesToPdf } from '@/lib/office/slides';
 import { downloadUint8Array } from '@/lib/utils';
+import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
+import { useRecentFilesStore } from '@/store/recentFilesStore';
+import { createSamplePowerPointDoc } from '@/lib/office/sampleOfficeDocs';
 
 export default function PowerPointStudioPage() {
   const [deckTitle, setDeckTitle] = useState('Untitled_Presentation');
@@ -28,6 +31,7 @@ export default function PowerPointStudioPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const addFile = useRecentFilesStore((state) => state.addFile);
 
   const [slides, setSlides] = useState<SlideItem[]>([
     {
@@ -41,19 +45,15 @@ export default function PowerPointStudioPage() {
     },
   ]);
 
-  const handleImportPresentation = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setDeckTitle(file.name.replace(/\.[^/.]+$/, ''));
+  const parseAndLoadPptxBytes = async (bytes: Uint8Array, fileName: string) => {
     try {
-      if (file.name.endsWith('.pptx')) {
+      if (fileName.toLowerCase().endsWith('.pptx')) {
         const JSZip = (await import('jszip')).default;
-        const zip = await JSZip.loadAsync(await file.arrayBuffer());
+        const zip = await JSZip.loadAsync(bytes);
         const importedSlides: SlideItem[] = [];
 
         const slideFiles = Object.keys(zip.files)
-          .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
+          .filter((f) => f.includes('ppt/slides/slide') && f.endsWith('.xml'))
           .sort((a, b) => {
             const numA = parseInt(a.match(/\d+/)?.[0] || '0', 10);
             const numB = parseInt(b.match(/\d+/)?.[0] || '0', 10);
@@ -83,8 +83,9 @@ export default function PowerPointStudioPage() {
           setSlides(importedSlides);
           setActiveSlideIdx(0);
         }
-      } else if (file.name.endsWith('.txt') || file.name.endsWith('.md')) {
-        const text = await file.text();
+      } else {
+        const dec = new TextDecoder();
+        const text = dec.decode(bytes);
         const lines = text.split('\n').filter((l) => l.trim().length > 0);
         const importedSlides: SlideItem[] = [];
         let curSlide: SlideItem | null = null;
@@ -112,8 +113,86 @@ export default function PowerPointStudioPage() {
         }
       }
     } catch (err: any) {
+      console.error('Error parsing presentation:', err);
+    }
+  };
+
+  // Auto-load file when opened from Home, Recent Files, or direct URL
+  useEffect(() => {
+    const loadFromStorage = async () => {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        if (!fileParam) return;
+
+        sessionStorage.removeItem('folix_open_file_id');
+
+        let bytes = await getFileBytes(fileParam);
+        let title = fileParam;
+
+        const recent = useRecentFilesStore.getState().files;
+        const matched = recent.find((f) => f.id === fileParam || f.name === fileParam);
+        if (matched) {
+          title = matched.name;
+          if (!bytes) bytes = await getFileBytes(matched.name);
+        }
+
+        if (!bytes && (title.toLowerCase().endsWith('.pptx') || title.toLowerCase().endsWith('.ppt') || title.toLowerCase().includes('presentation'))) {
+          bytes = await createSamplePowerPointDoc(title);
+          await saveFileBytes(fileParam, bytes);
+          await saveFileBytes(title, bytes);
+        }
+
+        if (bytes) {
+          setDeckTitle(title.replace(/\.[^/.]+$/, ''));
+          await parseAndLoadPptxBytes(bytes, title);
+        }
+      } catch (err) {
+        console.error('Failed to auto-load PowerPoint presentation:', err);
+      }
+    };
+
+    loadFromStorage();
+  }, []);
+
+  const processPresentationFile = async (file: File) => {
+    setDeckTitle(file.name.replace(/\.[^/.]+$/, ''));
+    try {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const fileId = `rf-${Date.now()}`;
+      await saveFileBytes(fileId, bytes);
+      await saveFileBytes(file.name, bytes);
+      addFile({
+        id: fileId,
+        name: file.name,
+        type: 'PowerPoint',
+        size: file.size,
+        modified: 'Just now',
+      });
+      await parseAndLoadPptxBytes(bytes, file.name);
+    } catch (err: any) {
       console.error('Error importing presentation:', err);
       alert('Could not parse presentation file: ' + err.message);
+    }
+  };
+
+  const handleImportPresentation = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processPresentationFile(file);
+    e.target.value = '';
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      await processPresentationFile(file);
     }
   };
 
@@ -208,7 +287,11 @@ export default function PowerPointStudioPage() {
   }, [isFullscreen, slides.length]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      className="min-h-screen bg-background text-foreground flex flex-col"
+    >
       {/* Top Header */}
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">

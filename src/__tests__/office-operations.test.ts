@@ -266,4 +266,28 @@ describe('Folix Office Suite Engines', () => {
     expect(docXml).toContain('KARTHIK');
     expect(docXml).toContain('02/12/2025');
   });
+
+  it('12. Generates and parses sample Word, Excel, and PowerPoint documents', async () => {
+    const { createSampleExcelDoc, createSampleWordDoc, createSamplePowerPointDoc } = await import('../lib/office/sampleOfficeDocs');
+
+    // Test Excel sample generation and import
+    const xlsxBytes = await createSampleExcelDoc('Inventory_Audit.xlsx');
+    expect(xlsxBytes).toBeInstanceOf(Uint8Array);
+    expect(xlsxBytes.byteLength).toBeGreaterThan(100);
+
+    const sheetData = importFromXlsx(xlsxBytes);
+    expect(sheetData.rows).toBeGreaterThanOrEqual(15);
+    expect(sheetData.cols).toBeGreaterThanOrEqual(7);
+    expect(sheetData.grid['A1']?.value).toBe('SKU');
+
+    // Test Word sample generation
+    const wordBytes = await createSampleWordDoc('IT_Operations_Report.docx');
+    expect(wordBytes).toBeInstanceOf(Uint8Array);
+    expect(wordBytes.byteLength).toBeGreaterThan(1000);
+
+    // Test PowerPoint sample generation
+    const pptxBytes = await createSamplePowerPointDoc('Q4_Presentation.pptx');
+    expect(pptxBytes).toBeInstanceOf(Uint8Array);
+    expect(pptxBytes.byteLength).toBeGreaterThan(500);
+  });
 });

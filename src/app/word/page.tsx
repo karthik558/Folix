@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import {
   FileText,
@@ -27,6 +27,9 @@ import {
 } from 'lucide-react';
 import { createDocxFile, convertDocToPdf } from '@/lib/office/word';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
+import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
+import { useRecentFilesStore } from '@/store/recentFilesStore';
+import { createSampleWordDoc } from '@/lib/office/sampleOfficeDocs';
 
 export default function WordProcessorPage() {
   const [docTitle, setDocTitle] = useState('Untitled_Document');
@@ -40,6 +43,7 @@ export default function WordProcessorPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const addFile = useRecentFilesStore((state) => state.addFile);
 
   const updateStats = (text: string) => {
     setContent(text);
@@ -47,6 +51,74 @@ export default function WordProcessorPage() {
     setWordCount(words);
     setCharCount(text.length);
   };
+
+  const parseAndLoadWordBytes = async (bytes: Uint8Array, fileName: string) => {
+    try {
+      if (fileName.toLowerCase().endsWith('.docx')) {
+        const JSZip = (await import('jszip')).default;
+        const zip = await JSZip.loadAsync(bytes);
+        const docXml = await zip.file('word/document.xml')?.async('text');
+        if (docXml) {
+          const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
+          const textLines = paragraphs.map((p) => {
+            const texts = p.match(/<w:t[\s>][\s\S]*?<\/w:t>/g) || [];
+            return texts.map((t) => t.replace(/<[^>]+>/g, '')).join('');
+          }).filter((line) => line.trim().length > 0);
+          updateStats(textLines.join('\n\n'));
+        } else {
+          const dec = new TextDecoder();
+          updateStats(dec.decode(bytes));
+        }
+      } else {
+        const dec = new TextDecoder();
+        updateStats(dec.decode(bytes));
+      }
+      setStatusNotice(`Loaded ${fileName} successfully`);
+      setTimeout(() => setStatusNotice(null), 3000);
+    } catch (err: any) {
+      console.error('Error parsing Word document:', err);
+      const dec = new TextDecoder();
+      updateStats(dec.decode(bytes));
+    }
+  };
+
+  // Auto-load file when opened from Home, Recent Files, or direct URL
+  useEffect(() => {
+    const loadFromStorage = async () => {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        if (!fileParam) return;
+
+        sessionStorage.removeItem('folix_open_file_id');
+
+        let bytes = await getFileBytes(fileParam);
+        let title = fileParam;
+
+        const recent = useRecentFilesStore.getState().files;
+        const matched = recent.find((f) => f.id === fileParam || f.name === fileParam);
+        if (matched) {
+          title = matched.name;
+          if (!bytes) bytes = await getFileBytes(matched.name);
+        }
+
+        if (!bytes && (title.toLowerCase().endsWith('.docx') || title.toLowerCase().endsWith('.doc') || title.toLowerCase().includes('report') || title.toLowerCase().includes('letter'))) {
+          bytes = await createSampleWordDoc(title);
+          await saveFileBytes(fileParam, bytes);
+          await saveFileBytes(title, bytes);
+        }
+
+        if (bytes) {
+          setDocTitle(title.replace(/\.[^/.]+$/, ''));
+          await parseAndLoadWordBytes(bytes, title);
+        }
+      } catch (err) {
+        console.error('Failed to auto-load Word document:', err);
+      }
+    };
+
+    loadFromStorage();
+  }, []);
 
   const handleApplyFormatting = (prefix: string, suffix: string = '') => {
     if (!editorRef.current) return;
@@ -113,37 +185,45 @@ export default function WordProcessorPage() {
     downloadBlob(blob, `${docTitle}.txt`);
   };
 
-  const handleOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processWordFile = async (file: File) => {
     setDocTitle(file.name.replace(/\.[^/.]+$/, ''));
     try {
-      if (file.name.endsWith('.docx')) {
-        const JSZip = (await import('jszip')).default;
-        const zip = await JSZip.loadAsync(await file.arrayBuffer());
-        const docXml = await zip.file('word/document.xml')?.async('text');
-        if (docXml) {
-          const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
-          const textLines = paragraphs.map((p) => {
-            const texts = p.match(/<w:t[\s>][\s\S]*?<\/w:t>/g) || [];
-            return texts.map((t) => t.replace(/<[^>]+>/g, '')).join('');
-          }).filter((line) => line.trim().length > 0);
-          updateStats(textLines.join('\n\n'));
-        } else {
-          const text = await file.text();
-          updateStats(text);
-        }
-      } else {
-        const text = await file.text();
-        updateStats(text);
-      }
-      setStatusNotice(`Imported ${file.name} successfully`);
-      setTimeout(() => setStatusNotice(null), 3000);
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const fileId = `rf-${Date.now()}`;
+      await saveFileBytes(fileId, bytes);
+      await saveFileBytes(file.name, bytes);
+      addFile({
+        id: fileId,
+        name: file.name,
+        type: 'Word',
+        size: file.size,
+        modified: 'Just now',
+      });
+      await parseAndLoadWordBytes(bytes, file.name);
     } catch (err: any) {
       console.error('Error importing document:', err);
       const text = await file.text();
       updateStats(text);
+    }
+  };
+
+  const handleOpenFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processWordFile(file);
+    e.target.value = '';
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      await processWordFile(file);
     }
   };
 
@@ -184,7 +264,11 @@ Attendees: Product Engineering, Design, Compliance
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      className="min-h-screen bg-background text-foreground flex flex-col"
+    >
       {/* Top Navigation & Document Ribbon */}
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
