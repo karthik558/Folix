@@ -270,4 +270,46 @@ describe('OpenPDF Studio Core Engines', () => {
     const redactedMeta = await getPdfMetadata(result.outputBytes);
     expect(redactedMeta.title).toBe('');
   });
+
+  it('12. Applies bold, italic, underline, and multi-page text annotations properly', async () => {
+    const { applyAnnotationsToPdf } = await import('../lib/pdf/annotations');
+    const doc = await createBlankPdf({ pageCount: 2, title: 'Multi-Page Annotation Test' });
+
+    const annotated = await applyAnnotationsToPdf(doc, [
+      {
+        id: 'ann_p1',
+        pageIndex: 0,
+        type: 'text',
+        x: 50,
+        y: 100,
+        width: 150,
+        height: 24,
+        text: 'Page 1 Bold Heading',
+        fontSize: 16,
+        fontWeight: 'bold',
+        fontStyle: 'normal',
+        textDecoration: 'underline',
+        textAlign: 'left',
+      },
+      {
+        id: 'ann_p2',
+        pageIndex: 1,
+        type: 'text',
+        x: 50,
+        y: 100,
+        width: 150,
+        height: 24,
+        text: 'Page 2 Italic Subtitle',
+        fontSize: 14,
+        fontWeight: 'normal',
+        fontStyle: 'italic',
+        textDecoration: 'none',
+        textAlign: 'center',
+      },
+    ]);
+
+    expect(annotated).toBeInstanceOf(Uint8Array);
+    const meta = await getPdfMetadata(annotated);
+    expect(meta.pageCount).toBe(2);
+  });
 });

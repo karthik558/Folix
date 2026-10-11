@@ -22,6 +22,7 @@ import {
   Printer,
   Download,
   X,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { usePdfStore, EditorTool } from '@/store/pdfStore';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,8 @@ interface EditorToolbarProps {
   onAddBlankPage?: () => void;
   onCloseDocument?: () => void;
   onAddImageClick?: () => void;
+  isPropertiesOpen?: boolean;
+  onToggleProperties?: () => void;
 }
 
 export function EditorToolbar({
@@ -42,6 +45,8 @@ export function EditorToolbar({
   onAddBlankPage,
   onCloseDocument,
   onAddImageClick,
+  isPropertiesOpen,
+  onToggleProperties,
 }: EditorToolbarProps) {
   const {
     fileName,
@@ -222,10 +227,26 @@ export function EditorToolbar({
           <button
             onClick={() => window.print()}
             className="p-1.5 rounded hover:bg-secondary hover:text-foreground transition-colors hidden sm:inline-flex cursor-pointer"
-            title="Print document"
+            title="Print document (Ctrl+P / ⌘P)"
           >
             <Printer className="w-3.5 h-3.5" />
           </button>
+
+          {onToggleProperties && (
+            <button
+              onClick={onToggleProperties}
+              className={cn(
+                'p-1.5 rounded transition-colors cursor-pointer flex items-center gap-1 text-xs',
+                isPropertiesOpen
+                  ? 'bg-primary/10 text-primary font-semibold'
+                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+              )}
+              title="Toggle Text & Style Properties (Side Panel)"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden md:inline text-[11px]">Styles</span>
+            </button>
+          )}
         </div>
       </div>
 

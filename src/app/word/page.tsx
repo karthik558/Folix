@@ -20,7 +20,6 @@ import {
   Heading2,
   Table as TableIcon,
   Printer,
-  Sparkles,
   ArrowLeft,
   Check,
   Clock,

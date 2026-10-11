@@ -126,6 +126,60 @@ export async function renderPdfPageToCanvas(
   }
 }
 
+/**
+ * Pre-renders thumbnails for all pages of a PDF document at small scale.
+ */
+export async function generateAllThumbnails(
+  pdfBytes: Uint8Array,
+  pageCount: number
+): Promise<string[]> {
+  const pdfjs = await getPdfjs();
+  if (!pdfjs || !pdfBytes || pdfBytes.byteLength === 0) return new Array(pageCount).fill('');
+
+  const dataCopy = new Uint8Array(
+    pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength
+    )
+  );
+
+  const loadingTask = pdfjs.getDocument({
+    data: dataCopy,
+    cMapUrl: '/cmaps/',
+    cMapPacked: true,
+  });
+
+  const pdfDoc = await loadingTask.promise;
+  const thumbnails: string[] = [];
+
+  try {
+    for (let i = 1; i <= pageCount; i++) {
+      try {
+        const page = await pdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale: 0.28 });
+        const offscreen = document.createElement('canvas');
+        offscreen.width = Math.floor(viewport.width);
+        offscreen.height = Math.floor(viewport.height);
+        const ctx = offscreen.getContext('2d');
+        if (ctx) {
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          thumbnails.push(offscreen.toDataURL('image/jpeg', 0.6));
+        } else {
+          thumbnails.push('');
+        }
+      } catch {
+        thumbnails.push('');
+      }
+    }
+  } finally {
+    try {
+      await pdfDoc.destroy();
+    } catch (_) {}
+  }
+
+  return thumbnails;
+}
+
 export interface ExtractTextOptions {
   includePageHeaders?: boolean;
 }
@@ -345,49 +399,76 @@ export async function extractPageTextItems(
         fontName.includes('bold') ||
         fontName.includes('black') ||
         fontName.includes('heavy') ||
+        fontName.includes('b-') ||
+        fontName.includes('-b') ||
         Boolean(style && style.fontFamily && style.fontFamily.toLowerCase().includes('bold'));
 
-      let detectedFamily = 'Inter, sans-serif';
+      const isItalic =
+        fontName.includes('italic') ||
+        fontName.includes('oblique') ||
+        fontName.includes('ital') ||
+        Boolean(style && style.fontFamily && (style.fontFamily.toLowerCase().includes('italic') || style.fontFamily.toLowerCase().includes('oblique')));
+
+      let detectedFamily = 'Arial';
       if (fontName.includes('times') || fontName.includes('serif')) {
-        detectedFamily = 'Times New Roman, serif';
+        detectedFamily = 'Times New Roman';
       } else if (fontName.includes('courier') || fontName.includes('mono')) {
-        detectedFamily = 'Courier New, monospace';
-      } else if (fontName.includes('arial') || fontName.includes('helvetica')) {
-        detectedFamily = 'Helvetica, Arial, sans-serif';
+        detectedFamily = 'Courier New';
+      } else if (fontName.includes('georgia')) {
+        detectedFamily = 'Georgia';
+      } else if (fontName.includes('helvetica') || fontName.includes('arial')) {
+        detectedFamily = 'Arial';
+      } else if (fontName.includes('inter')) {
+        detectedFamily = 'Inter';
       }
+
+      // Exact baseline alignment: vy is baseline on canvas.
+      // Top of HTML input box at Math.round(vy - fontSize * 0.88), height Math.round(fontSize * 1.25)
+      const boxY = Math.round(vy - fontSize * 0.88);
+      const boxHeight = Math.max(14, Math.round(fontSize * 1.25));
 
       rawItems.push({
         id: `txt_${pageIndex}_${idx}`,
         text: item.str,
         x: Math.round(vx),
-        y: Math.round(vy - itemHeight),
+        y: boxY,
         width: Math.round(itemWidth),
-        height: Math.round(itemHeight),
+        height: boxHeight,
         fontSize: Math.round(fontSize),
         fontFamily: detectedFamily,
         fontWeight: isBold ? 'bold' : 'normal',
+        fontStyle: isItalic ? 'italic' : 'normal',
       });
     });
 
     // Sort top-to-bottom, left-to-right
     rawItems.sort((a, b) => {
       const yDiff = a.y - b.y;
-      if (Math.abs(yDiff) > 4) return yDiff;
+      if (Math.abs(yDiff) > 3) return yDiff;
       return a.x - b.x;
     });
 
-    // Group adjacent items on the exact same line into coherent phrases
+    // Group adjacent items on the exact same line into coherent phrases without inserting spurious spaces
     const groupedLines: DetectedTextItem[] = [];
     for (const item of rawItems) {
       const prev = groupedLines[groupedLines.length - 1];
+      const gap = prev ? item.x - (prev.x + prev.width) : 0;
       if (
         prev &&
-        Math.abs(prev.y - item.y) <= 4 &&
+        Math.abs(prev.y - item.y) <= 3 &&
         item.x >= prev.x &&
-        item.x - (prev.x + prev.width) <= item.fontSize * 1.5 &&
-        prev.fontWeight === item.fontWeight
+        gap >= -2 &&
+        gap <= item.fontSize * 1.4 &&
+        prev.fontWeight === item.fontWeight &&
+        prev.fontStyle === item.fontStyle
       ) {
-        prev.text += ' ' + item.text;
+        let sep = '';
+        if (!prev.text.endsWith(' ') && !item.text.startsWith(' ')) {
+          if (gap >= Math.max(1.5, item.fontSize * 0.16)) {
+            sep = ' ';
+          }
+        }
+        prev.text += sep + item.text;
         prev.width = Math.max(prev.width, item.x + item.width - prev.x);
         prev.height = Math.max(prev.height, item.height);
       } else {

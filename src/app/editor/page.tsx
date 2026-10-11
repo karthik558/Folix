@@ -179,6 +179,8 @@ export default function EditorPage() {
     );
   }
 
+  const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
+
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">
       {/* Top Document Bar & Editing Toolbar */}
@@ -188,6 +190,8 @@ export default function EditorPage() {
         onOpenCertModal={() => setIsCertModalOpen(true)}
         onAddBlankPage={handleAddBlankPage}
         onCloseDocument={() => loadDocument(new Uint8Array(0), '')}
+        isPropertiesOpen={isPropertiesOpen}
+        onToggleProperties={() => setIsPropertiesOpen(!isPropertiesOpen)}
       />
 
       {/* Central Workspace: Left Page Strip + Center Document Canvas + Right Properties Panel */}
@@ -203,12 +207,15 @@ export default function EditorPage() {
         <DocumentCanvas />
 
         {/* Right Contextual Properties Panel */}
-        <div className="hidden xl:block">
-          <PropertiesPanel
-            onAddWatermarkClick={handleAddWatermarkQuick}
-            onRedactClick={() => usePdfStore.getState().setActiveTool('redact')}
-          />
-        </div>
+        {isPropertiesOpen && (
+          <div className="shrink-0 h-full border-l border-border bg-card">
+            <PropertiesPanel
+              onClose={() => setIsPropertiesOpen(false)}
+              onAddWatermarkClick={handleAddWatermarkQuick}
+              onRedactClick={() => usePdfStore.getState().setActiveTool('redact')}
+            />
+          </div>
+        )}
       </div>
 
       {/* Modals */}

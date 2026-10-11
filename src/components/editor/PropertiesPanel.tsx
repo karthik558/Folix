@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Bold,
@@ -113,11 +113,23 @@ export function PropertiesPanel({
     const selected = annotations.find((a) => a.id === selectedItemId);
     if (selected) {
       if (selected.fontSize) setFontSize(selected.fontSize);
-      if (selected.fontFamily) setFontFamily(selected.fontFamily);
+      if (selected.fontFamily && selected.fontFamily !== 'bold') {
+        setFontFamily(selected.fontFamily);
+      }
       if (selected.color) setTextColor(selected.color);
+      
+      const boldActive = selected.fontWeight === 'bold' || selected.fontFamily === 'bold';
+      setIsBold(Boolean(boldActive));
+      setFontWeight(boldActive ? 'Bold' : 'Regular');
+
+      setIsItalic(selected.fontStyle === 'italic');
+      setIsUnderline(selected.textDecoration === 'underline');
+      setIsStrikethrough(selected.textDecoration === 'line-through');
+      if (selected.textAlign) setTextAlign(selected.textAlign);
+
       if (selected.backgroundColor === '#FFFFFF') {
         setIsBgTransparent(false);
-      } else if (!selected.backgroundColor) {
+      } else if (!selected.backgroundColor || selected.backgroundColor === 'transparent') {
         setIsBgTransparent(true);
       }
     }
@@ -144,11 +156,46 @@ export function PropertiesPanel({
     }
   };
 
-  const handleToggleBold = () => {
+  const handleToggleBold = useCallback(() => {
     const next = !isBold;
     setIsBold(next);
+    setFontWeight(next ? 'Bold' : 'Regular');
     if (selectedItemId) {
-      updateAnnotation(selectedItemId, { fontFamily: next ? 'bold' : 'normal' });
+      updateAnnotation(selectedItemId, {
+        fontWeight: next ? 'bold' : 'normal',
+        fontFamily: fontFamily === 'bold' ? 'Arial' : fontFamily,
+      });
+    }
+  }, [isBold, selectedItemId, fontFamily, updateAnnotation]);
+
+  const handleToggleItalic = useCallback(() => {
+    const next = !isItalic;
+    setIsItalic(next);
+    if (selectedItemId) {
+      updateAnnotation(selectedItemId, { fontStyle: next ? 'italic' : 'normal' });
+    }
+  }, [isItalic, selectedItemId, updateAnnotation]);
+
+  const handleToggleUnderline = useCallback(() => {
+    const next = !isUnderline;
+    setIsUnderline(next);
+    if (selectedItemId) {
+      updateAnnotation(selectedItemId, { textDecoration: next ? 'underline' : 'none' });
+    }
+  }, [isUnderline, selectedItemId, updateAnnotation]);
+
+  const handleToggleStrikethrough = () => {
+    const next = !isStrikethrough;
+    setIsStrikethrough(next);
+    if (selectedItemId) {
+      updateAnnotation(selectedItemId, { textDecoration: next ? 'line-through' : 'none' });
+    }
+  };
+
+  const handleTextAlignChange = (align: 'left' | 'center' | 'right' | 'justify') => {
+    setTextAlign(align);
+    if (selectedItemId) {
+      updateAnnotation(selectedItemId, { textAlign: align });
     }
   };
 
@@ -159,6 +206,29 @@ export function PropertiesPanel({
       updateAnnotation(selectedItemId, { backgroundColor: next ? undefined : '#FFFFFF' });
     }
   };
+
+  // Keyboard Shortcuts: Ctrl+B / Cmd+B (Bold), Ctrl+I / Cmd+I (Italic), Ctrl+U / Cmd+U (Underline)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!selectedItemId) return;
+      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+      if (!isCmdOrCtrl) return;
+
+      if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        handleToggleBold();
+      } else if (e.key === 'i' || e.key === 'I') {
+        e.preventDefault();
+        handleToggleItalic();
+      } else if (e.key === 'u' || e.key === 'U') {
+        e.preventDefault();
+        handleToggleUnderline();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedItemId, handleToggleBold, handleToggleItalic, handleToggleUnderline]);
 
   return (
     <aside className="w-64 sm:w-72 shrink-0 border-l border-border bg-card flex flex-col h-full overflow-y-auto select-none p-4 space-y-5 transition-colors">
@@ -186,17 +256,24 @@ export function PropertiesPanel({
         <label className="text-[11px] font-semibold text-muted-foreground block">
           Font Family ({availableFonts.length} Available)
         </label>
-        <select
-          value={fontFamily}
-          onChange={(e) => handleFontChange(e.target.value)}
-          className="w-full px-3 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs font-semibold text-foreground outline-none focus:border-primary transition-colors cursor-pointer"
-        >
-          {availableFonts.map((f) => (
-            <option key={f} value={f} style={{ fontFamily: f }}>
-              {f}
-            </option>
-          ))}
-        </select>
+        {(() => {
+          const displayFonts = availableFonts.includes(fontFamily)
+            ? availableFonts
+            : [fontFamily, ...availableFonts];
+          return (
+            <select
+              value={fontFamily}
+              onChange={(e) => handleFontChange(e.target.value)}
+              className="w-full px-3 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs font-semibold text-foreground outline-none focus:border-primary transition-colors cursor-pointer"
+            >
+              {displayFonts.map((f) => (
+                <option key={f} value={f} style={{ fontFamily: f }}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          );
+        })()}
       </div>
 
       {/* 3. Weight & Font Size Counter */}
@@ -207,12 +284,18 @@ export function PropertiesPanel({
           </label>
           <select
             value={fontWeight}
-            onChange={(e) => setFontWeight(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFontWeight(val);
+              const nextBold = val === 'Bold';
+              setIsBold(nextBold);
+              if (selectedItemId) {
+                updateAnnotation(selectedItemId, { fontWeight: nextBold ? 'bold' : 'normal' });
+              }
+            }}
             className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs font-semibold text-foreground outline-none focus:border-primary transition-colors cursor-pointer"
           >
             <option value="Regular">Regular</option>
-            <option value="Medium">Medium</option>
-            <option value="Semi Bold">Semi Bold</option>
             <option value="Bold">Bold</option>
           </select>
         </div>
@@ -249,34 +332,34 @@ export function PropertiesPanel({
           <button
             onClick={handleToggleBold}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
-              isBold ? 'bg-card text-foreground font-bold shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              isBold ? 'bg-primary text-white font-bold shadow-xs' : 'text-muted-foreground hover:text-foreground'
             }`}
-            title="Bold"
+            title="Bold (Ctrl+B / ⌘B)"
           >
             <Bold className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setIsItalic(!isItalic)}
+            onClick={handleToggleItalic}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
-              isItalic ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              isItalic ? 'bg-primary text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
             }`}
-            title="Italic"
+            title="Italic (Ctrl+I / ⌘I)"
           >
             <Italic className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setIsUnderline(!isUnderline)}
+            onClick={handleToggleUnderline}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
-              isUnderline ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              isUnderline ? 'bg-primary text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
             }`}
-            title="Underline"
+            title="Underline (Ctrl+U / ⌘U)"
           >
             <Underline className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setIsStrikethrough(!isStrikethrough)}
+            onClick={handleToggleStrikethrough}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
-              isStrikethrough ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+              isStrikethrough ? 'bg-primary text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
             }`}
             title="Strikethrough"
           >
@@ -286,7 +369,7 @@ export function PropertiesPanel({
 
         <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-secondary/60 border border-border/80">
           <button
-            onClick={() => setTextAlign('left')}
+            onClick={() => handleTextAlignChange('left')}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
               textAlign === 'left' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -295,7 +378,7 @@ export function PropertiesPanel({
             <AlignLeft className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setTextAlign('center')}
+            onClick={() => handleTextAlignChange('center')}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
               textAlign === 'center' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -304,7 +387,7 @@ export function PropertiesPanel({
             <AlignCenter className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setTextAlign('right')}
+            onClick={() => handleTextAlignChange('right')}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
               textAlign === 'right' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}
@@ -313,7 +396,7 @@ export function PropertiesPanel({
             <AlignRight className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setTextAlign('justify')}
+            onClick={() => handleTextAlignChange('justify')}
             className={`p-1.5 rounded text-xs flex items-center justify-center transition-colors cursor-pointer ${
               textAlign === 'justify' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
             }`}

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Annotation, FormFieldItem, RedactionArea, ElectronicSignature } from '@/types/pdf';
 import { getPdfMetadata } from '@/lib/pdf/core';
+import { generateAllThumbnails } from '@/lib/pdf/pdfjs-loader';
 
 export type EditorTool =
   | 'select'
@@ -141,6 +142,17 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         historyIndex: preserveState ? get().historyIndex : 0,
         isLoading: false,
       });
+
+      // Background pre-render thumbnails for ALL pages immediately
+      generateAllThumbnails(safeBytes, meta.pageCount)
+        .then((thumbs) => {
+          if (thumbs.some((t) => Boolean(t))) {
+            set((state) => ({
+              thumbnails: thumbs.map((t, idx) => state.thumbnails[idx] || t),
+            }));
+          }
+        })
+        .catch(() => {});
     } catch (e) {
       set({ isLoading: false });
       throw e;

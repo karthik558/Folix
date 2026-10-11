@@ -10,7 +10,6 @@ import {
   HelpCircle,
   Lock,
   Layers,
-  Sparkles,
   Zap,
   ArrowLeft,
 } from 'lucide-react';

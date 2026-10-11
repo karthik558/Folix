@@ -149,10 +149,19 @@ export async function applyAnnotationsToPdf(
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
+  const fontBoldItalic = await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique);
+
   const fontTimes = await pdfDoc.embedFont(StandardFonts.TimesRoman);
   const fontTimesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const fontTimesItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanItalic);
+  const fontTimesBoldItalic = await pdfDoc.embedFont(StandardFonts.TimesRomanBoldItalic);
+
   const fontCourier = await pdfDoc.embedFont(StandardFonts.Courier);
   const fontCourierBold = await pdfDoc.embedFont(StandardFonts.CourierBold);
+  const fontCourierItalic = await pdfDoc.embedFont(StandardFonts.CourierOblique);
+  const fontCourierBoldItalic = await pdfDoc.embedFont(StandardFonts.CourierBoldOblique);
+
   const pages = pdfDoc.getPages();
 
   for (const ann of annotations) {
@@ -167,12 +176,23 @@ export async function applyAnnotationsToPdf(
       let font = fontRegular;
       const fam = (ann.fontFamily || '').toLowerCase();
       const isB = ann.fontWeight === 'bold' || ann.fontFamily === 'bold' || fam.includes('bold');
+      const isI = ann.fontStyle === 'italic' || fam.includes('italic') || fam.includes('oblique');
+
       if (fam.includes('times') || fam.includes('georgia') || fam.includes('serif') || fam.includes('palatino') || fam.includes('garamond')) {
-        font = isB ? fontTimesBold : fontTimes;
+        if (isB && isI) font = fontTimesBoldItalic;
+        else if (isB) font = fontTimesBold;
+        else if (isI) font = fontTimesItalic;
+        else font = fontTimes;
       } else if (fam.includes('courier') || fam.includes('mono') || fam.includes('menlo') || fam.includes('consolas')) {
-        font = isB ? fontCourierBold : fontCourier;
-      } else if (isB) {
-        font = fontBold;
+        if (isB && isI) font = fontCourierBoldItalic;
+        else if (isB) font = fontCourierBold;
+        else if (isI) font = fontCourierItalic;
+        else font = fontCourier;
+      } else {
+        if (isB && isI) font = fontBoldItalic;
+        else if (isB) font = fontBold;
+        else if (isI) font = fontItalic;
+        else font = fontRegular;
       }
 
       const fontSize = ann.fontSize || 14;
@@ -189,14 +209,46 @@ export async function applyAnnotationsToPdf(
         });
       }
 
+      const textWidth = font.widthOfTextAtSize(ann.text, fontSize);
+      let textX = ann.x + 2;
+      if (ann.textAlign === 'center') {
+        textX = ann.x + Math.max(0, (ann.width - textWidth) / 2);
+      } else if (ann.textAlign === 'right') {
+        textX = ann.x + Math.max(0, ann.width - textWidth - 4);
+      }
+
+      const textY = pdfY + ann.height - fontSize - 2;
+
       page.drawText(ann.text, {
-        x: ann.x + 2,
-        y: pdfY + ann.height - fontSize - 2,
+        x: textX,
+        y: textY,
         size: fontSize,
         font,
         color,
         opacity: ann.opacity ?? 1,
       });
+
+      // Render Underline
+      if (ann.textDecoration === 'underline') {
+        page.drawLine({
+          start: { x: textX, y: textY - 2 },
+          end: { x: textX + textWidth, y: textY - 2 },
+          thickness: Math.max(1, fontSize * 0.07),
+          color,
+          opacity: ann.opacity ?? 1,
+        });
+      }
+
+      // Render Strikethrough
+      if (ann.textDecoration === 'line-through') {
+        page.drawLine({
+          start: { x: textX, y: textY + fontSize * 0.35 },
+          end: { x: textX + textWidth, y: textY + fontSize * 0.35 },
+          thickness: Math.max(1, fontSize * 0.07),
+          color,
+          opacity: ann.opacity ?? 1,
+        });
+      }
     } else if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
       const strokeColor = hexToRgb(ann.color || '#F05724');
       const thickness = ann.strokeWidth || 2;

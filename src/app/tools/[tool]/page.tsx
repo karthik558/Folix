@@ -28,7 +28,6 @@ import {
   FileText,
   Image as ImageIcon,
   Files,
-  Sparkles,
   ExternalLink,
   MoveLeft,
   MoveRight,
