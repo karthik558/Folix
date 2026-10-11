@@ -16,7 +16,6 @@ import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { duplicatePages, deletePages, insertBlankPages } from '@/lib/pdf/organize';
 import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
-import { ArrowLeft } from 'lucide-react';
 
 export default function EditorPage() {
   const {
@@ -133,14 +132,6 @@ export default function EditorPage() {
   if (!pdfBytes) {
     return (
       <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
-        {/* Back button */}
-        <Link
-          href="/tools"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to all tools</span>
-        </Link>
 
         {/* Header */}
         <div className="pb-4 border-b border-border">

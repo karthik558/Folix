@@ -14,7 +14,6 @@ import {
   Square,
   FileOutput,
   Layers,
-  ArrowLeft,
   GripVertical,
   Files,
   FileText,
@@ -314,14 +313,6 @@ export default function OrganizePage() {
   if (pages.length === 0) {
     return (
       <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
-        {/* Back button */}
-        <Link
-          href="/tools"
-          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to all tools</span>
-        </Link>
 
         {/* Header */}
         <div className="pb-4 border-b border-border">
@@ -351,14 +342,6 @@ export default function OrganizePage() {
         {/* Action Header Bar */}
         <div className="sticky top-16 z-30 glass border-b border-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/tools"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-              title="Back to all tools"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Back to tools</span>
-            </Link>
 
             {/* Hidden Input for Appending More Documents */}
             <input

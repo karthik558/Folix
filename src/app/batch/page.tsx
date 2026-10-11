@@ -14,7 +14,6 @@ import {
   Stamp,
   Layers,
   Trash2,
-  ArrowLeft,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { compressPdf } from '@/lib/pdf/compress';
@@ -165,14 +164,6 @@ export default function BatchPage() {
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
-      {/* Back button */}
-      <Link
-        href="/tools"
-        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" />
-        <span>Back to all tools</span>
-      </Link>
 
       {/* Header */}
       <div className="pb-4 border-b border-border">
