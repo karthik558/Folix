@@ -166,7 +166,7 @@ export async function applyAnnotationsToPdf(
     if (ann.type === 'text' && ann.text) {
       let font = fontRegular;
       const fam = (ann.fontFamily || '').toLowerCase();
-      const isB = ann.fontFamily === 'bold' || fam.includes('bold');
+      const isB = ann.fontWeight === 'bold' || ann.fontFamily === 'bold' || fam.includes('bold');
       if (fam.includes('times') || fam.includes('georgia') || fam.includes('serif') || fam.includes('palatino') || fam.includes('garamond')) {
         font = isB ? fontTimesBold : fontTimes;
       } else if (fam.includes('courier') || fam.includes('mono') || fam.includes('menlo') || fam.includes('consolas')) {

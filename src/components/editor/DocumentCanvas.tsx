@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePdfStore } from '@/store/pdfStore';
 import { renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
-import { Trash2, Move, AlertTriangle, ScanText, Loader2, Sparkles, CornerDownRight } from 'lucide-react';
+import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 
 interface DocumentCanvasProps {
@@ -25,6 +25,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const {
     pdfBytes,
     fileName,
+    pageCount,
     currentPage,
     zoom,
     rotation,
@@ -63,6 +64,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const [deletedTextIds, setDeletedTextIds] = useState<Set<string>>(new Set());
   const [isDetectingOcr, setIsDetectingOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
+  const [isProcessingAllPages, setIsProcessingAllPages] = useState(false);
 
   const renderSeqRef = useRef(0);
   const pageIndex = currentPage - 1;
@@ -130,9 +132,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           text: w.text,
           x: Math.round(w.bbox.x0),
           y: Math.round(w.bbox.y0),
-          width: Math.max(Math.round(w.bbox.x1 - w.bbox.x0), 24),
-          height: Math.max(Math.round(w.bbox.y1 - w.bbox.y0), 16),
+          width: Math.max(Math.round(w.bbox.x1 - w.bbox.x0), 20),
+          height: Math.max(Math.round(w.bbox.y1 - w.bbox.y0), 14),
           fontSize: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * 0.85), 11),
+          fontFamily: 'Inter, sans-serif',
+          fontWeight: 'normal',
         }));
         setDetectedTexts((prev) => [...prev, ...ocrItems]);
       }
@@ -143,26 +147,46 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     }
   };
 
-  // Convert ALL detected text items into editable text boxes in 1 click
-  const handleMakeAllEditable = () => {
-    const replacedIds = new Set(annotations.filter((a) => a.pageIndex === pageIndex).map((a) => a.id));
-    detectedTexts.forEach((item) => {
-      if (!replacedIds.has(item.id) && !deletedTextIds.has(item.id)) {
-        addAnnotation({
-          id: item.id,
-          pageIndex,
-          type: 'text',
-          x: item.x,
-          y: Math.max(0, item.y - 1),
-          width: Math.max(item.width + 12, 60),
-          height: Math.max(item.height + 4, 20),
-          text: item.text,
-          fontSize: item.fontSize,
-          color: '#000000',
-          backgroundColor: '#FFFFFF', // Covers original PDF raster
+  // Convert ALL detected text items across ALL pages of the document into editable text boxes
+  const handleMakeAllEditable = async () => {
+    if (!pdfBytes) return;
+    setIsProcessingAllPages(true);
+    try {
+      const existingIds = new Set(annotations.map((a) => a.id));
+      const total = pageCount || 1;
+
+      for (let p = 0; p < total; p++) {
+        const pageItems =
+          p === pageIndex
+            ? detectedTexts
+            : await extractPageTextItems(pdfBytes, p, zoom * 1.5, rotation);
+
+        pageItems.forEach((item) => {
+          if (!existingIds.has(item.id) && !deletedTextIds.has(item.id)) {
+            addAnnotation({
+              id: item.id,
+              pageIndex: p,
+              type: 'text',
+              x: item.x,
+              y: item.y,
+              width: Math.max(item.width, 20),
+              height: item.height,
+              text: item.text,
+              fontSize: item.fontSize,
+              fontFamily: item.fontFamily || 'Inter, sans-serif',
+              fontWeight: item.fontWeight || 'normal',
+              color: '#000000',
+              backgroundColor: '#FFFFFF', // Clean mask of underlying raster
+            });
+            existingIds.add(item.id);
+          }
         });
       }
-    });
+    } catch (e) {
+      console.warn('Failed to make all pages editable:', e);
+    } finally {
+      setIsProcessingAllPages(false);
+    }
   };
 
   // Normalize mouse coordinates to document coordinate space
@@ -219,10 +243,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         type: 'text',
         x: coords.x,
         y: coords.y,
-        width: 180,
-        height: 36,
+        width: 160,
+        height: 28,
         text: 'Type text here...',
         fontSize: 14,
+        fontFamily: 'Inter, sans-serif',
+        fontWeight: 'normal',
         color: '#000000',
         backgroundColor: '#FFFFFF',
       });
@@ -267,7 +293,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         }
       } else if (dragState.action === 'resize') {
         const newW = Math.max(30, dragState.origWidth + dx);
-        const newH = Math.max(20, dragState.origHeight + dy);
+        const newH = Math.max(16, dragState.origHeight + dy);
 
         if (dragState.type === 'annotation') {
           updateAnnotation(dragState.id, { width: newW, height: newH });
@@ -386,11 +412,21 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           {detectedTexts.length > 0 && (
             <button
               onClick={handleMakeAllEditable}
-              className="px-2.5 py-1 rounded-md bg-secondary hover:bg-secondary/80 text-foreground font-semibold border border-border/80 cursor-pointer transition-colors shadow-2xs"
-              title="Convert all detected words to editable text boxes"
+              disabled={isProcessingAllPages}
+              className="px-2.5 py-1 rounded-md bg-secondary hover:bg-secondary/80 text-foreground font-semibold border border-border/80 cursor-pointer transition-colors shadow-2xs disabled:opacity-50 flex items-center gap-1.5"
+              title="Convert all text across all pages into editable text boxes"
             >
-              <Sparkles className="w-3 h-3 inline mr-1 text-primary" />
-              <span>Make All Editable</span>
+              {isProcessingAllPages ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                  <span>Converting All Pages...</span>
+                </>
+              ) : (
+                <>
+                  <Type className="w-3.5 h-3.5 text-primary" />
+                  <span>Make All Editable (All Pages)</span>
+                </>
+              )}
             </button>
           )}
 
@@ -426,8 +462,15 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         }}
         className="relative document-sheet select-none overflow-hidden my-auto shadow-md rounded-xs shrink-0 cursor-default"
       >
-        {/* 1. PDF Render Canvas Layer */}
-        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
+        {/* 1. PDF Render Canvas Layer (2x Retina crisp pixel buffer, exact CSS display size) */}
+        <canvas
+          ref={canvasRef}
+          style={{
+            width: pageSize.width,
+            height: pageSize.height,
+          }}
+          className="absolute inset-0 pointer-events-none"
+        />
 
         {/* 2. SVG Drawing Layer for Pencil Strokes */}
         <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
@@ -472,11 +515,13 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                       pageIndex,
                       type: 'text',
                       x: item.x,
-                      y: Math.max(0, item.y - 1),
-                      width: Math.max(item.width + 12, 60),
-                      height: Math.max(item.height + 4, 20),
+                      y: item.y,
+                      width: Math.max(item.width, 20),
+                      height: item.height,
                       text: item.text,
                       fontSize: item.fontSize,
+                      fontFamily: item.fontFamily || 'Inter, sans-serif',
+                      fontWeight: item.fontWeight || 'normal',
                       color: '#000000',
                       backgroundColor: '#FFFFFF', // Covers original PDF rendered text
                     });
@@ -562,7 +607,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   </div>
                 )}
 
-                {/* Text Editing Box */}
+                {/* Text Editing Box (Tight fitting with exact font, weight, and zero padding) */}
                 {ann.type === 'text' && (
                   <input
                     type="text"
@@ -574,10 +619,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                     style={{
                       fontSize: ann.fontSize || 14,
                       fontFamily: ann.fontFamily || 'Inter, sans-serif',
+                      fontWeight: ann.fontWeight || (ann.fontFamily === 'bold' ? 'bold' : 'normal'),
                       color: ann.color || '#000000',
                       backgroundColor: ann.backgroundColor || 'transparent',
+                      lineHeight: 1,
                     }}
-                    className="w-full h-full border-none outline-none px-1 font-sans font-medium"
+                    className="w-full h-full border-none outline-none p-0 m-0 leading-none select-text cursor-text"
                   />
                 )}
 

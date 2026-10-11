@@ -240,7 +240,14 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
               <Link
                 key={item.name}
                 href={item.href}
-                onClick={handleLinkClick}
+                onClick={() => {
+                  handleLinkClick();
+                  if (item.name === 'Starred') {
+                    window.location.hash = '#starred';
+                  } else if (item.name === 'Recent Files') {
+                    window.location.hash = '#recent-files';
+                  }
+                }}
                 title={effectiveCollapsed ? item.name : undefined}
                 className={cn(
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',

@@ -76,9 +76,13 @@ export async function renderPdfPageToCanvas(
 
     const scale = options.scale || 1.5;
     const rotation = options.rotation !== undefined ? options.rotation : page.rotate;
-    const viewport = page.getViewport({ scale, rotation });
 
-    // Render onto an isolated offscreen canvas so PDF.js NEVER encounters multiple render operations on the same canvas!
+    // Retina / High-DPI Crisp Rendering (2x pixel density on Mac)
+    const dpr = typeof window !== 'undefined' ? Math.max(window.devicePixelRatio || 1, 2) : 2;
+    const viewport = page.getViewport({ scale: scale * dpr, rotation });
+    const cssViewport = page.getViewport({ scale, rotation });
+
+    // Render onto an isolated offscreen canvas with 2x resolution
     const offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = Math.floor(viewport.width);
     offscreenCanvas.height = Math.floor(viewport.height);
@@ -97,7 +101,7 @@ export async function renderPdfPageToCanvas(
       await renderTask.promise;
     } catch (renderErr: any) {
       if (renderErr?.name === 'RenderingCancelledException') {
-        return { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
+        return { width: Math.floor(cssViewport.width), height: Math.floor(cssViewport.height) };
       }
       throw renderErr;
     } finally {
@@ -106,7 +110,7 @@ export async function renderPdfPageToCanvas(
       }
     }
 
-    // Transfer rendered pixels to visible canvas
+    // Transfer rendered pixels to visible canvas (internal resolution = 2x, display style = 100%)
     const ctx = canvas.getContext('2d');
     if (ctx) {
       canvas.width = Math.floor(viewport.width);
@@ -114,7 +118,7 @@ export async function renderPdfPageToCanvas(
       ctx.drawImage(offscreenCanvas, 0, 0);
     }
 
-    return { width: Math.floor(viewport.width), height: Math.floor(viewport.height) };
+    return { width: Math.floor(cssViewport.width), height: Math.floor(cssViewport.height) };
   } finally {
     try {
       await pdfDoc.destroy();
@@ -291,15 +295,8 @@ export async function extractTextFromPdf(
   }
 }
 
-export interface DetectedTextItem {
-  id: string;
-  text: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fontSize: number;
-}
+import { DetectedTextItem } from '@/types/pdf';
+export type { DetectedTextItem };
 
 /**
  * Extracts all rendered text items with exact canvas viewport coordinates
@@ -340,7 +337,24 @@ export async function extractPageTextItems(
       const [vx, vy] = viewport.convertToViewportPoint(tx[4], tx[5]);
       const fontSize = Math.max(9, Math.hypot(tx[0], tx[1]) * scale);
       const itemWidth = Math.max(14, (item.width || 10) * scale);
-      const itemHeight = Math.max(14, fontSize * 1.25);
+      const itemHeight = Math.max(12, fontSize * 1.15);
+
+      const fontName = (item.fontName || '').toLowerCase();
+      const style = (textContent as any).styles ? (textContent as any).styles[item.fontName] : null;
+      const isBold =
+        fontName.includes('bold') ||
+        fontName.includes('black') ||
+        fontName.includes('heavy') ||
+        Boolean(style && style.fontFamily && style.fontFamily.toLowerCase().includes('bold'));
+
+      let detectedFamily = 'Inter, sans-serif';
+      if (fontName.includes('times') || fontName.includes('serif')) {
+        detectedFamily = 'Times New Roman, serif';
+      } else if (fontName.includes('courier') || fontName.includes('mono')) {
+        detectedFamily = 'Courier New, monospace';
+      } else if (fontName.includes('arial') || fontName.includes('helvetica')) {
+        detectedFamily = 'Helvetica, Arial, sans-serif';
+      }
 
       rawItems.push({
         id: `txt_${pageIndex}_${idx}`,
@@ -350,25 +364,28 @@ export async function extractPageTextItems(
         width: Math.round(itemWidth),
         height: Math.round(itemHeight),
         fontSize: Math.round(fontSize),
+        fontFamily: detectedFamily,
+        fontWeight: isBold ? 'bold' : 'normal',
       });
     });
 
     // Sort top-to-bottom, left-to-right
     rawItems.sort((a, b) => {
       const yDiff = a.y - b.y;
-      if (Math.abs(yDiff) > 6) return yDiff;
+      if (Math.abs(yDiff) > 4) return yDiff;
       return a.x - b.x;
     });
 
-    // Group adjacent items on the same line into coherent phrases/lines
+    // Group adjacent items on the exact same line into coherent phrases
     const groupedLines: DetectedTextItem[] = [];
     for (const item of rawItems) {
       const prev = groupedLines[groupedLines.length - 1];
       if (
         prev &&
-        Math.abs(prev.y - item.y) <= 8 &&
+        Math.abs(prev.y - item.y) <= 4 &&
         item.x >= prev.x &&
-        item.x - (prev.x + prev.width) <= item.fontSize * 2.2
+        item.x - (prev.x + prev.width) <= item.fontSize * 1.5 &&
+        prev.fontWeight === item.fontWeight
       ) {
         prev.text += ' ' + item.text;
         prev.width = Math.max(prev.width, item.x + item.width - prev.x);

@@ -12,7 +12,7 @@ import {
   PenTool,
   Plus,
   Star,
-  MoreHorizontal,
+  Trash2,
   ArrowRight,
   ChevronRight,
   Square,
@@ -43,6 +43,25 @@ export default function HomePage() {
 
   useEffect(() => {
     setIsMounted(true);
+
+    const checkHashAndTab = () => {
+      if (typeof window === 'undefined') return;
+      const hash = window.location.hash;
+      const search = window.location.search;
+      if (hash === '#starred' || search.includes('tab=starred')) {
+        setActiveTab('Starred');
+        const el = document.getElementById('recent-files');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      } else if (hash === '#recent-files' || search.includes('tab=recent')) {
+        setActiveTab('All Files');
+        const el = document.getElementById('recent-files');
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }
+    };
+
+    checkHashAndTab();
+    window.addEventListener('hashchange', checkHashAndTab);
+    return () => window.removeEventListener('hashchange', checkHashAndTab);
   }, []);
 
   const handleFilesSelected = async (files: File[]) => {
@@ -549,10 +568,10 @@ export default function HomePage() {
 
                               <button
                                 onClick={() => removeFile(item.id)}
-                                className="p-1 rounded text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors"
-                                title="Remove file"
+                                className="p-1 rounded text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                                title="Delete file"
                               >
-                                <MoreHorizontal className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           </td>
