@@ -198,8 +198,8 @@ export function AppSidebar() {
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-[#2A1512] text-[#FF5A36] border border-[#FF5A36]/30 font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
+                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
@@ -234,8 +234,8 @@ export function AppSidebar() {
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-[#2A1512] text-[#FF5A36] border border-[#FF5A36]/30 font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
+                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
@@ -270,8 +270,8 @@ export function AppSidebar() {
                     ? 'justify-center w-10 h-9 mx-auto'
                     : 'justify-between px-2.5 py-1.5',
                   isActive
-                    ? 'bg-accent text-primary font-semibold shadow-xs'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
+                    ? 'bg-[#FFF0EB] dark:bg-[#2B1612] text-foreground dark:text-white border border-[#FF5A36]/30 font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 )}
               >
                 <div className="flex items-center gap-2.5 truncate">

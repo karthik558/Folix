@@ -105,7 +105,7 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   return (
     <>
       <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
-        {/* Left Side: Brand Title Bar + Mobile Menu + Search Input */}
+        {/* Left Side: Mobile Menu + Search Input */}
         <div className="flex items-center gap-3 flex-1 min-w-0 max-w-xl">
           {onToggleMobileNav && (
             <button
@@ -117,29 +117,9 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             </button>
           )}
 
-          {/* Title Bar Display: "Folix" on home, "Folix | PDF Editor" on /editor */}
-          <div className="flex items-center gap-2 shrink-0 select-none">
-            <Link
-              href="/"
-              className="text-sm font-bold tracking-tight text-foreground hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Folix Home"
-            >
-              <span>Folix</span>
-            </Link>
-
-            {currentTitle && (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-muted-foreground/60 font-light select-none">|</span>
-                <span className="text-muted-foreground font-medium truncate max-w-32 sm:max-w-none">
-                  {currentTitle}
-                </span>
-              </div>
-            )}
-          </div>
-
           <div
             onClick={() => setIsPaletteOpen(true)}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/70 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span className="flex-1 truncate">Search documents, tools or anything...</span>

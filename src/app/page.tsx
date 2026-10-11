@@ -12,7 +12,6 @@ import {
   PenTool,
   Plus,
   Star,
-  Trash2,
   MoreHorizontal,
   ArrowRight,
   ChevronRight,
@@ -231,7 +230,7 @@ export default function HomePage() {
   const filterTabs: FilterTab[] = ['All Files', 'PDF', 'Word', 'Excel', 'PowerPoint', 'Starred'];
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-7 text-foreground">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 sm:space-y-7 text-foreground">
       {/* Hidden File Input for universal opening */}
       <input
         ref={fileInputRef}
@@ -245,21 +244,32 @@ export default function HomePage() {
         }}
       />
 
-      {/* 1. Hero Banner: Dark Aesthetic with Artwork matching reference UI */}
-      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-[#161619] dark:bg-[#141416] p-6 sm:p-8 lg:p-9 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+      {/* 1. Hero Banner: Spans fully across with high-contrast text and edge-to-edge artwork */}
+      <div className="relative overflow-hidden rounded-2xl border border-[#27272A] bg-[#0E0E11] min-h-[260px] sm:min-h-[290px] lg:min-h-[310px] w-full flex items-center shadow-lg">
+        {/* Full Edge-to-Edge Banner Artwork Background */}
+        <img
+          src="/banner.png"
+          alt="Folix Document Suite"
+          className="absolute inset-0 w-full h-full object-cover object-right md:object-center pointer-events-none select-none"
+        />
+
+        {/* Subtle Dark Gradient Overlay on the Left ensuring 100% crystal-clear readability in both light & dark mode */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0E0E11] via-[#0E0E11]/85 to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
+
+        {/* Banner Content Container */}
+        <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
           {/* Left Text & Call to Actions */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.2em] text-[#FF5A36] uppercase select-none">
+          <div className="max-w-xl space-y-3.5 sm:space-y-4">
+            <div className="text-[11px] font-bold tracking-[0.22em] text-[#FF5A36] uppercase select-none">
               FOLIX DOCUMENT SUITE
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-[1.1]">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-white leading-[1.12]">
                 Your documents.<br />
                 Your <span className="text-[#FF5A36]">control.</span>
               </h1>
-              <p className="text-xs sm:text-sm text-[#A1A1AA] max-w-md leading-relaxed pt-1">
+              <p className="text-xs sm:text-sm text-[#D4D4D8] max-w-md leading-relaxed font-normal">
                 Edit, convert, organize, sign and manage your PDF and Office documents — all in one place.
               </p>
             </div>
@@ -276,30 +286,20 @@ export default function HomePage() {
 
               <button
                 onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-lg bg-[#222226]/80 hover:bg-[#2A2A2E] border border-border/80 text-foreground font-semibold text-xs sm:text-sm flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs sm:text-sm backdrop-blur-xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
-                <Plus className="w-4 h-4 text-muted-foreground" />
+                <Plus className="w-4 h-4 text-white/80" />
                 <span>Create PDF</span>
               </button>
             </div>
           </div>
 
-          {/* Right Banner Artwork & Tagline matching Reference Screenshot */}
-          <div className="lg:col-span-5 flex items-center justify-center lg:justify-end gap-5">
-            <div className="relative w-full max-w-sm sm:max-w-md h-40 sm:h-48 lg:h-52 flex items-center justify-center">
-              <img
-                src="/banner.png"
-                alt="Folix Document Suite"
-                className="w-full h-full object-contain pointer-events-none select-none drop-shadow-xl"
-              />
-            </div>
-
-            <div className="hidden xl:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.22em] text-[#71717A] select-none pl-1">
-              <span>SIMPLE</span>
-              <span>POWERFUL</span>
-              <span>PRIVATE</span>
-              <div className="w-6 h-0.5 bg-[#FF5A36] rounded mt-1.5" />
-            </div>
+          {/* Far Right Taglines matching Reference Screenshot */}
+          <div className="hidden xl:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-white/70 select-none pr-4 shrink-0">
+            <span>SIMPLE</span>
+            <span>POWERFUL</span>
+            <span>PRIVATE</span>
+            <div className="w-6 h-0.5 bg-[#FF5A36] rounded mt-1.5" />
           </div>
         </div>
       </div>
@@ -324,7 +324,7 @@ export default function HomePage() {
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="p-3 sm:p-3.5 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-[115px] group cursor-pointer"
+                className="p-3.5 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-[118px] group cursor-pointer"
               >
                 <div className="flex items-center justify-between w-full">
                   <div
