@@ -18,6 +18,14 @@ import {
   AlignRight,
   DollarSign,
   Percent,
+  BarChart3,
+  TrendingUp,
+  PieChart,
+  CircleDot,
+  Layers,
+  X,
+  Edit2,
+  Copy,
 } from 'lucide-react';
 import {
   GridData,
@@ -28,6 +36,14 @@ import {
   exportToXlsx,
   importFromXlsx,
   convertSheetToPdfReport,
+  SheetData,
+  WorkbookData,
+  importWorkbookFromXlsx,
+  exportWorkbookToXlsx,
+  ChartConfig,
+  ChartType,
+  extractChartData,
+  generateChartSvg,
 } from '@/lib/office/sheets';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
@@ -36,17 +52,31 @@ import { createSampleExcelDoc } from '@/lib/office/sampleOfficeDocs';
 
 export default function ExcelSpreadsheetPage() {
   const [sheetTitle, setSheetTitle] = useState('Untitled_Spreadsheet');
-  const [rows, setRows] = useState(20);
-  const [cols, setCols] = useState(10);
+  const [sheets, setSheets] = useState<SheetData[]>([
+    { name: 'Sheet 1', grid: {}, rows: 20, cols: 10 },
+  ]);
+  const [activeSheetIndex, setActiveSheetIndex] = useState(0);
+
   const [activeCellRef, setActiveCellRef] = useState('A1');
   const [formulaInput, setFormulaInput] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
+  // Chart modal state
+  const [isChartModalOpen, setIsChartModalOpen] = useState(false);
+  const [chartConfig, setChartConfig] = useState<ChartConfig>({
+    title: 'Data Chart',
+    type: 'bar',
+    dataRange: 'A1:B6',
+    hasHeaderRow: true,
+  });
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const addFile = useRecentFilesStore((state) => state.addFile);
 
-  // Clean empty spreadsheet on start with zero fake data
-  const [grid, setGrid] = useState<GridData>({});
+  const activeSheet = sheets[activeSheetIndex] || sheets[0] || { name: 'Sheet 1', grid: {}, rows: 20, cols: 10 };
+  const grid = activeSheet.grid;
+  const rows = activeSheet.rows;
+  const cols = activeSheet.cols;
 
   // Auto-load file when opened from Home, Recent Files, or direct URL
   useEffect(() => {
@@ -76,10 +106,14 @@ export default function ExcelSpreadsheetPage() {
 
         if (bytes) {
           setSheetTitle(title.replace(/\.[^/.]+$/, ''));
-          const imported = importFromXlsx(bytes);
-          setGrid(recomputeGrid(imported.grid));
-          setRows(imported.rows);
-          setCols(imported.cols);
+          const importedWb = importWorkbookFromXlsx(bytes);
+          setSheets(
+            importedWb.sheets.map((s) => ({
+              ...s,
+              grid: recomputeGrid(s.grid),
+            }))
+          );
+          setActiveSheetIndex(0);
         }
       } catch (err) {
         console.error('Failed to auto-load spreadsheet:', err);
@@ -103,6 +137,12 @@ export default function ExcelSpreadsheetPage() {
     return next;
   };
 
+  const updateActiveGrid = (newGrid: GridData) => {
+    setSheets((prev) =>
+      prev.map((s, idx) => (idx === activeSheetIndex ? { ...s, grid: newGrid } : s))
+    );
+  };
+
   const handleCellChange = (ref: string, val: string) => {
     const existing = grid[ref] || { value: '' };
     const updated = {
@@ -113,7 +153,7 @@ export default function ExcelSpreadsheetPage() {
         computed: val.startsWith('=') ? evaluateFormula(val, grid) : val,
       },
     };
-    setGrid(recomputeGrid(updated));
+    updateActiveGrid(recomputeGrid(updated));
     setFormulaInput(val);
   };
 
@@ -135,13 +175,41 @@ export default function ExcelSpreadsheetPage() {
         },
       },
     };
-    setGrid(updated);
+    updateActiveGrid(updated);
+  };
+
+  // Sheet Management
+  const handleAddSheet = () => {
+    const newName = `Sheet ${sheets.length + 1}`;
+    setSheets((prev) => [...prev, { name: newName, grid: {}, rows: 20, cols: 10 }]);
+    setActiveSheetIndex(sheets.length);
+  };
+
+  const handleRenameSheet = (index: number) => {
+    const currentName = sheets[index].name;
+    const newName = prompt('Enter new sheet name:', currentName);
+    if (newName && newName.trim()) {
+      setSheets((prev) =>
+        prev.map((s, idx) => (idx === index ? { ...s, name: newName.trim() } : s))
+      );
+    }
+  };
+
+  const handleDeleteSheet = (index: number) => {
+    if (sheets.length <= 1) {
+      alert('Cannot delete the only sheet in the workbook.');
+      return;
+    }
+    if (confirm(`Delete "${sheets[index].name}"?`)) {
+      setSheets((prev) => prev.filter((_, idx) => idx !== index));
+      setActiveSheetIndex((prev) => Math.max(0, prev - 1));
+    }
   };
 
   const handleExportExcel = () => {
     setIsExporting(true);
     try {
-      const bytes = exportToXlsx(grid, rows, cols);
+      const bytes = exportWorkbookToXlsx(sheets);
       downloadUint8Array(bytes, `${sheetTitle}.xlsx`);
     } catch (err: any) {
       alert('Error exporting Excel file: ' + err.message);
@@ -195,10 +263,14 @@ export default function ExcelSpreadsheetPage() {
         modified: 'Just now',
       });
 
-      const imported = importFromXlsx(bytes);
-      setGrid(recomputeGrid(imported.grid));
-      setRows(imported.rows);
-      setCols(imported.cols);
+      const importedWb = importWorkbookFromXlsx(bytes);
+      setSheets(
+        importedWb.sheets.map((s) => ({
+          ...s,
+          grid: recomputeGrid(s.grid),
+        }))
+      );
+      setActiveSheetIndex(0);
     } catch (err: any) {
       alert('Error reading spreadsheet file: ' + err.message);
     }
@@ -353,21 +425,40 @@ export default function ExcelSpreadsheetPage() {
             </button>
           </div>
 
-          {/* Grid Size adjustments */}
+          {/* Grid Size adjustments & Chart */}
           <div className="flex items-center gap-2 pr-2 border-r border-border text-[11px] text-muted-foreground">
             <button
-              onClick={() => setRows((prev) => prev + 5)}
-              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1"
+              onClick={() =>
+                setSheets((prev) =>
+                  prev.map((s, idx) =>
+                    idx === activeSheetIndex ? { ...s, rows: s.rows + 5 } : s
+                  )
+                )
+              }
+              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Plus className="w-3 h-3" />
               <span>Add 5 Rows</span>
             </button>
             <button
-              onClick={() => setCols((prev) => Math.min(26, prev + 1))}
-              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1"
+              onClick={() =>
+                setSheets((prev) =>
+                  prev.map((s, idx) =>
+                    idx === activeSheetIndex ? { ...s, cols: Math.min(26, s.cols + 1) } : s
+                  )
+                )
+              }
+              className="px-2 py-0.5 rounded hover:bg-secondary border border-border text-foreground flex items-center gap-1 cursor-pointer transition-colors"
             >
               <Plus className="w-3 h-3" />
               <span>Add Column</span>
+            </button>
+            <button
+              onClick={() => setIsChartModalOpen(true)}
+              className="px-2.5 py-0.5 rounded bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 flex items-center gap-1 cursor-pointer transition-colors font-medium"
+            >
+              <BarChart3 className="w-3 h-3" />
+              <span>Insert Chart</span>
             </button>
           </div>
 
@@ -462,8 +553,60 @@ export default function ExcelSpreadsheetPage() {
         </div>
       </main>
 
+      {/* Bottom Sheet Tab Bar (Multi-Sheet Tabs) */}
+      <div className="border-t border-border bg-secondary/30 px-3 py-1 flex items-center justify-between overflow-x-auto text-xs shrink-0">
+        <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+          {sheets.map((sheet, index) => {
+            const isActive = index === activeSheetIndex;
+            return (
+              <div
+                key={index}
+                onClick={() => setActiveSheetIndex(index)}
+                className={`group flex items-center gap-1.5 px-3 py-1 rounded-t-md border-t border-x cursor-pointer transition-all ${
+                  isActive
+                    ? 'bg-card text-foreground font-semibold border-border shadow-xs'
+                    : 'bg-transparent text-muted-foreground border-transparent hover:bg-secondary hover:text-foreground'
+                }`}
+              >
+                <span onDoubleClick={() => handleRenameSheet(index)}>{sheet.name}</span>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRenameSheet(index);
+                  }}
+                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-secondary text-muted-foreground"
+                  title="Rename sheet"
+                >
+                  <Edit2 className="w-2.5 h-2.5" />
+                </button>
+                {sheets.length > 1 && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteSheet(index);
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-rose-500"
+                    title="Delete sheet"
+                  >
+                    <X className="w-2.5 h-2.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          <button
+            onClick={handleAddSheet}
+            className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer ml-1"
+            title="Add new sheet"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
       {/* Spreadsheet Status Bar with Auto-Calculation Stats */}
-      <footer className="border-t border-border bg-card px-4 py-2 text-xs text-muted-foreground flex items-center justify-between">
+      <footer className="border-t border-border bg-card px-4 py-2 text-xs text-muted-foreground flex items-center justify-between shrink-0">
         <div className="flex items-center gap-4">
           <span className="flex items-center gap-1 font-mono">
             SUM: <strong className="text-foreground">{stats.sum}</strong>
@@ -477,9 +620,116 @@ export default function ExcelSpreadsheetPage() {
         </div>
 
         <div className="flex items-center gap-2 text-[11px]">
-          <span>Folix Spreadsheet Studio • Local Evaluation</span>
+          <span>Folix Spreadsheet Studio • Multi-Sheet & Charts</span>
         </div>
       </footer>
+
+      {/* Interactive Chart Modal */}
+      {isChartModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-xl bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+            <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">Interactive Chart Generator</h2>
+              </div>
+              <button
+                onClick={() => setIsChartModalOpen(false)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto max-h-[80vh]">
+              {/* Chart Settings */}
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Chart Title</label>
+                  <input
+                    type="text"
+                    value={chartConfig.title}
+                    onChange={(e) => setChartConfig({ ...chartConfig, title: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Data Range (e.g. A1:B6)</label>
+                  <input
+                    type="text"
+                    value={chartConfig.dataRange}
+                    onChange={(e) => setChartConfig({ ...chartConfig, dataRange: e.target.value })}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-background text-foreground uppercase font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Chart Type Picker */}
+              <div>
+                <label className="text-[11px] font-medium text-muted-foreground mb-1.5 block">Chart Type</label>
+                <div className="grid grid-cols-5 gap-2">
+                  {[
+                    { type: 'bar', label: 'Bar', icon: BarChart3 },
+                    { type: 'line', label: 'Line', icon: TrendingUp },
+                    { type: 'area', label: 'Area', icon: Layers },
+                    { type: 'pie', label: 'Pie', icon: PieChart },
+                    { type: 'doughnut', label: 'Donut', icon: CircleDot },
+                  ].map((item) => (
+                    <button
+                      key={item.type}
+                      onClick={() => setChartConfig({ ...chartConfig, type: item.type as ChartType })}
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
+                        chartConfig.type === item.type
+                          ? 'border-primary bg-primary/10 text-primary shadow-xs'
+                          : 'border-border bg-card text-muted-foreground hover:bg-secondary'
+                      }`}
+                    >
+                      <item.icon className="w-4 h-4 mb-1" />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live SVG Preview */}
+              <div className="rounded-xl border border-border bg-background p-4 flex flex-col items-center justify-center min-h-[220px]">
+                <div
+                  className="w-full h-56 flex items-center justify-center"
+                  dangerouslySetInnerHTML={{
+                    __html: generateChartSvg(extractChartData(grid, chartConfig), 480, 220),
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3 border-t border-border bg-secondary/20 flex items-center justify-between">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={chartConfig.hasHeaderRow}
+                  onChange={(e) => setChartConfig({ ...chartConfig, hasHeaderRow: e.target.checked })}
+                  className="rounded border-border text-primary"
+                />
+                <span>First row is header label</span>
+              </label>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const svgContent = generateChartSvg(extractChartData(grid, chartConfig), 600, 360);
+                    const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+                    downloadBlob(blob, `${chartConfig.title || 'chart'}.svg`);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium cursor-pointer shadow-xs transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export SVG</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

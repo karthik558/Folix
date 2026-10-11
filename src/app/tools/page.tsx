@@ -30,6 +30,8 @@ import {
   Unlock,
   Minimize2,
   ScanText,
+  FolderArchive,
+  CheckSquare,
 } from 'lucide-react';
 
 interface ToolItem {
@@ -302,6 +304,35 @@ export default function AllToolsPage() {
           href: '/ocr',
           icon: ScanText,
           iconColor: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
+        },
+      ],
+    },
+    {
+      title: 'Batch Hub & Advanced Tools',
+      tools: [
+        {
+          id: 'batch-processing',
+          title: 'Batch Processing Hub',
+          description: 'Mass compress, watermark, rotate, protect & merge files into a ZIP archive',
+          href: '/batch',
+          icon: FolderArchive,
+          iconColor: 'text-primary bg-primary/10 border-primary/20',
+        },
+        {
+          id: 'visual-diff-compare',
+          title: 'Visual Diff & Compare',
+          description: 'Side-by-side synchronized document revision comparison with word-level diff',
+          href: '/compare',
+          icon: GitCompare,
+          iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        },
+        {
+          id: 'acroforms-builder',
+          title: 'AcroForms & Form Builder',
+          description: 'Build and fill interactive PDF forms, export/import JSON and CSV',
+          href: '/forms',
+          icon: CheckSquare,
+          iconColor: 'text-teal-500 bg-teal-500/10 border-teal-500/20',
         },
       ],
     },

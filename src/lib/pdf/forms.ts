@@ -146,3 +146,88 @@ export async function exportFormDataJson(pdfBytes: Uint8Array): Promise<Record<s
   }
   return data;
 }
+
+export async function exportFormDataCsv(pdfBytes: Uint8Array): Promise<string> {
+  const fields = await getFormFields(pdfBytes);
+  const rows = ['FieldName,FieldType,Value,Required'];
+  for (const f of fields) {
+    const cleanVal = String(f.value || '').replace(/"/g, '""');
+    rows.push(`"${f.name}","${f.type}","${cleanVal}","${f.required ? 'true' : 'false'}"`);
+  }
+  return rows.join('\n');
+}
+
+/**
+ * Creates a new blank PDF and adds interactive AcroForm fields
+ */
+export async function createInteractiveFormDocument(
+  title: string,
+  fields: FormFieldItem[]
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  const page = pdfDoc.addPage([595.28, 841.89]); // A4 portrait
+  const form = pdfDoc.getForm();
+
+  // Add Title
+  page.drawText(title, {
+    x: 50,
+    y: 780,
+    size: 20,
+    color: { type: 'RGB', red: 0.1, green: 0.1, blue: 0.1 } as any,
+  });
+
+  page.drawText('Please complete all required fields below.', {
+    x: 50,
+    y: 760,
+    size: 10,
+    color: { type: 'RGB', red: 0.4, green: 0.4, blue: 0.4 } as any,
+  });
+
+  for (const item of fields) {
+    const pageHeight = 841.89;
+    const pdfY = pageHeight - item.y - item.height;
+
+    // Draw field label above widget
+    page.drawText(item.name.replace(/_/g, ' ').toUpperCase(), {
+      x: item.x,
+      y: pdfY + item.height + 4,
+      size: 8,
+      color: { type: 'RGB', red: 0.3, green: 0.3, blue: 0.3 } as any,
+    });
+
+    if (item.type === 'text') {
+      const tf = form.createTextField(item.name);
+      if (item.value) tf.setText(String(item.value));
+      tf.addToPage(page, {
+        x: item.x,
+        y: pdfY,
+        width: item.width,
+        height: item.height,
+      });
+    } else if (item.type === 'checkbox') {
+      const cb = form.createCheckBox(item.name);
+      if (item.value) cb.check();
+      cb.addToPage(page, {
+        x: item.x,
+        y: pdfY,
+        width: item.width,
+        height: item.height,
+      });
+    } else if (item.type === 'dropdown') {
+      const dd = form.createDropdown(item.name);
+      if (item.options && item.options.length > 0) {
+        dd.setOptions(item.options);
+        if (item.value) dd.select(String(item.value));
+      }
+      dd.addToPage(page, {
+        x: item.x,
+        y: pdfY,
+        width: item.width,
+        height: item.height,
+      });
+    }
+  }
+
+  return await pdfDoc.save();
+}
+

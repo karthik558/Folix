@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import { UploadCloud, File, AlertCircle, FilePlus, FileText } from 'lucide-react';
 import { formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
+import { cn } from '@/lib/utils';
 
 interface DropZoneProps {
   onFilesSelected: (files: File[]) => void;
@@ -15,6 +16,7 @@ interface DropZoneProps {
   allowSample?: boolean;
   compact?: boolean;
   buttonText?: string;
+  className?: string;
 }
 
 export function DropZone({
@@ -27,6 +29,7 @@ export function DropZone({
   allowSample = false,
   compact = false,
   buttonText,
+  className,
 }: DropZoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,13 +104,14 @@ export function DropZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`relative group cursor-pointer rounded-lg border border-dashed transition-all ${
-          compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8'
-        } text-center ${
+        className={cn(
+          'relative group cursor-pointer rounded-lg border border-dashed transition-all text-center',
+          compact ? 'p-5 sm:p-6' : 'p-6 sm:p-8',
           isDragging
             ? 'border-primary bg-accent/40 shadow-xs'
-            : 'border-border hover:border-primary/60 hover:bg-secondary/40 bg-card'
-        }`}
+            : 'border-border hover:border-primary/60 hover:bg-secondary/40 bg-card',
+          className
+        )}
       >
         <input
           ref={fileInputRef}

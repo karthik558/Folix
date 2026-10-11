@@ -14,22 +14,40 @@ import {
   Stamp,
   Layers,
   Trash2,
+  RotateCw,
+  Lock,
+  FileText,
+  Sparkles,
+  X,
+  FileCode,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { compressPdf } from '@/lib/pdf/compress';
 import { sanitizePdfMetadata } from '@/lib/pdf/core';
 import { addWatermark } from '@/lib/pdf/annotations';
-import { mergePdfs } from '@/lib/pdf/organize';
+import { mergePdfs, rotatePages } from '@/lib/pdf/organize';
+import { protectPdf } from '@/lib/pdf/protect';
+import { extractPdfPagesText } from '@/lib/pdf/compare';
 import { fileToUint8Array, downloadBlob, downloadUint8Array, formatFileSize } from '@/lib/utils';
 import { BatchItem } from '@/types/pdf';
+import { PDFDocument } from 'pdf-lib';
 import JSZip from 'jszip';
 
-type BatchOperation = 'compress' | 'sanitize' | 'watermark' | 'merge';
+type BatchOperation =
+  | 'compress'
+  | 'sanitize'
+  | 'watermark'
+  | 'rotate'
+  | 'protect'
+  | 'merge'
+  | 'extract-text';
 
 export default function BatchPage() {
   const [items, setItems] = useState<BatchItem[]>([]);
   const [operation, setOperation] = useState<BatchOperation>('compress');
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
+  const [rotationAngle, setRotationAngle] = useState(90);
+  const [batchPassword, setBatchPassword] = useState('folix123');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCancelled, setIsCancelled] = useState(false);
 
@@ -45,13 +63,49 @@ export default function BatchPage() {
     setItems((prev) => [...prev, ...newItems]);
   };
 
+  const handleLoadSampleFiles = async () => {
+    try {
+      const sampleNames = ['Invoice_October.pdf', 'Quarterly_Report.pdf', 'Terms_Of_Service.pdf'];
+      const newItems: BatchItem[] = [];
+
+      for (const name of sampleNames) {
+        const doc = await PDFDocument.create();
+        const page = doc.addPage([595, 842]);
+        page.drawText(`FOLIX SAMPLE DOCUMENT\n\nTitle: ${name}\nDate: ${new Date().toDateString()}`, {
+          x: 50,
+          y: 750,
+          size: 14,
+          lineHeight: 20,
+        });
+        const bytes = await doc.save();
+        const fakeFile = new File([bytes as any], name, { type: 'application/pdf' });
+
+        newItems.push({
+          id: `batch_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+          file: fakeFile,
+          name: fakeFile.name,
+          size: fakeFile.size,
+          status: 'pending',
+          progress: 0,
+        });
+      }
+
+      setItems((prev) => [...prev, ...newItems]);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleRemoveItem = (id: string) => {
+    setItems((prev) => prev.filter((it) => it.id !== id));
+  };
+
   const handleStartBatch = async () => {
     if (items.length === 0) return;
     setIsProcessing(true);
     setIsCancelled(false);
 
     if (operation === 'merge') {
-      // Merge all items into a single file
       try {
         const buffers: Uint8Array[] = [];
         for (let i = 0; i < items.length; i++) {
@@ -92,21 +146,33 @@ export default function BatchPage() {
       try {
         const bytes = await fileToUint8Array(item.file);
         let outputBytes: Uint8Array;
-        let outputName: string;
+        let outputName: string = item.name;
 
         if (operation === 'compress') {
           const res = await compressPdf(bytes, 'balanced');
           outputBytes = res.outputBytes;
-          outputName = item.name;
         } else if (operation === 'sanitize') {
           outputBytes = await sanitizePdfMetadata(bytes);
-          outputName = item.name;
         } else if (operation === 'watermark') {
           outputBytes = await addWatermark(bytes, { text: watermarkText });
-          outputName = item.name;
+        } else if (operation === 'rotate') {
+          // Rotate all pages by rotationAngle
+          const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+          const totalPages = doc.getPageCount();
+          const rotationMap: Record<number, number> = {};
+          for (let p = 0; p < totalPages; p++) {
+            rotationMap[p] = rotationAngle;
+          }
+          outputBytes = await rotatePages(bytes, rotationMap);
+        } else if (operation === 'protect') {
+          outputBytes = await protectPdf(bytes, { userPassword: batchPassword });
+        } else if (operation === 'extract-text') {
+          const texts = await extractPdfPagesText(bytes);
+          const combined = texts.join('\n\n--- Page Break ---\n\n');
+          outputBytes = new TextEncoder().encode(combined);
+          outputName = item.name.replace(/\.pdf$/i, '') + '.txt';
         } else {
           outputBytes = bytes;
-          outputName = item.name;
         }
 
         setItems((prev) =>
@@ -161,184 +227,281 @@ export default function BatchPage() {
   };
 
   const completedCount = items.filter((it) => it.status === 'completed').length;
+  const errorCount = items.filter((it) => it.status === 'error').length;
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground">
-
       {/* Header */}
-      <div className="pb-4 border-b border-border">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-          Batch Processing
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Apply mass transformations to dozens of PDF documents at once. Fast, concurrent in-browser execution with single-click ZIP archive export.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
+            <FolderArchive className="w-6 h-6 text-primary" />
+            Batch Processing Hub
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Apply bulk transformations to dozens of PDF documents at once. Fast, concurrent in-browser execution with single-click ZIP archive export.
+          </p>
+        </div>
+
+        <button
+          onClick={handleLoadSampleFiles}
+          disabled={isProcessing}
+          className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-medium cursor-pointer transition-colors shadow-xs"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Load Sample Files
+        </button>
       </div>
 
-      {/* Operation Selection */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+      {/* Operation Selection Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
         <button
           onClick={() => setOperation('compress')}
-          className={`p-4 rounded-lg border text-left transition-all ${
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
             operation === 'compress'
-              ? 'border-primary bg-accent/40 shadow-xs'
+              ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Minimize2 className="w-5 h-5 text-primary mb-2" />
-          <div className="font-semibold text-xs text-foreground">Batch Compress</div>
-          <div className="text-[11px] text-muted-foreground">Optimize streams & file size</div>
-        </button>
-
-        <button
-          onClick={() => setOperation('sanitize')}
-          className={`p-4 rounded-lg border text-left transition-all ${
-            operation === 'sanitize'
-              ? 'border-primary bg-accent/40 shadow-xs'
-              : 'border-border bg-card hover:bg-secondary/40'
-          }`}
-        >
-          <ShieldCheck className="w-5 h-5 text-primary mb-2" />
-          <div className="font-semibold text-xs text-foreground">Batch Sanitize</div>
-          <div className="text-[11px] text-muted-foreground">Strip author & metadata</div>
+          <Minimize2 className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Compress</div>
+          <div className="text-[11px] text-muted-foreground">Reduce size</div>
         </button>
 
         <button
           onClick={() => setOperation('watermark')}
-          className={`p-4 rounded-lg border text-left transition-all ${
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
             operation === 'watermark'
-              ? 'border-primary bg-accent/40 shadow-xs'
+              ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Stamp className="w-5 h-5 text-primary mb-2" />
-          <div className="font-semibold text-xs text-foreground">Batch Watermark</div>
-          <div className="text-[11px] text-muted-foreground">Stamp custom text on all files</div>
+          <Stamp className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Watermark</div>
+          <div className="text-[11px] text-muted-foreground">Stamp all pages</div>
         </button>
 
         <button
-          onClick={() => setOperation('merge')}
-          className={`p-4 rounded-lg border text-left transition-all ${
-            operation === 'merge'
-              ? 'border-primary bg-accent/40 shadow-xs'
+          onClick={() => setOperation('rotate')}
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            operation === 'rotate'
+              ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
           }`}
         >
-          <Layers className="w-5 h-5 text-primary mb-2" />
-          <div className="font-semibold text-xs text-foreground">Batch Merge</div>
-          <div className="text-[11px] text-muted-foreground">Combine all into 1 file</div>
+          <RotateCw className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Rotate</div>
+          <div className="text-[11px] text-muted-foreground">Batch 90°/180°/270°</div>
+        </button>
+
+        <button
+          onClick={() => setOperation('protect')}
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            operation === 'protect'
+              ? 'border-primary bg-primary/10 shadow-xs'
+              : 'border-border bg-card hover:bg-secondary/40'
+          }`}
+        >
+          <Lock className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Protect</div>
+          <div className="text-[11px] text-muted-foreground">Encrypt passwords</div>
+        </button>
+
+        <button
+          onClick={() => setOperation('sanitize')}
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            operation === 'sanitize'
+              ? 'border-primary bg-primary/10 shadow-xs'
+              : 'border-border bg-card hover:bg-secondary/40'
+          }`}
+        >
+          <ShieldCheck className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Sanitize</div>
+          <div className="text-[11px] text-muted-foreground">Strip metadata</div>
+        </button>
+
+        <button
+          onClick={() => setOperation('extract-text')}
+          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+            operation === 'extract-text'
+              ? 'border-primary bg-primary/10 shadow-xs'
+              : 'border-border bg-card hover:bg-secondary/40'
+          }`}
+        >
+          <FileText className="w-5 h-5 text-primary mb-1.5" />
+          <div className="font-semibold text-xs text-foreground">Extract Text</div>
+          <div className="text-[11px] text-muted-foreground">Output .txt files</div>
         </button>
       </div>
 
+      {/* Operation Options Toolbar */}
       {operation === 'watermark' && (
-        <div className="p-3.5 rounded-md bg-secondary/40 border border-border flex items-center gap-3">
-          <label className="text-xs font-medium text-foreground">Watermark Text:</label>
+        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+          <label className="text-xs font-medium text-foreground">Watermark Stamp Text:</label>
           <input
             type="text"
             value={watermarkText}
             onChange={(e) => setWatermarkText(e.target.value)}
-            className="px-3 py-1.5 rounded-md border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+            className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary max-w-xs"
           />
         </div>
       )}
 
-      {/* Upload Zone */}
+      {operation === 'rotate' && (
+        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+          <label className="text-xs font-medium text-foreground">Rotation Degree:</label>
+          <select
+            value={rotationAngle}
+            onChange={(e) => setRotationAngle(Number(e.target.value))}
+            className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer"
+          >
+            <option value={90}>90° Clockwise</option>
+            <option value={180}>180° Flip</option>
+            <option value={270}>270° (90° Counter-Clockwise)</option>
+          </select>
+        </div>
+      )}
+
+      {operation === 'protect' && (
+        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+          <label className="text-xs font-medium text-foreground">Encryption Password:</label>
+          <input
+            type="password"
+            value={batchPassword}
+            onChange={(e) => setBatchPassword(e.target.value)}
+            className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary max-w-xs"
+          />
+        </div>
+      )}
+
+      {/* Upload DropZone */}
       <DropZone
         onFilesSelected={handleFilesSelected}
         multiple={true}
-        maxFiles={50}
-        title="Drop multiple PDF documents here"
-        subtitle="Queued files are processed completely client-side in memory"
+        maxFiles={100}
+        title="Drop multiple PDF documents to add to queue"
+        subtitle="Up to 100 documents supported simultaneously with 100% private in-browser processing"
       />
 
-      {/* Files Queue List */}
+      {/* Queue List & Progress */}
       {items.length > 0 && (
-        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-foreground">
-              Queue ({items.length} files, {completedCount} completed)
-            </span>
+        <div className="space-y-4">
+          {/* Queue Statistics Bar */}
+          <div className="p-4 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-6">
+              <div>
+                <span className="text-[11px] text-muted-foreground block">Queued Files</span>
+                <span className="text-lg font-bold text-foreground">{items.length}</span>
+              </div>
+              <div>
+                <span className="text-[11px] text-muted-foreground block">Completed</span>
+                <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                  {completedCount}
+                </span>
+              </div>
+              {errorCount > 0 && (
+                <div>
+                  <span className="text-[11px] text-muted-foreground block">Failed</span>
+                  <span className="text-lg font-bold text-rose-600 dark:text-rose-400">
+                    {errorCount}
+                  </span>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center gap-2">
               <button
                 onClick={handleClearAll}
-                className="text-muted-foreground hover:text-destructive flex items-center gap-1 font-medium"
+                disabled={isProcessing}
+                className="px-3 py-1.5 rounded-lg border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Clear All</span>
+                Clear Queue
+              </button>
+
+              {completedCount > 0 && (
+                <button
+                  onClick={handleDownloadAllZip}
+                  className="px-3.5 py-1.5 rounded-lg border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download All as ZIP</span>
+                </button>
+              )}
+
+              <button
+                onClick={handleStartBatch}
+                disabled={isProcessing}
+                className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5" />
+                <span>{isProcessing ? 'Processing Queue...' : 'Run Batch Operation'}</span>
               </button>
             </div>
           </div>
 
-          <div className="divide-y divide-border border border-border rounded-md overflow-hidden max-h-80 overflow-y-auto">
-            {items.map((item) => (
+          {/* Queue File Items */}
+          <div className="space-y-2">
+            {items.map((it) => (
               <div
-                key={item.id}
-                className="p-3.5 flex items-center justify-between gap-3 text-xs bg-background/50"
+                key={it.id}
+                className="p-3 rounded-xl border border-border bg-card flex items-center justify-between gap-4 shadow-2xs"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium text-foreground truncate">{item.name}</div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {formatFileSize(item.size)}
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+                    <FileText className="w-4 h-4 text-primary" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-foreground truncate">{it.name}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {formatFileSize(it.size)}
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  {item.status === 'pending' && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
-                      Pending
-                    </span>
+                {/* Status indicator */}
+                <div className="flex items-center gap-3 shrink-0">
+                  {it.status === 'pending' && (
+                    <span className="text-[11px] text-muted-foreground">Pending</span>
                   )}
-                  {item.status === 'processing' && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent text-primary animate-pulse font-medium">
+                  {it.status === 'processing' && (
+                    <span className="text-[11px] text-primary font-medium animate-pulse">
                       Processing...
                     </span>
                   )}
-                  {item.status === 'completed' && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center gap-1 font-medium">
-                      <CheckCircle2 className="w-3 h-3" /> Done
+                  {it.status === 'completed' && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Done
+                      </span>
+                      {it.outputBytes && (
+                        <button
+                          onClick={() => downloadUint8Array(it.outputBytes!, it.outputName || it.name)}
+                          className="p-1 rounded hover:bg-secondary text-primary cursor-pointer"
+                          title="Download file"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {it.status === 'error' && (
+                    <span className="text-[11px] text-rose-500 font-medium flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5" /> {it.error || 'Error'}
                     </span>
                   )}
-                  {item.status === 'error' && (
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-destructive/10 text-destructive flex items-center gap-1 font-medium">
-                      <AlertCircle className="w-3 h-3" /> Error
-                    </span>
+
+                  {!isProcessing && (
+                    <button
+                      onClick={() => handleRemoveItem(it.id)}
+                      className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
+                      title="Remove from queue"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   )}
                 </div>
               </div>
             ))}
-          </div>
-
-          {/* Action Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleStartBatch}
-                disabled={isProcessing || items.length === 0}
-                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
-              >
-                <Play className="w-4 h-4" />
-                <span>{isProcessing ? 'Processing Queue...' : 'Start Batch Job'}</span>
-              </button>
-
-              {isProcessing && (
-                <button
-                  onClick={() => setIsCancelled(true)}
-                  className="px-3 py-2 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-medium"
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-
-            {completedCount > 0 && operation !== 'merge' && (
-              <button
-                onClick={handleDownloadAllZip}
-                className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download All as ZIP ({completedCount})</span>
-              </button>
-            )}
           </div>
         </div>
       )}

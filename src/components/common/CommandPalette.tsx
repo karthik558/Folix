@@ -37,6 +37,7 @@ import {
   SearchCode,
   ArrowRight,
   Sparkles,
+  GitCompare,
 } from 'lucide-react';
 import { TOOLS } from '@/lib/toolsData';
 import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
@@ -76,6 +77,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Lock,
   CheckSquare,
   SearchCode,
+  GitCompare,
 };
 
 interface CommandPaletteProps {

@@ -338,4 +338,125 @@ describe('OpenPDF Studio Core Engines', () => {
     const meta = await getPdfMetadata(annotated);
     expect(meta.pageCount).toBe(2);
   });
+
+  it('13. Visual Diff engine computes word-level diff, similarity scores and reports', async () => {
+    const { tokenizeWords, computeWordDiff, generateComparisonReport } = await import(
+      '../lib/pdf/compare'
+    );
+
+    const textA = 'Agreement between Company A and Partner B with term of two years.';
+    const textB = 'Agreement between Company A and Partner C with term of five years and NDA.';
+
+    const wordsA = tokenizeWords(textA);
+    const wordsB = tokenizeWords(textB);
+
+    expect(wordsA.length).toBeGreaterThan(5);
+    expect(wordsB.length).toBeGreaterThan(5);
+
+    const diff = computeWordDiff(wordsA, wordsB);
+    expect(diff.additions).toBeGreaterThan(0);
+    expect(diff.deletions).toBeGreaterThan(0);
+    expect(diff.unchanged).toBeGreaterThan(5);
+
+    const report = generateComparisonReport({
+      fileNameA: 'Baseline.pdf',
+      fileNameB: 'Modified.pdf',
+      pageCountA: 1,
+      pageCountB: 1,
+      totalPagesCompared: 1,
+      overallSimilarity: 82,
+      totalAdditions: diff.additions,
+      totalDeletions: diff.deletions,
+      totalUnchanged: diff.unchanged,
+      pages: [
+        {
+          pageNumber: 1,
+          status: 'modified',
+          similarity: 82,
+          textA,
+          textB,
+          wordsA: diff.wordsAAnnotated,
+          wordsB: diff.wordsBAnnotated,
+          diffTokens: diff.tokens,
+          additions: diff.additions,
+          deletions: diff.deletions,
+          unchanged: diff.unchanged,
+        },
+      ],
+    });
+
+    expect(report).toContain('Folix Visual Diff');
+    expect(report).toContain('82%');
+    expect(report).toContain('Baseline.pdf');
+  });
+
+  it('14. Creates interactive AcroForms, exports CSV/JSON data, and flattens fields', async () => {
+    const {
+      createInteractiveFormDocument,
+      getFormFields,
+      fillFormFields,
+      flattenForm,
+      exportFormDataJson,
+      exportFormDataCsv,
+    } = await import('../lib/pdf/forms');
+
+    const formPdf = await createInteractiveFormDocument('Employment Application', [
+      {
+        id: 'emp_name',
+        name: 'applicant_name',
+        type: 'text',
+        pageIndex: 0,
+        x: 50,
+        y: 100,
+        width: 200,
+        height: 25,
+        value: 'Jane Doe',
+      },
+      {
+        id: 'emp_role',
+        name: 'job_role',
+        type: 'dropdown',
+        pageIndex: 0,
+        x: 50,
+        y: 150,
+        width: 180,
+        height: 25,
+        value: 'Engineer',
+        options: ['Engineer', 'Product Manager', 'Designer'],
+      },
+      {
+        id: 'emp_agree',
+        name: 'terms_agree',
+        type: 'checkbox',
+        pageIndex: 0,
+        x: 50,
+        y: 200,
+        width: 20,
+        height: 20,
+        value: true,
+      },
+    ]);
+
+    expect(formPdf).toBeInstanceOf(Uint8Array);
+
+    const fields = await getFormFields(formPdf);
+    expect(fields.length).toBe(3);
+    expect(fields.some((f) => f.name === 'applicant_name')).toBe(true);
+
+    const jsonData = await exportFormDataJson(formPdf);
+    expect(jsonData.applicant_name).toBe('Jane Doe');
+
+    const csvData = await exportFormDataCsv(formPdf);
+    expect(csvData).toContain('FieldName,FieldType,Value');
+    expect(csvData).toContain('applicant_name');
+
+    const filled = await fillFormFields(formPdf, { applicant_name: 'John Smith' });
+    const filledFields = await getFormFields(filled);
+    const applicantField = filledFields.find((f) => f.name === 'applicant_name');
+    expect(applicantField?.value).toBe('John Smith');
+
+    const flattened = await flattenForm(filled);
+    expect(flattened).toBeInstanceOf(Uint8Array);
+  });
 });
+

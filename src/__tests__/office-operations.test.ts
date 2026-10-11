@@ -290,4 +290,121 @@ describe('Folix Office Suite Engines', () => {
     expect(pptxBytes).toBeInstanceOf(Uint8Array);
     expect(pptxBytes.byteLength).toBeGreaterThan(500);
   });
+
+  it('13. Supports multi-sheet Excel workbooks and dynamic SVG chart generation', async () => {
+    const {
+      exportWorkbookToXlsx,
+      importWorkbookFromXlsx,
+      extractChartData,
+      generateChartSvg,
+    } = await import('../lib/office/sheets');
+
+    const sheet1Grid = {
+      A1: { value: 'Product' },
+      B1: { value: 'Revenue' },
+      A2: { value: 'Laptops' },
+      B2: { value: '45000' },
+      A3: { value: 'Phones' },
+      B3: { value: '32000' },
+      A4: { value: 'Tablets' },
+      B4: { value: '18000' },
+    };
+
+    const sheet2Grid = {
+      A1: { value: 'Quarter' },
+      B1: { value: 'Growth' },
+      A2: { value: 'Q1' },
+      B2: { value: '12' },
+      A3: { value: 'Q2' },
+      B3: { value: '25' },
+    };
+
+    // 1. Export Multi-Sheet Workbook
+    const workbookBytes = exportWorkbookToXlsx([
+      { name: 'Hardware', grid: sheet1Grid, rows: 10, cols: 5 },
+      { name: 'Quarterly', grid: sheet2Grid, rows: 10, cols: 5 },
+    ]);
+
+    expect(workbookBytes).toBeInstanceOf(Uint8Array);
+    expect(workbookBytes.byteLength).toBeGreaterThan(200);
+
+    // 2. Import and verify multiple sheets preserved
+    const importedWb = importWorkbookFromXlsx(workbookBytes);
+    expect(importedWb.sheets.length).toBe(2);
+    expect(importedWb.sheets[0].name).toBe('Hardware');
+    expect(importedWb.sheets[1].name).toBe('Quarterly');
+    expect(importedWb.sheets[0].grid['A2']?.value).toBe('Laptops');
+    expect(importedWb.sheets[1].grid['B3']?.value).toBe('25');
+
+    // 3. Extract Chart Data from Cell Range
+    const chartData = extractChartData(sheet1Grid, {
+      title: 'Q4 Product Revenue',
+      type: 'bar',
+      dataRange: 'A1:B4',
+      hasHeaderRow: true,
+    });
+
+    expect(chartData.points.length).toBe(3);
+    expect(chartData.points[0].label).toBe('Laptops');
+    expect(chartData.points[0].value).toBe(45000);
+
+    // 4. Generate SVG Chart
+    const svgBar = generateChartSvg(chartData, 500, 300);
+    expect(svgBar).toContain('<svg');
+    expect(svgBar).toContain('Q4 Product Revenue');
+    expect(svgBar).toContain('<rect');
+
+    // 5. Generate Pie / Donut SVG Chart
+    const pieData = extractChartData(sheet1Grid, {
+      title: 'Market Share',
+      type: 'pie',
+      dataRange: 'A1:B4',
+      hasHeaderRow: true,
+    });
+    const svgPie = generateChartSvg(pieData, 500, 300);
+    expect(svgPie).toContain('<svg');
+    expect(svgPie).toContain('<path');
+  });
+
+  it('14. Multi-tab document workspace store manages tabs and dual split screen', async () => {
+    const { useWorkspaceStore } = await import('../store/workspaceStore');
+
+    const store = useWorkspaceStore.getState();
+
+    // Open a Word tab
+    store.openTab({
+      id: 'tab_word_1',
+      title: 'Proposal.docx',
+      type: 'word',
+      path: '/word',
+    });
+
+    let current = useWorkspaceStore.getState();
+    expect(current.tabs.some((t) => t.id === 'tab_word_1')).toBe(true);
+    expect(current.activeTabId).toBe('tab_word_1');
+
+    // Open an Excel tab
+    store.openTab({
+      id: 'tab_excel_1',
+      title: 'Budget.xlsx',
+      type: 'excel',
+      path: '/excel',
+    });
+
+    current = useWorkspaceStore.getState();
+    expect(current.activeTabId).toBe('tab_excel_1');
+
+    // Set split view mode
+    store.setSplitMode('vertical', 'tab_word_1');
+    current = useWorkspaceStore.getState();
+    expect(current.splitMode).toBe('vertical');
+    expect(current.splitTabId).toBe('tab_word_1');
+
+    // Close tab and reset split mode
+    store.closeTab('tab_word_1');
+    current = useWorkspaceStore.getState();
+    expect(current.tabs.some((t) => t.id === 'tab_word_1')).toBe(false);
+    expect(current.splitMode).toBe('none');
+  });
 });
+

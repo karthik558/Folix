@@ -1,10 +1,11 @@
 {
   "name": "Folix",
   "short_name": "Folix",
-  "description": "Professional, Privacy-First PDF Productivity Platform",
+  "description": "Desktop-class document studio with Word processor (.docx), PowerPoint presentation creator (.pptx), Excel spreadsheet engine (.xlsx), and complete PDF editor.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#242422",
+  "orientation": "any",
+  "background_color": "#181816",
   "theme_color": "#FA5E29",
   "icons": [
     {
@@ -24,5 +25,83 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["productivity", "utilities", "business"]
+  "shortcuts": [
+    {
+      "name": "Edit PDF",
+      "short_name": "Editor",
+      "description": "Open PDF visual studio and editor",
+      "url": "/editor",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Word Processor",
+      "short_name": "Word",
+      "description": "Create and edit Word (.docx) documents",
+      "url": "/word",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Excel Spreadsheet",
+      "short_name": "Excel",
+      "description": "Create spreadsheets, multi-sheet workbooks and charts",
+      "url": "/excel",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Batch Processing",
+      "short_name": "Batch",
+      "description": "Bulk transform dozens of documents",
+      "url": "/batch",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "Compare Documents",
+      "short_name": "Compare",
+      "description": "Visual diff side-by-side document comparison",
+      "url": "/compare",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    },
+    {
+      "name": "AcroForms Builder",
+      "short_name": "Forms",
+      "description": "Build and fill interactive PDF forms",
+      "url": "/forms",
+      "icons": [{ "src": "/icon.png", "sizes": "512x512" }]
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/editor",
+      "name": "PDF Document",
+      "accept": {
+        "application/pdf": [".pdf"]
+      }
+    },
+    {
+      "action": "/word",
+      "name": "Word Document",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "text/plain": [".txt"]
+      }
+    },
+    {
+      "action": "/excel",
+      "name": "Excel Spreadsheet",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+        "application/vnd.ms-excel": [".xls"],
+        "text/csv": [".csv"]
+      }
+    },
+    {
+      "action": "/powerpoint",
+      "name": "PowerPoint Presentation",
+      "accept": {
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"]
+      }
+    }
+  ],
+  "categories": ["productivity", "utilities", "business", "office"]
 }
+

@@ -24,6 +24,9 @@ import {
   Table,
   PanelLeftClose,
   X,
+  FolderArchive,
+  GitCompare,
+  CheckSquare,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -91,6 +94,9 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
 
   const toolsNav = [
     { name: 'Edit PDF', href: '/editor', icon: PenLine },
+    { name: 'Batch Processing', href: '/batch', icon: FolderArchive },
+    { name: 'Compare PDF', href: '/compare', icon: GitCompare },
+    { name: 'AcroForms', href: '/forms', icon: CheckSquare },
     { name: 'Organize Pages', href: '/organize', icon: Layers },
     { name: 'Merge & Combine', href: '/tools/merge-pdf', icon: Files },
     { name: 'Split PDF', href: '/tools/split-pdf', icon: Scissors },

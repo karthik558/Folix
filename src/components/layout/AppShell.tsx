@@ -8,6 +8,9 @@ import { Footer } from '@/components/layout/Footer';
 import { MobileNav } from '@/components/layout/MobileNav';
 
 import { usePdfStore } from '@/store/pdfStore';
+import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar';
+import { useWorkspaceStore } from '@/store/workspaceStore';
+import { X } from 'lucide-react';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -17,9 +20,12 @@ export function AppShell({ children }: AppShellProps) {
   const pathname = usePathname();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const pdfBytes = usePdfStore((s) => s.pdfBytes);
+  const { splitMode, splitTabId, tabs, setSplitMode } = useWorkspaceStore();
 
-  // Active full-height workspace when editing a loaded document
-  const isEditorWithDoc = pathname.startsWith('/editor') && !!pdfBytes;
+  const splitTab = splitMode !== 'none' && splitTabId ? tabs.find((t) => t.id === splitTabId) : null;
+
+  // Active full-height workspace when editing a loaded document or in split screen
+  const isEditorWithDoc = (pathname.startsWith('/editor') && !!pdfBytes) || splitMode !== 'none';
 
   // Auto close mobile drawer on route change
   React.useEffect(() => {
@@ -55,9 +61,42 @@ export function AppShell({ children }: AppShellProps) {
         }`}
       >
         <AppHeader onToggleMobileNav={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)} />
-        <main className={`flex-1 ${isEditorWithDoc ? 'overflow-hidden flex flex-col min-h-0' : ''}`}>
-          {children}
-        </main>
+        <WorkspaceTabBar />
+
+        {splitTab && splitMode === 'vertical' ? (
+          <div className="flex-1 flex flex-col sm:flex-row overflow-hidden min-h-0">
+            {/* Primary Pane */}
+            <div className="flex-1 min-w-0 border-r border-border overflow-y-auto flex flex-col">
+              {children}
+            </div>
+
+            {/* Secondary Split Pane */}
+            <div className="flex-1 min-w-0 overflow-hidden flex flex-col bg-background">
+              <div className="px-3 py-1.5 bg-sidebar border-b border-border flex items-center justify-between text-xs">
+                <span className="font-medium text-muted-foreground text-[11px] truncate">
+                  Split Screen: {splitTab.title}
+                </span>
+                <button
+                  onClick={() => setSplitMode('none')}
+                  className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+                  title="Close Split View"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <iframe
+                src={splitTab.path}
+                className="w-full flex-1 border-0"
+                title={splitTab.title}
+              />
+            </div>
+          </div>
+        ) : (
+          <main className={`flex-1 ${isEditorWithDoc ? 'overflow-hidden flex flex-col min-h-0' : ''}`}>
+            {children}
+          </main>
+        )}
+
         {!isEditorWithDoc && <Footer />}
       </div>
 
