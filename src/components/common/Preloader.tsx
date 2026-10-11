@@ -1,23 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Image from 'next/image';
 
 export function Preloader() {
-  const [mounted, setMounted] = useState(false);
   const [isFading, setIsFading] = useState(false);
   const [isDestroyed, setIsDestroyed] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    // Display briefly on initial website load / reload, then smoothly fade out
+    // Keep visible briefly on initial load / reload so bounce animation plays smoothly
     const fadeTimer = setTimeout(() => {
       setIsFading(true);
-    }, 700);
+    }, 900);
 
     const destroyTimer = setTimeout(() => {
       setIsDestroyed(true);
-    }, 1100);
+    }, 1350);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -30,40 +27,47 @@ export function Preloader() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-[99999] bg-background flex flex-col items-center justify-center select-none transition-opacity duration-400 ease-out ${
+      className={`fixed inset-0 z-[99999] bg-[#FAF9F6] dark:bg-[#1C1A17] flex flex-col items-center justify-center select-none transition-opacity duration-400 ease-out ${
         isFading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      <div className="flex flex-col items-center justify-center p-8">
-        {/* Animated Bouncing Folix Logo (Theme Aware) */}
-        <div className="relative animate-preloader-bounce">
-          {/* Light Mode Logo */}
-          <Image
-            src="/folix-logo-light.png"
-            alt="Folix"
-            width={140}
-            height={44}
-            className="folix-logo-light h-9 sm:h-11 w-auto object-contain drop-shadow-xs"
-            priority
-          />
-          {/* Dark Mode Logo */}
-          <Image
-            src="/folix-logo-dark.png"
-            alt="Folix"
-            width={140}
-            height={44}
-            className="folix-logo-dark h-9 sm:h-11 w-auto object-contain drop-shadow-xs"
-            priority
-          />
-        </div>
+      <style>{`
+        @keyframes folixPreloaderBounce {
+          0%, 100% {
+            transform: translateY(0) scale(1);
+          }
+          50% {
+            transform: translateY(-12px) scale(1.04);
+          }
+        }
+        @keyframes folixPreloaderPulse {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.75;
+          }
+        }
+        .folix-preloader-bounce {
+          animation: folixPreloaderBounce 1.1s cubic-bezier(0.34, 1.56, 0.64, 1) infinite, folixPreloaderPulse 1.1s ease-in-out infinite;
+          will-change: transform, opacity;
+        }
+      `}</style>
 
-        {/* Dynamic Shadow Pulse */}
-        <div className="w-24 h-2 bg-primary/25 rounded-full blur-[3px] mt-2 animate-preloader-blink" />
-
-        {/* Indeterminate Micro Progress Bar */}
-        <div className="w-32 h-1 bg-secondary rounded-full mt-6 overflow-hidden relative border border-border/40">
-          <div className="absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-primary to-transparent rounded-full animate-shimmer-bar" />
-        </div>
+      {/* Pure, Crisp Animated Folix Logo - No Blurred Elements */}
+      <div className="folix-preloader-bounce flex items-center justify-center p-4">
+        {/* Light Mode Logo */}
+        <img
+          src="/folix-logo-light.png"
+          alt="Folix"
+          className="folix-logo-light h-11 sm:h-12 w-auto object-contain select-none"
+        />
+        {/* Dark Mode Logo */}
+        <img
+          src="/folix-logo-dark.png"
+          alt="Folix"
+          className="folix-logo-dark h-11 sm:h-12 w-auto object-contain select-none"
+        />
       </div>
     </div>
   );
