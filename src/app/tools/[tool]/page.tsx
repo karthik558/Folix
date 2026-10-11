@@ -147,6 +147,12 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     notFound();
   }
 
+  useEffect(() => {
+    if (toolDef?.title) {
+      document.title = `Folix | ${toolDef.title}`;
+    }
+  }, [toolDef]);
+
   // If this tool belongs to the universal converter, redirect with preselected mode
   useEffect(() => {
     if (toolDef && toolDef.path && toolDef.path.startsWith('/convert?')) {

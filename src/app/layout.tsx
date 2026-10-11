@@ -15,7 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Folix | Desktop Office & Document Suite (Word, PowerPoint, Excel, PDF)',
+  title: {
+    default: 'Folix',
+    template: 'Folix | %s',
+  },
   description:
     'Desktop-class document studio with Word processor (.docx), PowerPoint presentation creator (.pptx), Excel spreadsheet engine (.xlsx), and complete PDF editor. 100% free, private, and client-side.',
   keywords: [
