@@ -249,13 +249,13 @@ export default function HomePage() {
 
   const filteredFiles = isMounted
     ? recentFiles.filter((file) => {
-        if (activeTab === 'Starred') return Boolean(file.isStarred);
-        if (activeTab === 'PDF') return file.type === 'PDF' || file.name.endsWith('.pdf');
-        if (activeTab === 'Word') return file.type === 'Word' || file.name.endsWith('.docx') || file.name.endsWith('.doc');
-        if (activeTab === 'Excel') return file.type === 'Excel' || file.name.endsWith('.xlsx') || file.name.endsWith('.csv');
-        if (activeTab === 'PowerPoint') return file.type === 'PowerPoint' || file.name.endsWith('.pptx') || file.name.endsWith('.ppt');
-        return true;
-      })
+      if (activeTab === 'Starred') return Boolean(file.isStarred);
+      if (activeTab === 'PDF') return file.type === 'PDF' || file.name.endsWith('.pdf');
+      if (activeTab === 'Word') return file.type === 'Word' || file.name.endsWith('.docx') || file.name.endsWith('.doc');
+      if (activeTab === 'Excel') return file.type === 'Excel' || file.name.endsWith('.xlsx') || file.name.endsWith('.csv');
+      if (activeTab === 'PowerPoint') return file.type === 'PowerPoint' || file.name.endsWith('.pptx') || file.name.endsWith('.ppt');
+      return true;
+    })
     : [];
 
   const filterTabs: FilterTab[] = ['All Files', 'PDF', 'Word', 'Excel', 'PowerPoint', 'Starred'];
@@ -277,18 +277,11 @@ export default function HomePage() {
 
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
-        {/* Light Mode Artwork: Transparent background with vibrant 3D document cards & glowing rings */}
+        {/* Hero Banner Artwork: Single banner.png with consistent scale and reduced opacity across light & dark modes */}
         <img
-          src="/banner-light.png"
+          src="/banner.png"
           alt="Folix Document Suite"
-          className="block dark:hidden absolute right-0 top-0 bottom-0 w-full md:w-4/5 lg:w-2/3 h-full object-contain object-right pointer-events-none select-none opacity-95"
-        />
-
-        {/* Dark Mode Artwork: Blends into dark card #282724 */}
-        <img
-          src="/banner-dark.png"
-          alt="Folix Document Suite"
-          className="hidden dark:block absolute right-0 top-0 bottom-0 w-full md:w-4/5 lg:w-2/3 h-full object-cover object-right pointer-events-none select-none"
+          className="absolute right-0 top-0 bottom-0 w-full md:w-4/5 lg:w-2/3 h-full object-cover object-right pointer-events-none select-none opacity-70 transition-opacity"
         />
 
         {/* Left Fading Gradient Overlay for crystal-clear readability */}
@@ -348,7 +341,7 @@ export default function HomePage() {
           <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Quick Tools</h2>
           <Link
             href="/tools"
-            className="text-xs font-semibold text-[#FF5A36] hover:underline flex items-center gap-1 transition-colors"
+            className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 transition-colors"
           >
             <span>See All Tools</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -374,7 +367,7 @@ export default function HomePage() {
                 </div>
 
                 <div className="space-y-0.5 pt-2">
-                  <h3 className="text-xs font-bold text-foreground group-hover:text-[#FF5A36] transition-colors truncate">
+                  <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                     {tool.title}
                   </h3>
                   <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
@@ -405,7 +398,7 @@ export default function HomePage() {
                   {app.letter}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs font-bold text-foreground group-hover:text-[#FF5A36] transition-colors truncate">
+                  <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
                     {app.title}
                   </h3>
                   <p className="text-[11px] text-muted-foreground truncate mt-0.5">
@@ -434,15 +427,14 @@ export default function HomePage() {
                   <button
                     key={tab}
                     onClick={() => setActiveTab(tab)}
-                    className={`relative py-1 px-1.5 font-medium transition-colors cursor-pointer select-none whitespace-nowrap ${
-                      isActive
-                        ? 'text-foreground font-semibold'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+                    className={`relative py-1 px-1.5 font-medium transition-colors cursor-pointer select-none whitespace-nowrap ${isActive
+                      ? 'text-foreground font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                      }`}
                   >
                     {tab}
                     {isActive && (
-                      <span className="absolute -bottom-1.25 left-0 right-0 h-0.5 bg-[#FF5A36] rounded-full" />
+                      <span className="absolute -bottom-1.25 left-0 right-0 h-0.5 bg-primary rounded-full" />
                     )}
                   </button>
                 );
@@ -471,7 +463,7 @@ export default function HomePage() {
                           className="text-muted-foreground hover:text-foreground cursor-pointer flex items-center"
                         >
                           {selectedFileIds.size > 0 && selectedFileIds.size === filteredFiles.length ? (
-                            <CheckSquare className="w-4 h-4 text-[#FF5A36]" />
+                            <CheckSquare className="w-4 h-4 text-primary" />
                           ) : (
                             <Square className="w-4 h-4" />
                           )}
@@ -492,9 +484,8 @@ export default function HomePage() {
                       return (
                         <tr
                           key={item.id}
-                          className={`hover:bg-secondary/40 transition-colors group cursor-pointer ${
-                            isSelected ? 'bg-secondary/60' : ''
-                          }`}
+                          className={`hover:bg-secondary/40 transition-colors group cursor-pointer ${isSelected ? 'bg-secondary/60' : ''
+                            }`}
                           onClick={() => handleOpenFile(item)}
                         >
                           {/* Checkbox */}
@@ -558,9 +549,8 @@ export default function HomePage() {
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 onClick={() => toggleStar(item.id)}
-                                className={`p-1 rounded hover:bg-secondary transition-colors ${
-                                  item.isStarred ? 'text-amber-500' : 'text-muted-foreground/40 hover:text-muted-foreground'
-                                }`}
+                                className={`p-1 rounded hover:bg-secondary transition-colors ${item.isStarred ? 'text-amber-500' : 'text-muted-foreground/40 hover:text-muted-foreground'
+                                  }`}
                                 title={item.isStarred ? 'Unstar' : 'Star'}
                               >
                                 <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-amber-500' : ''}`} />
@@ -628,7 +618,7 @@ export default function HomePage() {
                   </div>
 
                   <div className="space-y-1">
-                    <h3 className="text-xs font-semibold text-foreground group-hover:text-[#FF5A36] transition-colors truncate">
+                    <h3 className="text-xs font-semibold text-foreground group-hover:text-primary transition-colors truncate">
                       {item.name}
                     </h3>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
