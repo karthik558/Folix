@@ -24,6 +24,8 @@ import { usePdfStore } from '@/store/pdfStore';
 import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
 import { fileToUint8Array, formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
+import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
+import { createSampleDocumentPdf } from '@/lib/pdf/sampleDocs';
 
 type FilterTab = 'All Files' | 'PDF' | 'Word' | 'Excel' | 'PowerPoint' | 'Starred';
 type ViewMode = 'list' | 'grid';
@@ -85,9 +87,13 @@ export default function HomePage() {
     }
 
     const bytes = await fileToUint8Array(file);
+    const fileId = `rf-${Date.now()}`;
+    await saveFileBytes(fileId, bytes);
+    await saveFileBytes(file.name, bytes);
     await loadDocument(bytes, file.name);
 
     addFile({
+      id: fileId,
       name: file.name,
       type: 'PDF',
       size: file.size,
@@ -114,18 +120,24 @@ export default function HomePage() {
       return;
     }
 
-    // Default: PDF Editor
-    const blank = await createBlankPdf({
-      pageCount: item.pageCount || 2,
-      title: item.name.replace(/\.pdf$/i, ''),
-    });
-    await loadDocument(blank, item.name);
+    // Default: PDF Editor - Retrieve real bytes from IndexedDB cache or rich sample doc
+    let bytes = await getFileBytes(item.id);
+    if (!bytes && item.name) {
+      bytes = await getFileBytes(item.name);
+    }
+    if (!bytes) {
+      bytes = await createSampleDocumentPdf(item.name);
+      await saveFileBytes(item.id, bytes);
+      await saveFileBytes(item.name, bytes);
+    }
+
+    await loadDocument(bytes, item.name);
     router.push('/editor');
   };
 
   const handleCreateNewDoc = async () => {
-    const blank = await createBlankPdf({ pageCount: 1, title: 'Untitled Document' });
-    await loadDocument(blank, 'Untitled.pdf');
+    const docBytes = await createSampleDocumentPdf('Untitled.pdf');
+    await loadDocument(docBytes, 'Untitled.pdf');
     router.push('/editor');
   };
 
@@ -391,12 +403,12 @@ export default function HomePage() {
 
       {/* 4. Recent Files Section matching Reference Screenshot */}
       <div id="recent-files" className="space-y-3 pt-1">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1 border-b border-border/60">
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Recent Files</h2>
+        <div className="flex items-center justify-between gap-4 pb-1 border-b border-border/60">
+          <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+            <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight shrink-0">Recent Files</h2>
 
-            {/* Filter Tabs */}
-            <div className="flex items-center gap-2 sm:gap-3 text-xs overflow-x-auto">
+            {/* Filter Tabs with scrollbars hidden to eliminate scrollbar dot/thumb artifact */}
+            <div className="flex items-center gap-2 sm:gap-3 text-xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
               {filterTabs.map((tab) => {
                 const isActive = activeTab === tab;
                 return (
@@ -417,32 +429,6 @@ export default function HomePage() {
                 );
               })}
             </div>
-          </div>
-
-          {/* List vs Grid View Toggle */}
-          <div className="flex items-center gap-1 self-end sm:self-auto">
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === 'list'
-                  ? 'bg-secondary text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="List view"
-            >
-              <List className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-secondary text-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-              title="Grid view"
-            >
-              <LayoutGrid className="w-4 h-4" />
-            </button>
           </div>
         </div>
 

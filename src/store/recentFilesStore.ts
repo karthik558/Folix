@@ -61,7 +61,7 @@ export const DEFAULT_RECENT_FILES: RecentFileItem[] = [
 
 interface RecentFilesState {
   files: RecentFileItem[];
-  addFile: (file: Omit<RecentFileItem, 'id'>) => void;
+  addFile: (file: Omit<RecentFileItem, 'id'> & { id?: string }) => void;
   toggleStar: (id: string) => void;
   removeFile: (id: string) => void;
   clearFiles: () => void;
@@ -89,7 +89,7 @@ export const useRecentFilesStore = create<RecentFilesState>()(
               {
                 ...fileData,
                 type,
-                id: `rf-${Date.now()}`,
+                id: fileData.id || `rf-${Date.now()}`,
               },
               ...existing,
             ].slice(0, 30),

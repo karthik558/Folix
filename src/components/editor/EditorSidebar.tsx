@@ -9,8 +9,7 @@ import {
   Trash2,
   Plus,
   Copy,
-  LayoutGrid,
-  MoreVertical,
+  Layers,
 } from 'lucide-react';
 
 interface EditorSidebarProps {
@@ -27,59 +26,49 @@ export function EditorSidebar({
   onRotatePage,
 }: EditorSidebarProps) {
   const { pageCount, currentPage, setCurrentPage, thumbnails } = usePdfStore();
-  const [activeTab, setActiveTab] = useState<'pages' | 'bookmarks' | 'attachments'>('pages');
 
   const totalPages = Math.max(pageCount || 1, 1);
 
   return (
     <aside className="w-48 sm:w-52 shrink-0 border-r border-border bg-card flex flex-col h-full select-none overflow-hidden transition-colors">
-      {/* 1. Header Tabs matching Screenshot: Pages, Bookmarks, Attachments */}
-      <div className="flex items-center border-b border-border text-xs px-2 pt-2 bg-secondary/30">
-        <button
-          onClick={() => setActiveTab('pages')}
-          className={cn(
-            'px-2.5 py-1.5 font-bold text-xs border-b-2 transition-colors cursor-pointer',
-            activeTab === 'pages'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          )}
-        >
-          Pages
-        </button>
-        <button
-          onClick={() => setActiveTab('bookmarks')}
-          className={cn(
-            'px-2.5 py-1.5 font-semibold text-xs border-b-2 transition-colors cursor-pointer',
-            activeTab === 'bookmarks'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          )}
-        >
-          Bookmarks
-        </button>
-        <button
-          onClick={() => setActiveTab('attachments')}
-          className={cn(
-            'px-2.5 py-1.5 font-semibold text-xs border-b-2 transition-colors cursor-pointer',
-            activeTab === 'attachments'
-              ? 'border-primary text-primary'
-              : 'border-transparent text-muted-foreground hover:text-foreground'
-          )}
-        >
-          Attachments
-        </button>
-      </div>
+      {/* 1. Clean Pages Panel Header with Page Count & Action Toolbar */}
+      <div className="h-11 px-3 border-b border-border flex items-center justify-between text-xs font-semibold text-foreground bg-secondary/30">
+        <div className="flex items-center gap-1.5">
+          <Layers className="w-3.5 h-3.5 text-primary" />
+          <span>Pages</span>
+          <span className="text-[11px] px-1.5 py-0.2 rounded bg-secondary text-muted-foreground font-mono font-medium">
+            {totalPages}
+          </span>
+        </div>
 
-      {/* 2. Action Toolbar: Rotate, Delete, Add page, View */}
-      <div className="px-3 py-1.5 border-b border-border/80 flex items-center justify-between text-muted-foreground bg-secondary/15">
         <div className="flex items-center gap-1">
           {onRotatePage && (
             <button
               onClick={() => onRotatePage(currentPage - 1)}
-              className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
+              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
               title="Rotate current page"
             >
               <RotateCw className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {onAddBlankPage && (
+            <button
+              onClick={onAddBlankPage}
+              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              title="Add blank page"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {onDuplicatePage && (
+            <button
+              onClick={() => onDuplicatePage(currentPage - 1)}
+              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              title="Duplicate current page"
+            >
+              <Copy className="w-3.5 h-3.5" />
             </button>
           )}
 
@@ -87,30 +76,13 @@ export function EditorSidebar({
             <button
               onClick={() => onDeletePage(currentPage - 1)}
               disabled={totalPages <= 1}
-              className="p-1 rounded hover:bg-secondary hover:text-destructive disabled:opacity-30 transition-colors"
+              className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-30 transition-colors cursor-pointer"
               title="Delete current page"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           )}
-
-          {onAddBlankPage && (
-            <button
-              onClick={onAddBlankPage}
-              className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-              title="Add blank page"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          )}
         </div>
-
-        <button
-          className="p-1 rounded hover:bg-secondary hover:text-foreground transition-colors"
-          title="Thumbnail settings"
-        >
-          <MoreVertical className="w-3.5 h-3.5" />
-        </button>
       </div>
 
       {/* 3. Pages Vertical Strip matching Screenshot */}

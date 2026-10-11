@@ -58,28 +58,56 @@ export function EditorToolbar({
 
   const [docName, setDocName] = useState(fileName || 'Untitled_Document.pdf');
   const [isEditingName, setIsEditingName] = useState(false);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     if (fileName) setDocName(fileName);
   }, [fileName]);
 
   const tools: { id: EditorTool; label: string; icon: React.ElementType; shortcut?: string }[] = [
-    { id: 'select', label: 'Select', icon: MousePointer, shortcut: 'V' },
+    { id: 'select', label: 'Select / Edit Text', icon: MousePointer, shortcut: 'V' },
     { id: 'hand', label: 'Hand', icon: Hand, shortcut: 'H' },
     { id: 'text', label: 'Add Text', icon: Type, shortcut: 'T' },
     { id: 'highlight', label: 'Highlight', icon: Highlighter, shortcut: 'U' },
     { id: 'draw', label: 'Draw', icon: PenTool, shortcut: 'P' },
-    { id: 'rectangle', label: 'Rectangle', icon: Square, shortcut: 'R' },
+    { id: 'rectangle', label: 'Shape', icon: Square, shortcut: 'R' },
     { id: 'redact', label: 'Redact', icon: EyeOff, shortcut: 'X' },
     { id: 'signature', label: 'Sign', icon: PenLine, shortcut: 'S' },
     { id: 'stamp', label: 'Add Image', icon: ImageIcon },
   ];
 
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files || e.target.files.length === 0) return;
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        const { currentPage, addAnnotation } = usePdfStore.getState();
+        addAnnotation({
+          id: `img_${Date.now()}`,
+          pageIndex: Math.max(0, currentPage - 1),
+          type: 'image',
+          imageDataUrl: reader.result,
+          x: 60,
+          y: 80,
+          width: 180,
+          height: 120,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleToolClick = (id: EditorTool, label: string) => {
     if (label === 'Sign' || id === 'signature') {
       onOpenSignatureModal();
     } else if (label === 'Add Image' || id === 'stamp') {
-      if (onAddImageClick) onAddImageClick();
+      if (onAddImageClick) {
+        onAddImageClick();
+      } else {
+        imageInputRef.current?.click();
+      }
     } else {
       setActiveTool(id);
     }
@@ -87,26 +115,22 @@ export function EditorToolbar({
 
   return (
     <div className="flex flex-col border-b border-border bg-card shrink-0 select-none">
-      {/* 1. Top Window Bar: macOS Dots, Title Bar, Document Tab, Zoom, View, Print */}
+      {/* Hidden File Input for Add Image */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleImageFileChange}
+      />
+
+      {/* 1. Top Document Tab Bar: Clean Document Tab & Controls (No macOS Dots or Extra Brand Text) */}
       <div className="h-11 px-3 sm:px-4 flex items-center justify-between border-b border-border/70 bg-secondary/30">
-        {/* Left: macOS Dots + Title Bar + Document Tabs */}
-        <div className="flex items-center gap-3">
-          {/* macOS window controls */}
-          <div className="flex items-center gap-1.5 pr-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#ED6A5E] hover:opacity-80 transition-opacity cursor-pointer inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#F5BF4F] hover:opacity-80 transition-opacity cursor-pointer inline-block" />
-            <span className="w-2.5 h-2.5 rounded-full bg-[#62C554] hover:opacity-80 transition-opacity cursor-pointer inline-block" />
-          </div>
-
-          {/* Title Bar Brand Indicator */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs pr-2 border-r border-border/70 select-none">
-            <span className="font-bold text-foreground">Folix</span>
-            <span className="text-muted-foreground/60 font-light">|</span>
-            <span className="text-muted-foreground font-medium">PDF Editor</span>
-          </div>
-
+        {/* Left: Document Tab & Add Page */}
+        <div className="flex items-center gap-2">
           {/* Document Tab */}
-          <div className="flex items-center gap-1 bg-card border border-border/90 px-3 py-1 rounded-md shadow-2xs">
+          <div className="flex items-center gap-2 bg-card border border-border px-3 py-1 rounded-md shadow-2xs">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Loaded locally" />
             {isEditingName ? (
               <input
                 type="text"
@@ -115,12 +139,12 @@ export function EditorToolbar({
                 onBlur={() => setIsEditingName(false)}
                 onKeyDown={(e) => e.key === 'Enter' && setIsEditingName(false)}
                 autoFocus
-                className="text-xs font-semibold text-foreground bg-transparent outline-none max-w-40"
+                className="text-xs font-semibold text-foreground bg-transparent outline-none max-w-48"
               />
             ) : (
               <span
                 onClick={() => setIsEditingName(true)}
-                className="text-xs font-semibold text-foreground hover:underline cursor-pointer truncate max-w-40 sm:max-w-xs"
+                className="text-xs font-semibold text-foreground hover:underline cursor-pointer truncate max-w-48 sm:max-w-xs"
                 title="Click to rename"
               >
                 {docName}
@@ -138,19 +162,19 @@ export function EditorToolbar({
             )}
           </div>
 
-          {/* Add Tab Button */}
+          {/* Add Tab / Page Button */}
           {onAddBlankPage && (
             <button
               onClick={onAddBlankPage}
               className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
-              title="Add page / new tab"
+              title="Add blank page"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
 
-        {/* Right: History, Zoom, Search, Print & Document Status */}
+        {/* Right: History, Zoom, Search, Print */}
         <div className="flex items-center gap-1.5 sm:gap-2 text-muted-foreground">
           {/* Undo / Redo */}
           <button
@@ -196,18 +220,6 @@ export function EditorToolbar({
           <div className="h-3.5 w-px bg-border mx-0.5" />
 
           <button
-            className="p-1.5 rounded hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
-            title="Search document"
-          >
-            <Search className="w-3.5 h-3.5" />
-          </button>
-          <button
-            className="p-1.5 rounded hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
-            title="Page view mode"
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-          </button>
-          <button
             onClick={() => window.print()}
             className="p-1.5 rounded hover:bg-secondary hover:text-foreground transition-colors hidden sm:inline-flex cursor-pointer"
             title="Print document"
@@ -250,14 +262,6 @@ export function EditorToolbar({
               </button>
             );
           })}
-
-          <button
-            className="px-2 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary flex items-center gap-1 cursor-pointer"
-            title="More tools"
-          >
-            <MoreHorizontal className="w-3.5 h-3.5" />
-            <span>More</span>
-          </button>
         </div>
 
         {/* Right Action: Export Button */}

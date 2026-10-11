@@ -290,3 +290,102 @@ export async function extractTextFromPdf(
     } catch (_) {}
   }
 }
+
+export interface DetectedTextItem {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+}
+
+/**
+ * Extracts all rendered text items with exact canvas viewport coordinates
+ * for in-place text detection, highlighting, and direct editing.
+ */
+export async function extractPageTextItems(
+  pdfBytes: Uint8Array,
+  pageIndex: number,
+  scale: number = 1.5,
+  rotation: number = 0
+): Promise<DetectedTextItem[]> {
+  const pdfjs = await getPdfjs();
+  if (!pdfjs || !pdfBytes || pdfBytes.byteLength === 0) return [];
+
+  const dataCopy = new Uint8Array(
+    pdfBytes.buffer.slice(
+      pdfBytes.byteOffset,
+      pdfBytes.byteOffset + pdfBytes.byteLength
+    )
+  );
+
+  const loadingTask = pdfjs.getDocument({
+    data: dataCopy,
+    cMapUrl: '/cmaps/',
+    cMapPacked: true,
+  });
+
+  const pdfDoc = await loadingTask.promise;
+  try {
+    const page = await pdfDoc.getPage(pageIndex + 1);
+    const viewport = page.getViewport({ scale, rotation });
+    const textContent = await page.getTextContent();
+
+    const rawItems: DetectedTextItem[] = [];
+    textContent.items.forEach((item: any, idx: number) => {
+      if (!item.str || !item.str.trim()) return;
+      const tx = item.transform;
+      const [vx, vy] = viewport.convertToViewportPoint(tx[4], tx[5]);
+      const fontSize = Math.max(9, Math.hypot(tx[0], tx[1]) * scale);
+      const itemWidth = Math.max(14, (item.width || 10) * scale);
+      const itemHeight = Math.max(14, fontSize * 1.25);
+
+      rawItems.push({
+        id: `txt_${pageIndex}_${idx}`,
+        text: item.str,
+        x: Math.round(vx),
+        y: Math.round(vy - itemHeight),
+        width: Math.round(itemWidth),
+        height: Math.round(itemHeight),
+        fontSize: Math.round(fontSize),
+      });
+    });
+
+    // Sort top-to-bottom, left-to-right
+    rawItems.sort((a, b) => {
+      const yDiff = a.y - b.y;
+      if (Math.abs(yDiff) > 6) return yDiff;
+      return a.x - b.x;
+    });
+
+    // Group adjacent items on the same line into coherent phrases/lines
+    const groupedLines: DetectedTextItem[] = [];
+    for (const item of rawItems) {
+      const prev = groupedLines[groupedLines.length - 1];
+      if (
+        prev &&
+        Math.abs(prev.y - item.y) <= 8 &&
+        item.x >= prev.x &&
+        item.x - (prev.x + prev.width) <= item.fontSize * 2.2
+      ) {
+        prev.text += ' ' + item.text;
+        prev.width = Math.max(prev.width, item.x + item.width - prev.x);
+        prev.height = Math.max(prev.height, item.height);
+      } else {
+        groupedLines.push({ ...item });
+      }
+    }
+
+    return groupedLines;
+  } catch (err) {
+    console.warn('Failed to extract text items for editing:', err);
+    return [];
+  } finally {
+    try {
+      await pdfDoc.destroy();
+    } catch (_) {}
+  }
+}
+

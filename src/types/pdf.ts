@@ -56,6 +56,17 @@ export interface Annotation {
   points?: Point[];
   imageDataUrl?: string;
   rotation?: number;
+  backgroundColor?: string;
+}
+
+export interface DetectedTextItem {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
 }
 
 export type FormFieldType = 'text' | 'checkbox' | 'radio' | 'dropdown';

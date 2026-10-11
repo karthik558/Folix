@@ -164,25 +164,39 @@ export async function applyAnnotationsToPdf(
       const fontSize = ann.fontSize || 14;
       const color = hexToRgb(ann.color || '#000000');
 
-      if (ann.fillColor) {
+      if (ann.fillColor || ann.backgroundColor) {
         page.drawRectangle({
           x: ann.x,
           y: pdfY,
           width: ann.width,
           height: ann.height,
-          color: hexToRgb(ann.fillColor),
+          color: hexToRgb(ann.fillColor || ann.backgroundColor || '#ffffff'),
           opacity: ann.opacity ?? 1,
         });
       }
 
       page.drawText(ann.text, {
-        x: ann.x + 4,
+        x: ann.x + 2,
         y: pdfY + ann.height - fontSize - 2,
         size: fontSize,
         font,
         color,
         opacity: ann.opacity ?? 1,
       });
+    } else if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
+      const strokeColor = hexToRgb(ann.color || '#F05724');
+      const thickness = ann.strokeWidth || 2;
+      for (let i = 0; i < ann.points.length - 1; i++) {
+        const p1 = ann.points[i];
+        const p2 = ann.points[i + 1];
+        page.drawLine({
+          start: { x: p1.x, y: pageHeight - p1.y },
+          end: { x: p2.x, y: pageHeight - p2.y },
+          thickness,
+          color: strokeColor,
+          opacity: ann.opacity ?? 1,
+        });
+      }
     } else if (ann.type === 'highlight') {
       page.drawRectangle({
         x: ann.x,
