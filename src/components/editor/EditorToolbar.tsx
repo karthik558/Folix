@@ -214,12 +214,6 @@ export function EditorToolbar({
           >
             <Printer className="w-3.5 h-3.5" />
           </button>
-
-          {/* Document Status Indicator */}
-          <div className="hidden md:flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium bg-secondary/60 px-2 py-0.5 rounded-full border border-border/50 select-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Ready</span>
-          </div>
         </div>
       </div>
 
