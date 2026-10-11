@@ -324,14 +324,6 @@ export default function HomePage() {
               </button>
             </div>
           </div>
-
-          {/* Far Right Taglines: Visible on desktop (lg and above) */}
-          <div className="hidden lg:flex flex-col items-start justify-center gap-1.5 text-[10px] font-bold tracking-[0.25em] text-muted-foreground select-none pr-4 shrink-0">
-            <span>SIMPLE</span>
-            <span>POWERFUL</span>
-            <span>PRIVATE</span>
-            <div className="w-6 h-0.5 bg-primary rounded mt-1.5" />
-          </div>
         </div>
       </div>
 
