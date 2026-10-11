@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
-  Search,
   ArrowRight,
   ChevronRight,
   PenLine,
@@ -31,7 +30,6 @@ import {
   Unlock,
   Minimize2,
   ScanText,
-  Sparkles,
 } from 'lucide-react';
 
 interface ToolItem {
@@ -50,8 +48,6 @@ interface CategorySection {
 }
 
 export default function AllToolsPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-
   const toolCategories: CategorySection[] = [
     {
       title: 'Edit and Annotate',
@@ -311,26 +307,6 @@ export default function AllToolsPage() {
     },
   ];
 
-  const q = searchQuery.toLowerCase().trim();
-
-  const filteredCategories = useMemo(() => {
-    if (!q) return toolCategories;
-    return toolCategories
-      .map((cat) => ({
-        ...cat,
-        tools: cat.tools.filter(
-          (t) =>
-            t.title.toLowerCase().includes(q) ||
-            t.description.toLowerCase().includes(q)
-        ),
-      }))
-      .filter((cat) => cat.tools.length > 0);
-  }, [q, toolCategories]);
-
-  const totalResults = useMemo(() => {
-    return filteredCategories.reduce((acc, cat) => acc + cat.tools.length, 0);
-  }, [filteredCategories]);
-
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 sm:space-y-7 text-foreground">
       {/* 1. Hero Banner: Exactly matching home page card theme, sizing, and colors */}
@@ -346,7 +322,7 @@ export default function AllToolsPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-transparent w-4/5 sm:w-3/4 md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
-        <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+        <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
           {/* Left Text */}
           <div className="max-w-xl space-y-3.5 sm:space-y-4">
             <div className="text-[11px] font-bold tracking-[0.22em] text-primary uppercase select-none">
@@ -363,68 +339,12 @@ export default function AllToolsPage() {
               </p>
             </div>
           </div>
-
-          {/* Right Search Input Box: matches website input styling */}
-          <div className="w-full sm:w-80 lg:w-72 shrink-0">
-            <div className="relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search tools..."
-                className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-border bg-card/85 hover:bg-card focus:bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary shadow-2xs transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground hover:text-foreground cursor-pointer px-1.5 py-0.5 rounded"
-                  title="Clear search"
-                  aria-label="Clear search"
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* 2. Live Search Results Indicator if query is active */}
-      {q && (
-        <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-          <span>
-            Showing <strong className="text-foreground">{totalResults}</strong> result{totalResults !== 1 ? 's' : ''} for &ldquo;{searchQuery}&rdquo;
-          </span>
-          <button
-            onClick={() => setSearchQuery('')}
-            className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-          >
-            Clear filter
-          </button>
-        </div>
-      )}
-
-      {/* 3. Empty State if no tools match query */}
-      {filteredCategories.length === 0 && (
-        <div className="text-center py-12 px-4 rounded-xl border border-dashed border-border bg-card/40">
-          <Sparkles className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2.5" />
-          <h3 className="text-xs sm:text-sm font-semibold text-foreground">No tools found</h3>
-          <p className="text-[11px] text-muted-foreground mt-1 max-w-sm mx-auto">
-            We couldn&apos;t find any tool matching &ldquo;{searchQuery}&rdquo;. Try another keyword or clear the search.
-          </p>
-          <button
-            onClick={() => setSearchQuery('')}
-            className="mt-3.5 px-3.5 py-1.5 text-xs font-medium rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground shadow-2xs transition-colors cursor-pointer"
-          >
-            View all tools
-          </button>
-        </div>
-      )}
-
-      {/* 4. Categorized Tool Sections matching Home Page design */}
+      {/* 2. Categorized Tool Sections matching Home Page design */}
       <div className="space-y-6 sm:space-y-7">
-        {filteredCategories.map((cat) => {
+        {toolCategories.map((cat) => {
           return (
             <div key={cat.title} className="space-y-3">
               {/* Category Header with Title & View All */}
@@ -432,7 +352,7 @@ export default function AllToolsPage() {
                 <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">
                   {cat.title}
                 </h2>
-                {cat.viewAllHref && !q && (
+                {cat.viewAllHref && (
                   <Link
                     href={cat.viewAllHref}
                     className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 transition-colors group cursor-pointer"
