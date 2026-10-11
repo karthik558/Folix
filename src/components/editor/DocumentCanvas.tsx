@@ -47,6 +47,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     selectedItemId,
     setSelectedItemId,
     setThumbnailForPage,
+    setZoom,
+    setActiveTool,
+    undo,
+    redo,
   } = usePdfStore();
 
   const totalPages = Math.max(pageCount || 1, 1);
@@ -191,12 +195,81 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     }
   }, [currentPage]);
 
-  // 4. Global Keyboard Shortcuts: Ctrl+B (Bold), Ctrl+I (Italic), Ctrl+U (Underline), Ctrl+P (Print), Delete
+  // 4. Complete Canvas Keyboard Shortcuts: Undo/Redo, Zoom, Tools, Nudge, Duplicate, Delete, Print
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      const isEditingText =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        document.activeElement?.hasAttribute('contenteditable');
 
+      // Modifiers: ⌘/Ctrl shortcuts
       if (isCmdOrCtrl) {
+        // Undo: ⌘Z
+        if (e.key === 'z' || e.key === 'Z') {
+          if (!isEditingText) {
+            e.preventDefault();
+            if (e.shiftKey) {
+              redo();
+            } else {
+              undo();
+            }
+            return;
+          }
+        }
+
+        // Redo: ⌘Y
+        if (e.key === 'y' || e.key === 'Y') {
+          if (!isEditingText) {
+            e.preventDefault();
+            redo();
+            return;
+          }
+        }
+
+        // Zoom In: ⌘+ or ⌘=
+        if (e.key === '=' || e.key === '+') {
+          e.preventDefault();
+          setZoom(Math.min(zoom + 0.15, 3.0));
+          return;
+        }
+
+        // Zoom Out: ⌘-
+        if (e.key === '-') {
+          e.preventDefault();
+          setZoom(Math.max(zoom - 0.15, 0.4));
+          return;
+        }
+
+        // Reset Zoom: ⌘0
+        if (e.key === '0') {
+          e.preventDefault();
+          setZoom(1.0);
+          return;
+        }
+
+        // Duplicate: ⌘D
+        if (e.key === 'd' || e.key === 'D') {
+          if (selectedItemId && !e.shiftKey && !isEditingText) {
+            e.preventDefault();
+            const ann = annotations.find((a) => a.id === selectedItemId);
+            if (ann) {
+              const dupId = `ann_${Date.now()}`;
+              addAnnotation({
+                ...ann,
+                id: dupId,
+                x: ann.x + 20,
+                y: ann.y + 20,
+              });
+              setSelectedItemId(dupId);
+            }
+            return;
+          }
+        }
+
+        // Bold: ⌘B
         if (e.key === 'b' || e.key === 'B') {
           if (selectedItemId) {
             e.preventDefault();
@@ -209,7 +282,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
               });
             }
           }
-        } else if (e.key === 'i' || e.key === 'I') {
+          return;
+        }
+
+        // Italic: ⌘I
+        if (e.key === 'i' || e.key === 'I') {
           if (selectedItemId) {
             e.preventDefault();
             const ann = annotations.find((a) => a.id === selectedItemId);
@@ -218,7 +295,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
               updateAnnotation(selectedItemId, { fontStyle: next });
             }
           }
-        } else if (e.key === 'u' || e.key === 'U') {
+          return;
+        }
+
+        // Underline: ⌘U
+        if (e.key === 'u' || e.key === 'U') {
           if (selectedItemId) {
             e.preventDefault();
             const ann = annotations.find((a) => a.id === selectedItemId);
@@ -227,25 +308,104 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
               updateAnnotation(selectedItemId, { textDecoration: next });
             }
           }
-        } else if (e.key === 'p' || e.key === 'P') {
-          e.preventDefault();
-          window.print();
-        }
-      } else if (e.key === 'Escape') {
-        setSelectedItemId(null);
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (
-          document.activeElement?.tagName === 'INPUT' ||
-          document.activeElement?.tagName === 'TEXTAREA'
-        ) {
           return;
         }
-        if (selectedItemId) {
+
+        // Print: ⌘P
+        if (e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          window.print();
+          return;
+        }
+      }
+
+      // Deselect: Escape
+      if (e.key === 'Escape') {
+        setSelectedItemId(null);
+        return;
+      }
+
+      // Delete: Delete / Backspace
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (!isEditingText && selectedItemId) {
           e.preventDefault();
           deleteAnnotation(selectedItemId);
           deleteSignature(selectedItemId);
           deleteRedaction(selectedItemId);
           setSelectedItemId(null);
+          return;
+        }
+      }
+
+      // Single-Key Tool Switching & Navigation when NOT typing in input
+      if (!isCmdOrCtrl && !e.altKey && !isEditingText) {
+        if (e.key === 'v' || e.key === 'V') {
+          setActiveTool('select');
+          return;
+        }
+        if (e.key === 'h' || e.key === 'H') {
+          setActiveTool('hand');
+          return;
+        }
+        if (e.key === 't' || e.key === 'T') {
+          setActiveTool('text');
+          return;
+        }
+        if (e.key === 'd' || e.key === 'D') {
+          setActiveTool('draw');
+          return;
+        }
+        if (e.key === 'a' || e.key === 'A') {
+          setActiveTool('highlight');
+          return;
+        }
+        if (e.key === 'r' || e.key === 'R') {
+          setActiveTool('rectangle');
+          return;
+        }
+        if (e.key === 's' || e.key === 'S') {
+          setActiveTool('signature');
+          return;
+        }
+        if (e.key === 'x' || e.key === 'X') {
+          setActiveTool('redact');
+          return;
+        }
+
+        // Page navigation: [ and ]
+        if (e.key === '[') {
+          e.preventDefault();
+          if (currentPage > 1) {
+            setCurrentPage(currentPage - 1);
+          }
+          return;
+        }
+        if (e.key === ']') {
+          e.preventDefault();
+          if (currentPage < totalPages) {
+            setCurrentPage(currentPage + 1);
+          }
+          return;
+        }
+
+        // Nudge selected annotation with Arrow keys
+        if (selectedItemId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          const ann = annotations.find((a) => a.id === selectedItemId);
+          if (ann) {
+            e.preventDefault();
+            const delta = e.shiftKey ? 10 : 2;
+            let dx = 0;
+            let dy = 0;
+            if (e.key === 'ArrowUp') dy = -delta;
+            if (e.key === 'ArrowDown') dy = delta;
+            if (e.key === 'ArrowLeft') dx = -delta;
+            if (e.key === 'ArrowRight') dx = delta;
+            updateAnnotation(selectedItemId, {
+              x: Math.max(0, ann.x + dx),
+              y: Math.max(0, ann.y + dy),
+            });
+            return;
+          }
         }
       }
     };
@@ -255,11 +415,20 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   }, [
     selectedItemId,
     annotations,
+    currentPage,
+    totalPages,
+    zoom,
     updateAnnotation,
     deleteAnnotation,
     deleteSignature,
     deleteRedaction,
     setSelectedItemId,
+    setZoom,
+    setActiveTool,
+    setCurrentPage,
+    undo,
+    redo,
+    addAnnotation,
   ]);
 
   // Handle OCR detection for the current page

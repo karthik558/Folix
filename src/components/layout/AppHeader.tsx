@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Search,
   Sun,
@@ -54,7 +54,9 @@ function getHeaderTitle(pathname: string): string | null {
 
 export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
+  const [paletteTab, setPaletteTab] = useState<'all' | 'shortcuts'>('all');
   const [isDark, setIsDark] = useState(false);
 
   const currentTitle = getHeaderTitle(pathname);
@@ -83,6 +85,52 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
       window.removeEventListener('storage', syncTheme);
     };
   }, []);
+
+  // Global Keyboard Shortcuts (⌘K, ⌘⇧D, ?, ⌘1-⌘6)
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+
+      // ⌘K or Ctrl+K: Toggle Command Palette
+      if (isCmdOrCtrl && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        setPaletteTab('all');
+        setIsPaletteOpen((prev) => !prev);
+        return;
+      }
+
+      // ⌘⇧D or Ctrl+Shift+D: Toggle Theme
+      if (isCmdOrCtrl && (e.key === 'd' || e.key === 'D') && e.shiftKey) {
+        e.preventDefault();
+        toggleTheme();
+        return;
+      }
+
+      // ? (Shift+/): Open Shortcuts Guide when outside input/textarea
+      if (e.key === '?' && !isPaletteOpen) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !document.activeElement?.hasAttribute('contenteditable')) {
+          e.preventDefault();
+          setPaletteTab('shortcuts');
+          setIsPaletteOpen(true);
+          return;
+        }
+      }
+
+      // ⌘1 - ⌘6: Direct Suite Navigation
+      if (isCmdOrCtrl && !e.shiftKey && !e.altKey) {
+        if (e.key === '1') { e.preventDefault(); router.push('/'); }
+        else if (e.key === '2') { e.preventDefault(); router.push('/editor'); }
+        else if (e.key === '3') { e.preventDefault(); router.push('/excel'); }
+        else if (e.key === '4') { e.preventDefault(); router.push('/powerpoint'); }
+        else if (e.key === '5') { e.preventDefault(); router.push('/word'); }
+        else if (e.key === '6') { e.preventDefault(); router.push('/tools'); }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, [isPaletteOpen, router]);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -118,7 +166,10 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
           )}
 
           <div
-            onClick={() => setIsPaletteOpen(true)}
+            onClick={() => {
+              setPaletteTab('all');
+              setIsPaletteOpen(true);
+            }}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -134,7 +185,7 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
           <button
             onClick={toggleTheme}
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
-            title="Toggle theme"
+            title="Toggle theme (⌘⇧D)"
             aria-label="Toggle theme"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -152,7 +203,11 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
       </header>
 
       {/* Global Command Palette */}
-      <CommandPalette isOpen={isPaletteOpen} onClose={() => setIsPaletteOpen(false)} />
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        initialTab={paletteTab}
+      />
     </>
   );
 }
