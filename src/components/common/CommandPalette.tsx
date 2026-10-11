@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import {
   Search,
   X,
-  ArrowRight,
   FileText,
   Upload,
   Plus,
@@ -36,16 +35,10 @@ import {
   Lock,
   CheckSquare,
   SearchCode,
+  ArrowRight,
   Sparkles,
-  Clock,
-  Check,
-  ChevronRight,
-  CornerDownLeft,
-  File,
-  Layers,
 } from 'lucide-react';
 import { TOOLS } from '@/lib/toolsData';
-import { ToolDefinition } from '@/types/pdf';
 import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
 import { saveFileBytes, getFileBytes } from '@/lib/cache/fileCache';
 import { fileToUint8Array } from '@/lib/utils';
@@ -80,28 +73,17 @@ const ICON_MAP: Record<string, React.ElementType> = {
   SearchCode,
 };
 
-type PaletteTab =
-  | 'all'
-  | 'actions'
-  | 'recents'
-  | 'edit'
-  | 'organize'
-  | 'convert'
-  | 'security'
-  | 'office'
-  | 'shortcuts';
-
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
-  initialTab?: PaletteTab;
+  initialTab?: 'all' | 'shortcuts';
 }
 
-interface PaletteActionItem {
+interface PaletteItem {
   id: string;
   title: string;
-  description: string;
   category: string;
+  section: 'Actions' | 'Suites' | 'Recents' | 'Tools';
   icon: React.ElementType;
   iconColor: string;
   badge?: string;
@@ -112,7 +94,7 @@ interface PaletteActionItem {
 export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [activeTab, setActiveTab] = useState<PaletteTab>(initialTab);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isDark, setIsDark] = useState(false);
 
@@ -131,32 +113,26 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     return () => window.removeEventListener('folix-theme-change', syncTheme);
   }, []);
 
-  // Update activeTab when initialTab changes
+  // Update view when initialTab changes
   useEffect(() => {
-    if (initialTab) {
-      setActiveTab(initialTab);
+    if (initialTab === 'shortcuts') {
+      setShowShortcuts(true);
+    } else {
+      setShowShortcuts(false);
     }
   }, [initialTab, isOpen]);
-
-  // Listen for custom open event to allow triggering from any component
-  useEffect(() => {
-    const handleCustomOpen = (e: any) => {
-      if (e.detail?.tab) {
-        setActiveTab(e.detail.tab);
-      }
-    };
-    window.addEventListener('folix-open-palette', handleCustomOpen);
-    return () => window.removeEventListener('folix-open-palette', handleCustomOpen);
-  }, []);
 
   // Handle focus and reset state when opened
   useEffect(() => {
     if (isOpen) {
       setQuery('');
       setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      if (initialTab !== 'shortcuts') {
+        setShowShortcuts(false);
+      }
+      setTimeout(() => inputRef.current?.focus(), 40);
     }
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   // Universal File Selection & Auto-router
   const handleFilesSelected = async (files: File[]) => {
@@ -256,116 +232,142 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     window.dispatchEvent(new Event('folix-theme-change'));
   };
 
-  // Define Quick Actions
-  const quickActions: PaletteActionItem[] = useMemo(
+  // Core Quick Actions
+  const quickActions: PaletteItem[] = useMemo(
     () => [
       {
         id: 'action-open-file',
-        title: 'Open File from Device...',
-        description: 'Load PDF, Office (Word/Excel/PowerPoint) or scanned document into editor',
+        title: 'Open File...',
         category: 'Action',
+        section: 'Actions',
         icon: Upload,
-        iconColor: 'text-primary bg-primary/10 border-primary/20',
+        iconColor: 'text-primary bg-primary/10',
         shortcut: '⌘O',
         action: () => fileInputRef.current?.click(),
       },
       {
         id: 'action-new-doc',
-        title: 'New Blank Document',
-        description: 'Initialize a clean document directly in the Folix PDF Editor',
+        title: 'New Blank PDF',
         category: 'Action',
+        section: 'Actions',
         icon: Plus,
-        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        iconColor: 'text-emerald-500 bg-emerald-500/10',
         shortcut: '⌘N',
         action: handleCreateNew,
       },
       {
         id: 'action-toggle-theme',
         title: isDark ? 'Switch to Light Theme' : 'Switch to Dark Theme',
-        description: `Currently in ${isDark ? 'Dark' : 'Light'} Mode — Toggle interface visual style`,
         category: 'Action',
+        section: 'Actions',
         icon: isDark ? Sun : Moon,
-        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        iconColor: 'text-amber-500 bg-amber-500/10',
         shortcut: '⌘⇧D',
         action: handleToggleTheme,
       },
       {
-        id: 'action-open-editor',
-        title: 'PDF Editor Studio',
-        description: 'Annotate, draw, modify objects and edit text directly on PDF pages',
-        category: 'Office',
-        icon: PenLine,
-        iconColor: 'text-red-500 bg-red-500/10 border-red-500/20',
-        shortcut: '⌘2',
-        action: () => {
-          onClose();
-          router.push('/editor');
-        },
-      },
-      {
-        id: 'action-open-excel',
-        title: 'Excel Sheets Studio',
-        description: 'Full spreadsheet calculation engine, formulas, tables, and XLSX export',
-        category: 'Office',
-        icon: Table,
-        iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
-        shortcut: '⌘3',
-        action: () => {
-          onClose();
-          router.push('/excel');
-        },
-      },
-      {
-        id: 'action-open-ppt',
-        title: 'PowerPoint Presentation Studio',
-        description: 'Design slides, arrange layouts, present in fullscreen, and export PPTX',
-        category: 'Office',
-        icon: Presentation,
-        iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
-        shortcut: '⌘4',
-        action: () => {
-          onClose();
-          router.push('/powerpoint');
-        },
-      },
-      {
-        id: 'action-open-word',
-        title: 'Word Processor Studio',
-        description: 'Rich document formatting, typography, paragraph styles, and DOCX generation',
-        category: 'Office',
-        icon: FileText,
-        iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
-        shortcut: '⌘5',
-        action: () => {
-          onClose();
-          router.push('/word');
-        },
-      },
-      {
-        id: 'action-shortcuts-guide',
-        title: 'Keyboard Shortcuts Guide',
-        description: 'Browse complete list of hotkeys across Folix tools and canvas editor',
+        id: 'action-shortcuts',
+        title: 'Keyboard Shortcuts Reference',
         category: 'Help',
+        section: 'Actions',
         icon: Keyboard,
-        iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        iconColor: 'text-indigo-500 bg-indigo-500/10',
         shortcut: '?',
-        action: () => setActiveTab('shortcuts'),
+        action: () => setShowShortcuts(true),
       },
     ],
-    [isDark, router, onClose]
+    [isDark]
   );
 
-  // Convert TOOLS registry into action items
-  const toolActionItems: PaletteActionItem[] = useMemo(() => {
+  // Office Studios
+  const suiteItems: PaletteItem[] = useMemo(
+    () => [
+      {
+        id: 'suite-editor',
+        title: 'PDF Editor Studio',
+        category: 'App',
+        section: 'Suites',
+        icon: PenLine,
+        iconColor: 'text-red-500 bg-red-500/10',
+        shortcut: '⌘2',
+        action: () => { onClose(); router.push('/editor'); },
+      },
+      {
+        id: 'suite-excel',
+        title: 'Excel Sheets Studio',
+        category: 'App',
+        section: 'Suites',
+        icon: Table,
+        iconColor: 'text-emerald-500 bg-emerald-500/10',
+        shortcut: '⌘3',
+        action: () => { onClose(); router.push('/excel'); },
+      },
+      {
+        id: 'suite-ppt',
+        title: 'PowerPoint Slides Studio',
+        category: 'App',
+        section: 'Suites',
+        icon: Presentation,
+        iconColor: 'text-amber-500 bg-amber-500/10',
+        shortcut: '⌘4',
+        action: () => { onClose(); router.push('/powerpoint'); },
+      },
+      {
+        id: 'suite-word',
+        title: 'Word Processor Studio',
+        category: 'App',
+        section: 'Suites',
+        icon: FileText,
+        iconColor: 'text-blue-500 bg-blue-500/10',
+        shortcut: '⌘5',
+        action: () => { onClose(); router.push('/word'); },
+      },
+    ],
+    [router, onClose]
+  );
+
+  // Recent Files items
+  const recentItems: PaletteItem[] = useMemo(() => {
+    return recentFiles.slice(0, 4).map((rf) => {
+      const type = rf.type || 'PDF';
+      let IconComp = FileText;
+      let colorClass = 'text-red-500 bg-red-500/10';
+
+      if (type === 'Word') {
+        IconComp = FileText;
+        colorClass = 'text-blue-500 bg-blue-500/10';
+      } else if (type === 'Excel') {
+        IconComp = Table;
+        colorClass = 'text-emerald-500 bg-emerald-500/10';
+      } else if (type === 'PowerPoint') {
+        IconComp = Presentation;
+        colorClass = 'text-amber-500 bg-amber-500/10';
+      }
+
+      return {
+        id: `recent-${rf.id}`,
+        title: rf.name,
+        category: type,
+        section: 'Recents',
+        icon: IconComp,
+        iconColor: colorClass,
+        badge: rf.modified,
+        action: () => handleOpenRecent(rf),
+      };
+    });
+  }, [recentFiles]);
+
+  // All Tools items from TOOLS registry
+  const toolItems: PaletteItem[] = useMemo(() => {
     return TOOLS.map((tool) => {
       const IconComp = ICON_MAP[tool.icon] || FileText;
       return {
         id: `tool-${tool.id}`,
         title: tool.title,
-        description: tool.description,
         category: tool.category,
+        section: 'Tools',
         icon: IconComp,
-        iconColor: tool.iconColor || 'text-primary bg-primary/10 border-primary/20',
+        iconColor: tool.iconColor || 'text-primary bg-primary/10',
         action: () => {
           onClose();
           router.push(tool.path);
@@ -374,74 +376,33 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     });
   }, [router, onClose]);
 
-  // Convert Recent Files into action items
-  const recentActionItems: PaletteActionItem[] = useMemo(() => {
-    return recentFiles.slice(0, 8).map((rf) => {
-      const type = rf.type || 'PDF';
-      let IconComp = FileText;
-      let colorClass = 'text-red-500 bg-red-500/10 border-red-500/20';
-
-      if (type === 'Word') {
-        IconComp = FileText;
-        colorClass = 'text-blue-500 bg-blue-500/10 border-blue-500/20';
-      } else if (type === 'Excel') {
-        IconComp = Table;
-        colorClass = 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20';
-      } else if (type === 'PowerPoint') {
-        IconComp = Presentation;
-        colorClass = 'text-amber-500 bg-amber-500/10 border-amber-500/20';
-      }
-
-      const sizeStr =
-        rf.size > 1024 * 1024
-          ? `${(rf.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${Math.round(rf.size / 1024)} KB`;
-
-      return {
-        id: `recent-${rf.id}`,
-        title: rf.name,
-        description: `${type} Document • ${sizeStr} • Modified ${rf.modified}`,
-        category: 'Recents',
-        icon: IconComp,
-        iconColor: colorClass,
-        badge: type,
-        action: () => handleOpenRecent(rf),
-      };
-    });
-  }, [recentFiles]);
-
-  // Filter items based on activeTab and query
+  // Filter items cleanly based on search query
   const filteredItems = useMemo(() => {
-    if (activeTab === 'shortcuts') return [];
-
-    let pool: PaletteActionItem[] = [];
-
-    if (activeTab === 'all') {
-      pool = [...quickActions, ...recentActionItems, ...toolActionItems];
-    } else if (activeTab === 'actions') {
-      pool = quickActions;
-    } else if (activeTab === 'recents') {
-      pool = recentActionItems;
-    } else if (activeTab === 'office') {
-      pool = [
-        ...quickActions.filter((a) => a.category === 'Office'),
-        ...toolActionItems.filter((t) => t.category === 'office' || t.title.toLowerCase().includes('word') || t.title.toLowerCase().includes('excel') || t.title.toLowerCase().includes('ppt')),
-      ];
-    } else {
-      pool = toolActionItems.filter((t) => t.category.toLowerCase() === activeTab.toLowerCase());
-    }
+    if (showShortcuts) return [];
 
     const q = query.toLowerCase().trim();
-    if (!q) return pool;
 
-    return pool.filter(
+    // Default Uncluttered View (when search query is empty)
+    if (!q) {
+      // Show Curated Essentials: Actions + Suites + Top Recents + Popular Tools
+      const popularToolIds = ['editor', 'merge-pdf', 'compress-pdf', 'protect-pdf', 'pdf-to-docx', 'ocr'];
+      const popularTools = toolItems.filter((t) =>
+        popularToolIds.includes(t.id.replace('tool-', ''))
+      );
+
+      return [...quickActions, ...suiteItems, ...recentItems, ...popularTools];
+    }
+
+    // When query exists: search across actions, suites, recents, and all tools
+    const allPool: PaletteItem[] = [...quickActions, ...suiteItems, ...recentItems, ...toolItems];
+
+    return allPool.filter(
       (item) =>
         item.title.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
         item.category.toLowerCase().includes(q) ||
         (item.shortcut && item.shortcut.toLowerCase().includes(q))
     );
-  }, [activeTab, query, quickActions, recentActionItems, toolActionItems]);
+  }, [query, showShortcuts, quickActions, suiteItems, recentItems, toolItems]);
 
   // Keep selected index within bounds
   useEffect(() => {
@@ -459,24 +420,10 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     }
   }, [selectedIndex]);
 
-  // Filter tabs definitions
-  const tabs: { id: PaletteTab; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'actions', label: '⚡ Actions' },
-    { id: 'recents', label: '🕒 Recents' },
-    { id: 'edit', label: '✏️ Edit & Annotate' },
-    { id: 'organize', label: '📑 Organize' },
-    { id: 'convert', label: '🔄 Convert' },
-    { id: 'security', label: '🔒 Security & Sign' },
-    { id: 'office', label: '📊 Office Suite' },
-    { id: 'shortcuts', label: '⌨️ Shortcuts Guide' },
-  ];
-
-  // Keyboard navigation & Shortcuts Handler
+  // Keyboard navigation & Hotkeys
   const handleKeyDown = (e: React.KeyboardEvent) => {
     const isCmdOrCtrl = e.metaKey || e.ctrlKey;
 
-    // Direct Hotkeys while in search box
     if (isCmdOrCtrl) {
       if (e.key === 'o' || e.key === 'O') {
         e.preventDefault();
@@ -497,28 +444,21 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
 
     if (e.key === '?' && !query) {
       e.preventDefault();
-      setActiveTab('shortcuts');
+      setShowShortcuts((prev) => !prev);
       return;
     }
 
-    if (e.key === 'Tab') {
+    if (e.key === 'Escape') {
       e.preventDefault();
-      const currentTabIdx = tabs.findIndex((t) => t.id === activeTab);
-      const nextTabIdx = e.shiftKey
-        ? (currentTabIdx - 1 + tabs.length) % tabs.length
-        : (currentTabIdx + 1) % tabs.length;
-      setActiveTab(tabs[nextTabIdx].id);
-      setSelectedIndex(0);
-      return;
-    }
-
-    if (activeTab === 'shortcuts') {
-      if (e.key === 'Escape') {
-        e.preventDefault();
+      if (showShortcuts) {
+        setShowShortcuts(false);
+      } else {
         onClose();
       }
       return;
     }
+
+    if (showShortcuts) return;
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -535,9 +475,6 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       if (filteredItems[selectedIndex]) {
         filteredItems[selectedIndex].action();
       }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      onClose();
     }
   };
 
@@ -545,7 +482,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-12 sm:pt-20 px-3 sm:px-4 bg-background/80 dark:bg-black/75 backdrop-blur-md transition-all animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] sm:pt-[14vh] px-3 sm:px-4 bg-black/40 backdrop-blur-xs transition-all animate-in fade-in duration-100"
       onClick={onClose}
     >
       {/* Hidden universal file input */}
@@ -562,41 +499,13 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       />
 
       <div
-        className="relative w-full max-w-3xl bg-card border border-border/80 rounded-2xl shadow-2xl overflow-hidden text-card-foreground flex flex-col max-h-[85vh] ring-1 ring-border/60 transition-all"
+        className="relative w-full max-w-xl bg-card border border-border/80 rounded-2xl shadow-2xl overflow-hidden text-card-foreground flex flex-col max-h-[75vh] ring-1 ring-black/5 dark:ring-white/10 transition-all"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        {/* Brand Accent Line */}
-        <div className="h-1 w-full bg-gradient-to-r from-primary via-primary-hover to-primary/40 shrink-0" />
-
-        {/* Top Header Eyebrow */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-2 bg-secondary/40 border-b border-border/60 text-xs shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="text-[11px] font-bold tracking-[0.2em] text-primary uppercase select-none">
-              Folix Quick Launcher
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2.5 text-[11px] text-muted-foreground">
-            <span className="hidden sm:inline">Press</span>
-            <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono font-medium text-[10px] text-foreground shadow-2xs">
-              ESC
-            </kbd>
-            <span className="hidden sm:inline">to close</span>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors"
-              aria-label="Close command palette"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Search Input Bar */}
-        <div className="flex items-center px-4 sm:px-5 py-3.5 border-b border-border/70 gap-3 bg-card shrink-0">
-          <Search className="w-5 h-5 text-primary shrink-0" />
+        {/* Sleek Minimal Search Bar */}
+        <div className="flex items-center px-4 py-3.5 border-b border-border/60 gap-3 bg-card shrink-0">
+          <Search className="w-4 h-4 text-muted-foreground shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -604,305 +513,203 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
             onChange={(e) => {
               setQuery(e.target.value);
               setSelectedIndex(0);
+              if (showShortcuts) setShowShortcuts(false);
             }}
-            placeholder="Search tools, actions, recent docs (e.g. merge, excel, protect, compress, dark mode)..."
-            className="w-full text-sm sm:text-base bg-transparent border-none outline-none placeholder:text-muted-foreground/70 text-foreground font-medium"
+            placeholder="Search tools, actions or recents..."
+            className="w-full text-sm bg-transparent border-none outline-none placeholder:text-muted-foreground/60 text-foreground font-normal"
           />
-          {query && (
+
+          {query ? (
             <button
               onClick={() => setQuery('')}
-              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              className="p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              title="Clear search"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
-          )}
-          {activeTab !== 'shortcuts' && (
-            <span className="hidden sm:inline-flex text-[11px] text-muted-foreground px-2 py-0.5 bg-secondary rounded-md border border-border/60 font-medium shrink-0">
-              {filteredItems.length} matches
-            </span>
+          ) : (
+            <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] bg-secondary border border-border/60 rounded font-mono text-muted-foreground">
+              ESC
+            </kbd>
           )}
         </div>
 
-        {/* Filter Pills Category Bar */}
-        <div className="flex items-center gap-1.5 px-4 sm:px-5 py-2 border-b border-border/60 bg-muted/20 overflow-x-auto no-scrollbar shrink-0">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
+        {/* Content Body */}
+        {showShortcuts ? (
+          /* Clean Shortcuts Cheatsheet */
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex items-center justify-between pb-2 border-b border-border/40">
+              <span className="text-xs font-semibold text-foreground flex items-center gap-2">
+                <Keyboard className="w-3.5 h-3.5 text-primary" />
+                Keyboard Shortcuts
+              </span>
               <button
-                key={tab.id}
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setSelectedIndex(0);
-                }}
-                className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground shadow-xs'
-                    : 'bg-secondary/70 text-muted-foreground hover:bg-secondary hover:text-foreground border border-border/40'
-                }`}
+                onClick={() => setShowShortcuts(false)}
+                className="text-[11px] text-primary hover:underline cursor-pointer"
               >
-                {tab.label}
+                Back to search
               </button>
-            );
-          })}
-        </div>
-
-        {/* Main Body: Results List OR Shortcuts Cheatsheet */}
-        {activeTab === 'shortcuts' ? (
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Keyboard className="w-4 h-4 text-primary" />
-                Keyboard Shortcuts Cheatsheet
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Speed up your document workflow with complete keyboard control across the Folix platform.
-              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Global Shortcuts */}
-              <div className="p-4 rounded-xl bg-secondary/30 border border-border/70 space-y-3">
-                <div className="text-xs font-bold text-primary uppercase tracking-wider">
-                  Global & Navigation
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-2 p-3 rounded-xl bg-secondary/30 border border-border/50">
+                <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                  Global
                 </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Open Quick Launcher</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ K</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Open File from Device</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ O</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">New Blank Document</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ N</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Toggle Light / Dark Mode</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ ⇧ D</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Keyboard Shortcuts Guide</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">?</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Switch Category Tabs</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">Tab</kbd>
-                  </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Quick Search</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘K</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Open File</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘O</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>New Blank PDF</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘N</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Toggle Theme</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘⇧D</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Close Window</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">ESC</kbd>
                 </div>
               </div>
 
-              {/* Office Studios Jump */}
-              <div className="p-4 rounded-xl bg-secondary/30 border border-border/70 space-y-3">
-                <div className="text-xs font-bold text-primary uppercase tracking-wider">
-                  Suite Switchers
+              <div className="space-y-2 p-3 rounded-xl bg-secondary/30 border border-border/50">
+                <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                  Editor Tools
                 </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Home Dashboard</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 1</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">PDF Editor Studio</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 2</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Excel Sheets Studio</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 3</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">PowerPoint Studio</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 4</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">Word Processor Studio</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 5</kbd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-foreground">All Tools Directory</span>
-                    <kbd className="px-2 py-0.5 rounded bg-card border border-border font-mono font-medium text-[11px]">⌘ 6</kbd>
-                  </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Select / Pointer</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">V</kbd>
                 </div>
-              </div>
-
-              {/* PDF Editor Canvas Shortcuts */}
-              <div className="p-4 rounded-xl bg-secondary/30 border border-border/70 space-y-3 md:col-span-2">
-                <div className="text-xs font-bold text-primary uppercase tracking-wider">
-                  PDF Editor Canvas Tools & Editing
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Text / Draw</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">T / D</kbd>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Select Tool</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">V</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Text Annotation</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">T</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Freehand Draw</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">D</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Highlight Tool</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">A</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Rectangle Shape</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">R</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Digital Signature</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">S</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Redact Sensitive Info</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">X</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Undo Change</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">⌘ Z</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Redo Change</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">⌘ ⇧ Z</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Zoom In / Out</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">⌘ + / -</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Duplicate Object</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">⌘ D</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Delete Selected</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">Del / ⌫</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Nudge Object</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">Arrow Keys</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Prev / Next Page</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">[ / ]</kbd>
-                  </div>
-                  <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/40">
-                    <span className="text-foreground">Print Document</span>
-                    <kbd className="px-2 py-0.5 rounded bg-secondary border border-border font-mono font-semibold text-[11px]">⌘ P</kbd>
-                  </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Highlight / Shape</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">A / R</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Undo / Redo</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘Z / ⌘⇧Z</kbd>
+                </div>
+                <div className="flex justify-between items-center text-foreground">
+                  <span>Zoom In / Out</span>
+                  <kbd className="px-1.5 py-0.5 rounded bg-card border font-mono text-[10px]">⌘+ / ⌘-</kbd>
                 </div>
               </div>
             </div>
           </div>
         ) : (
-          <div ref={listRef} className="flex-1 overflow-y-auto p-2 sm:p-3 space-y-1">
+          /* Clean Single-Line Items List */
+          <div ref={listRef} className="flex-1 overflow-y-auto p-1.5 sm:p-2 space-y-0.5">
             {filteredItems.length === 0 ? (
-              <div className="py-14 text-center space-y-2">
-                <Search className="w-8 h-8 mx-auto text-muted-foreground/40" />
-                <div className="text-sm font-semibold text-foreground">
-                  No tools matching &quot;{query}&quot;
-                </div>
-                <div className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  Try searching for action terms like merge, compress, protect, excel, word, or switch category tabs.
-                </div>
+              <div className="py-12 text-center space-y-1 text-muted-foreground">
+                <Search className="w-5 h-5 mx-auto opacity-40 mb-1" />
+                <p className="text-xs">No matching tools or documents</p>
+                <p className="text-[11px] opacity-70">Try searching merge, protect, excel, or convert</p>
               </div>
             ) : (
-              filteredItems.map((item, idx) => {
-                const isSelected = idx === selectedIndex;
-                const IconComp = item.icon;
+              (() => {
+                let currentSection = '';
+                return filteredItems.map((item, idx) => {
+                  const isSelected = idx === selectedIndex;
+                  const IconComp = item.icon;
+                  const showHeader = !query && item.section !== currentSection;
+                  if (showHeader) currentSection = item.section;
 
-                return (
-                  <div
-                    key={item.id}
-                    data-index={idx}
-                    onClick={() => item.action()}
-                    onMouseEnter={() => setSelectedIndex(idx)}
-                    className={`group flex items-center justify-between p-2.5 sm:p-3 rounded-xl cursor-pointer transition-all border ${
-                      isSelected
-                        ? 'bg-accent/80 border-primary/40 shadow-xs'
-                        : 'border-transparent hover:bg-secondary/60'
-                    }`}
-                  >
-                    {/* Item Left: Distinctive Icon + Titles */}
-                    <div className="flex items-center gap-3.5 min-w-0 pr-3">
+                  return (
+                    <React.Fragment key={item.id}>
+                      {showHeader && (
+                        <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold text-muted-foreground/60 uppercase tracking-wider select-none">
+                          {item.section}
+                        </div>
+                      )}
+
                       <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-transform ${
-                          isSelected ? 'scale-105 shadow-xs' : ''
-                        } ${item.iconColor}`}
+                        data-index={idx}
+                        onClick={() => item.action()}
+                        onMouseEnter={() => setSelectedIndex(idx)}
+                        className={`group flex items-center justify-between px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-secondary text-foreground'
+                            : 'hover:bg-secondary/50 text-foreground'
+                        }`}
                       >
-                        <IconComp className="w-4.5 h-4.5 stroke-2" />
-                      </div>
-
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`font-semibold text-xs sm:text-sm truncate transition-colors ${
-                              isSelected ? 'text-primary' : 'text-foreground'
-                            }`}
+                        {/* Left: Icon + Title */}
+                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                          <div
+                            className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${item.iconColor}`}
                           >
+                            <IconComp className="w-3.5 h-3.5 stroke-[2.2]" />
+                          </div>
+
+                          <span className="text-xs font-medium text-foreground truncate">
                             {item.title}
                           </span>
-                          {item.badge && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-primary/10 text-primary uppercase">
-                              {item.badge}
+
+                          {item.category && item.category !== 'Action' && (
+                            <span className="text-[10px] text-muted-foreground/60 hidden sm:inline capitalize">
+                              • {item.category}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] sm:text-xs text-muted-foreground line-clamp-1 leading-snug">
-                          {item.description}
-                        </p>
-                      </div>
-                    </div>
 
-                    {/* Item Right: Shortcut badge or Enter indicator */}
-                    <div className="flex items-center gap-2 shrink-0">
-                      {item.shortcut ? (
-                        <kbd className="px-2 py-0.5 rounded-md bg-secondary/80 border border-border/80 font-mono font-medium text-[10px] text-muted-foreground group-hover:text-foreground">
-                          {item.shortcut}
-                        </kbd>
-                      ) : (
-                        <span
-                          className={`flex items-center gap-1 text-[11px] font-medium transition-opacity ${
-                            isSelected ? 'text-primary opacity-100' : 'opacity-0'
-                          }`}
-                        >
-                          <CornerDownLeft className="w-3.5 h-3.5" />
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                );
-              })
+                        {/* Right: Shortcut badge or Enter indicator */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          {item.badge && (
+                            <span className="text-[10px] text-muted-foreground/60 hidden sm:inline">
+                              {item.badge}
+                            </span>
+                          )}
+
+                          {item.shortcut ? (
+                            <kbd className="px-1.5 py-0.5 rounded bg-card/80 border border-border/60 font-mono text-[10px] text-muted-foreground">
+                              {item.shortcut}
+                            </kbd>
+                          ) : isSelected ? (
+                            <ArrowRight className="w-3.5 h-3.5 text-primary opacity-80" />
+                          ) : null}
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                });
+              })()
             )}
           </div>
         )}
 
-        {/* Footer shortcuts info */}
-        <div className="px-4 sm:px-5 py-2.5 border-t border-border/70 bg-secondary/30 flex flex-wrap items-center justify-between text-[11px] text-muted-foreground gap-2 shrink-0">
-          <div className="flex items-center gap-3">
+        {/* Minimal Understated Footer */}
+        <div className="px-3.5 py-2 border-t border-border/60 bg-muted/20 flex items-center justify-between text-[11px] text-muted-foreground shrink-0 select-none">
+          <div className="flex items-center gap-2.5">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">↑</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">↓</kbd>
-              <span className="hidden sm:inline">navigate</span>
+              <kbd className="px-1 py-0.5 rounded bg-card border border-border font-mono text-[9px]">↑↓</kbd>
+              <span>navigate</span>
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">↵</kbd>
-              <span className="hidden sm:inline">select</span>
-            </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">Tab</kbd>
-              <span className="hidden sm:inline">switch tabs</span>
+              <kbd className="px-1 py-0.5 rounded bg-card border border-border font-mono text-[9px]">↵</kbd>
+              <span>open</span>
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="hidden md:inline">
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">?</kbd> shortcuts guide
-            </span>
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setShowShortcuts((prev) => !prev)}
+              className="hover:text-foreground cursor-pointer transition-colors"
+            >
+              <kbd className="px-1 py-0.5 rounded bg-card border border-border font-mono text-[9px] mr-1">?</kbd>
+              shortcuts
+            </button>
+            <span className="opacity-40">•</span>
             <span>
-              <kbd className="px-1.5 py-0.5 rounded bg-card border border-border font-mono text-[10px]">esc</kbd> close
+              <kbd className="px-1 py-0.5 rounded bg-card border border-border font-mono text-[9px] mr-1">esc</kbd>
+              close
             </span>
           </div>
         </div>
