@@ -6,6 +6,7 @@ import {
   RGB,
 } from 'pdf-lib';
 import { Annotation } from '@/types/pdf';
+import { sanitizeTextForPdf } from './core';
 
 function hexToRgb(hex: string): RGB {
   const cleanHex = hex.replace('#', '');
@@ -49,14 +50,15 @@ export async function addWatermark(
 
   for (const page of pages) {
     const { width, height } = page.getSize();
-    const textWidth = font.widthOfTextAtSize(text, fontSize);
+    const cleanText = sanitizeTextForPdf(text, font);
+    const textWidth = font.widthOfTextAtSize(cleanText, fontSize);
     const textHeight = font.heightAtSize(fontSize);
 
     // Center watermark on page
     const x = (width - textWidth * Math.cos((rotationDegrees * Math.PI) / 180)) / 2;
     const y = (height - textHeight * Math.sin((rotationDegrees * Math.PI) / 180)) / 2;
 
-    page.drawText(text, {
+    page.drawText(cleanText, {
       x,
       y,
       size: fontSize,
@@ -209,7 +211,8 @@ export async function applyAnnotationsToPdf(
         });
       }
 
-      const textWidth = font.widthOfTextAtSize(ann.text, fontSize);
+      const cleanText = sanitizeTextForPdf(ann.text, font);
+      const textWidth = font.widthOfTextAtSize(cleanText, fontSize);
       let textX = ann.x + 2;
       if (ann.textAlign === 'center') {
         textX = ann.x + Math.max(0, (ann.width - textWidth) / 2);
@@ -219,7 +222,7 @@ export async function applyAnnotationsToPdf(
 
       const textY = pdfY + ann.height - fontSize - 2;
 
-      page.drawText(ann.text, {
+      page.drawText(cleanText, {
         x: textX,
         y: textY,
         size: fontSize,

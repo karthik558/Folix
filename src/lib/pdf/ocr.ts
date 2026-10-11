@@ -1,5 +1,6 @@
 import { createWorker } from 'tesseract.js';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { sanitizeTextForPdf } from './core';
 
 export interface OcrWord {
   text: string;
@@ -89,8 +90,11 @@ export async function embedSearchableTextLayer(
     const boxHeight = (word.bbox.y1 - word.bbox.y0) * scaleY;
     const fontSize = Math.max(6, Math.min(boxHeight * 0.9, 24));
 
+    const cleanText = sanitizeTextForPdf(word.text, font).trim();
+    if (!cleanText) continue;
+
     // Draw with opacity 0 (invisible selectable text layer)
-    page.drawText(word.text, {
+    page.drawText(cleanText, {
       x,
       y: pdfY,
       size: fontSize,
@@ -152,7 +156,10 @@ export async function createSearchablePdfFromImage(
     const boxHeight = (word.bbox.y1 - word.bbox.y0) * scaleY;
     const fontSize = Math.max(6, Math.min(boxHeight * 0.9, 24));
 
-    page.drawText(word.text, {
+    const cleanText = sanitizeTextForPdf(word.text, font).trim();
+    if (!cleanText) continue;
+
+    page.drawText(cleanText, {
       x,
       y: pdfY,
       size: fontSize,

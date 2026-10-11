@@ -1,4 +1,5 @@
 import { PDFDocument, PageSizes, StandardFonts, rgb } from 'pdf-lib';
+import { sanitizeTextForPdf } from './core';
 
 export interface ImageToPdfOptions {
   pageSize?: 'A4' | 'Letter' | 'Fit';
@@ -79,7 +80,8 @@ export async function textToPdf(
 
   // Title (only if explicitly provided and not placeholder)
   if (title && title.trim() && title !== 'Document') {
-    currentPage.drawText(title.trim(), {
+    const cleanTitle = sanitizeTextForPdf(title.trim(), fontBold);
+    currentPage.drawText(cleanTitle, {
       x: margin,
       y: currentY,
       size: 20,
@@ -89,7 +91,9 @@ export async function textToPdf(
     currentY -= 35;
   }
 
-  const lines = textContent.split('\n');
+  // Pre-sanitize the entire text content (tabs -> spaces, safe quotes, etc.)
+  const cleanContent = sanitizeTextForPdf(textContent, font);
+  const lines = cleanContent.split('\n');
 
   for (const rawLine of lines) {
     // Word wrapping
@@ -97,7 +101,8 @@ export async function textToPdf(
     let currentLineText = '';
 
     for (let w = 0; w < words.length; w++) {
-      const testLine = currentLineText ? `${currentLineText} ${words[w]}` : words[w];
+      const word = words[w];
+      const testLine = currentLineText ? `${currentLineText} ${word}` : word;
       const testWidth = font.widthOfTextAtSize(testLine, fontSize);
 
       if (testWidth > contentWidth && currentLineText) {
@@ -115,7 +120,7 @@ export async function textToPdf(
           color: rgb(0.15, 0.15, 0.15),
         });
         currentY -= lineHeight;
-        currentLineText = words[w];
+        currentLineText = word;
       } else {
         currentLineText = testLine;
       }
@@ -127,17 +132,20 @@ export async function textToPdf(
         currentY = pageHeight - margin;
       }
 
-      currentPage.drawText(currentLineText, {
-        x: margin,
-        y: currentY,
-        size: fontSize,
-        font,
-        color: rgb(0.15, 0.15, 0.15),
-      });
+      if (currentLineText) {
+        currentPage.drawText(currentLineText, {
+          x: margin,
+          y: currentY,
+          size: fontSize,
+          font,
+          color: rgb(0.15, 0.15, 0.15),
+        });
+      }
       currentY -= lineHeight;
     }
   }
 
+  pdfDoc.setCreator('Folix');
   return await pdfDoc.save();
 }
 
@@ -153,7 +161,8 @@ export async function csvToPdf(csvContent: string, title?: string): Promise<Uint
   let currentY = pageHeight - margin;
 
   if (title && title.trim()) {
-    page.drawText(title.trim(), {
+    const cleanTitle = sanitizeTextForPdf(title.trim(), fontBold);
+    page.drawText(cleanTitle, {
       x: margin,
       y: currentY,
       size: 18,
@@ -170,6 +179,7 @@ export async function csvToPdf(csvContent: string, title?: string): Promise<Uint
     .map((r) => r.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
 
   if (rows.length === 0) {
+    pdfDoc.setCreator('Folix');
     return await pdfDoc.save();
   }
 
@@ -201,7 +211,8 @@ export async function csvToPdf(csvContent: string, title?: string): Promise<Uint
 
     row.forEach((cell, colIdx) => {
       const cellX = margin + colIdx * colWidth + 5;
-      const cellText = cell.length > 25 ? cell.substring(0, 22) + '...' : cell;
+      const cleanCell = sanitizeTextForPdf(cell, isHeader ? fontBold : font);
+      const cellText = cleanCell.length > 25 ? cleanCell.substring(0, 22) + '...' : cleanCell;
 
       page.drawText(cellText, {
         x: cellX,
@@ -215,5 +226,6 @@ export async function csvToPdf(csvContent: string, title?: string): Promise<Uint
     currentY -= rowHeight;
   });
 
+  pdfDoc.setCreator('Folix');
   return await pdfDoc.save();
 }

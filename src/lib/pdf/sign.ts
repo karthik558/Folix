@@ -1,6 +1,7 @@
 import forge from 'node-forge';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { DigitalCertificateInfo, ElectronicSignature } from '@/types/pdf';
+import { sanitizeTextForPdf } from './core';
 
 export interface GeneratedCertificate {
   certificatePem: string;
@@ -195,7 +196,8 @@ export async function applyCryptographicSignature(
     color: rgb(1, 1, 1),
   });
 
-  page.drawText(`Signer: ${options.signerName}`, {
+  const cleanSignerName = sanitizeTextForPdf(options.signerName, fontBold);
+  page.drawText(`Signer: ${cleanSignerName}`, {
     x: stampX + 10,
     y: stampY + 40,
     size: 8,

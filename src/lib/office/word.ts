@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import JSZip from 'jszip';
 import { getPdfjs } from '../pdf/pdfjs-loader';
+import { sanitizeTextForPdf } from '../pdf/core';
 
 export interface WordDocumentData {
   title?: string;
@@ -561,7 +562,8 @@ export async function convertDocToPdf(
 
   // Title (only if explicit flag includeTitleHeader is set)
   if (docData.includeTitleHeader && docData.title) {
-    currentPage.drawText(docData.title, {
+    const cleanTitle = sanitizeTextForPdf(docData.title, fontBold);
+    currentPage.drawText(cleanTitle, {
       x: margin,
       y: currentY - 24,
       size: 22,
@@ -592,9 +594,10 @@ export async function convertDocToPdf(
     const isH2 = trimmed.startsWith('## ');
     const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
 
-    const clean = trimmed.replace(/^#{1,2}\s*/, '').replace(/^[-*]\s*/, '');
+    const rawClean = trimmed.replace(/^#{1,2}\s*/, '').replace(/^[-*]\s*/, '');
     const fontSize = isH1 ? 16 : isH2 ? 14 : 11;
     const font = isH1 || isH2 ? fontBold : fontRegular;
+    const clean = sanitizeTextForPdf(rawClean, font);
     const lineHeight = fontSize * 1.4;
 
     // Word wrap into contentWidth

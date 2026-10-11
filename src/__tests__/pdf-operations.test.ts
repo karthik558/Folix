@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createBlankPdf, getPdfMetadata, sanitizePdfMetadata } from '../lib/pdf/core';
+import { createBlankPdf, getPdfMetadata, sanitizePdfMetadata, sanitizeTextForPdf } from '../lib/pdf/core';
 import {
   mergePdfs,
   splitPdf,
@@ -241,6 +241,32 @@ describe('OpenPDF Studio Core Engines', () => {
     const csvDoc = await csvToPdf(csvData, 'Quarterly Sales Report');
     const csvMeta = await getPdfMetadata(csvDoc);
     expect(csvMeta.pageCount).toBe(1);
+  });
+
+  it('9b. Converts text containing tabs, smart quotes, dashes, and unicode symbols without WinAnsi encoding errors', async () => {
+    // Exact user case: text with tabs '\t' (0x0009)
+    const complexText = [
+      'Col 1\tCol 2\tCol 3',
+      '\tIndented tab line',
+      'Quotes: “Folix” and ‘Studio’',
+      'Dashes and symbols: Em—dash, En–dash, Ellipsis… and bullet •',
+      'Carriage returns:\r\nSecond line after CRLF',
+      'Unsupported unicode and emoji: 🚀 🌟 ➔ ✓',
+    ].join('\n');
+
+    const pdfBytes = await textToPdf(complexText, {
+      title: 'Tabbed Document\tReport',
+    });
+    expect(pdfBytes).toBeInstanceOf(Uint8Array);
+    expect(pdfBytes.byteLength).toBeGreaterThan(500);
+
+    const meta = await getPdfMetadata(pdfBytes);
+    expect(meta.pageCount).toBeGreaterThanOrEqual(1);
+
+    // Verify sanitizeTextForPdf replaces tabs with 4 spaces
+    const tabCleaned = sanitizeTextForPdf('A\tB\t\tC');
+    expect(tabCleaned).toBe('A    B        C');
+    expect(tabCleaned).not.toContain('\t');
   });
 
   it('10. Sanitizes metadata and runs accessibility inspection', async () => {
