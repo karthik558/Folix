@@ -4,168 +4,329 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Search,
-  ChevronRight,
   PenLine,
   Highlighter,
-  Stamp,
-  Hash,
+  Type,
+  Image as ImageIcon,
+  Link as LinkIcon,
+  GitCompare,
+  MessageSquare,
+  Shapes,
   Files,
   Scissors,
   Layers,
+  FileMinus,
   RotateCw,
   Trash2,
-  FileOutput,
-  Repeat,
-  Image as ImageIcon,
-  FileImage,
+  Crop,
+  Hash,
   FileText,
-  Minimize2,
-  ScanText,
-  FolderArchive,
-  PenTool,
-  ShieldCheck,
-  EyeOff,
-  Lock,
-  CheckSquare,
-  SearchCode,
+  Table,
+  Presentation,
+  FileImage,
+  ArrowRight,
 } from 'lucide-react';
-import { TOOLS } from '@/lib/toolsData';
+
+interface ToolItem {
+  id: string;
+  title: string;
+  description: string;
+  href: string;
+  icon: React.ElementType;
+  iconColor: string;
+}
+
+interface CategorySection {
+  title: string;
+  description?: string;
+  tools: ToolItem[];
+}
 
 export default function AllToolsPage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
 
-  const categories = [
-    { id: 'all', label: 'All Tools' },
-    { id: 'edit', label: 'Edit' },
-    { id: 'organize', label: 'Organize' },
-    { id: 'convert', label: 'Convert' },
-    { id: 'process', label: 'Scan & Optimize' },
-    { id: 'security', label: 'Sign & Protect' },
-    { id: 'advanced', label: 'Advanced' },
+  const toolCategories: CategorySection[] = [
+    {
+      title: 'Edit and Annotate',
+      tools: [
+        {
+          id: 'edit-pdf',
+          title: 'Edit PDF',
+          description: 'Edit text, images and pages',
+          href: '/editor',
+          icon: PenLine,
+          iconColor: 'text-red-500 bg-red-500/10 border-red-500/20',
+        },
+        {
+          id: 'annotate-pdf',
+          title: 'Annotate PDF',
+          description: 'Highlight, comment and draw',
+          href: '/editor',
+          icon: Highlighter,
+          iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+        },
+        {
+          id: 'add-text',
+          title: 'Add Text',
+          description: 'Insert and edit text',
+          href: '/editor',
+          icon: Type,
+          iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        },
+        {
+          id: 'add-images',
+          title: 'Add Images',
+          description: 'Insert and edit images',
+          href: '/editor',
+          icon: ImageIcon,
+          iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        },
+        {
+          id: 'add-links',
+          title: 'Add Links',
+          description: 'Create and edit links',
+          href: '/editor',
+          icon: LinkIcon,
+          iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+        },
+        {
+          id: 'compare-pdfs',
+          title: 'Compare PDFs',
+          description: 'Find differences between files',
+          href: '/tools/merge-pdf',
+          icon: GitCompare,
+          iconColor: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
+        },
+        {
+          id: 'add-comments',
+          title: 'Add Comments',
+          description: 'Add sticky notes and comments',
+          href: '/editor',
+          icon: MessageSquare,
+          iconColor: 'text-yellow-600 dark:text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+        },
+        {
+          id: 'add-shapes',
+          title: 'Add Shapes',
+          description: 'Lines, arrows and geometric boxes',
+          href: '/editor',
+          icon: Shapes,
+          iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        },
+      ],
+    },
+    {
+      title: 'Organize Pages',
+      tools: [
+        {
+          id: 'merge-pdf',
+          title: 'Merge PDF',
+          description: 'Combine multiple PDF files',
+          href: '/tools/merge-pdf',
+          icon: Files,
+          iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+        },
+        {
+          id: 'split-pdf',
+          title: 'Split PDF',
+          description: 'Split into multiple files',
+          href: '/tools/split-pdf',
+          icon: Scissors,
+          iconColor: 'text-red-500 bg-red-500/10 border-red-500/20',
+        },
+        {
+          id: 'reorder-pages',
+          title: 'Reorder Pages',
+          description: 'Drag and drop page sorting',
+          href: '/organize',
+          icon: Layers,
+          iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        },
+        {
+          id: 'extract-pages',
+          title: 'Extract Pages',
+          description: 'Extract selected pages to new doc',
+          href: '/organize',
+          icon: FileMinus,
+          iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+        },
+        {
+          id: 'rotate-pages',
+          title: 'Rotate Pages',
+          description: 'Rotate 90, 180 or 270 degrees',
+          href: '/tools/rotate-pdf',
+          icon: RotateCw,
+          iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
+        },
+        {
+          id: 'delete-pages',
+          title: 'Delete Pages',
+          description: 'Remove pages permanently',
+          href: '/organize',
+          icon: Trash2,
+          iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        },
+        {
+          id: 'crop-pages',
+          title: 'Crop Pages',
+          description: 'Adjust page boundaries & margins',
+          href: '/organize',
+          icon: Crop,
+          iconColor: 'text-cyan-500 bg-cyan-500/10 border-cyan-500/20',
+        },
+        {
+          id: 'add-page-numbers',
+          title: 'Add Page Numbers',
+          description: 'Page numbers, stamps & headers',
+          href: '/editor',
+          icon: Hash,
+          iconColor: 'text-orange-600 dark:text-orange-400 bg-orange-500/10 border-orange-500/20',
+        },
+      ],
+    },
+    {
+      title: 'Convert and Create',
+      tools: [
+        {
+          id: 'pdf-to-word',
+          title: 'PDF to Word',
+          description: 'Convert to editable DOCX',
+          href: '/convert',
+          icon: FileText,
+          iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
+        },
+        {
+          id: 'pdf-to-excel',
+          title: 'PDF to Excel',
+          description: 'Convert to XLSX spreadsheets',
+          href: '/convert',
+          icon: Table,
+          iconColor: 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20',
+        },
+        {
+          id: 'pdf-to-pptx',
+          title: 'PDF to PowerPoint',
+          description: 'Convert to PPTX presentations',
+          href: '/convert',
+          icon: Presentation,
+          iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
+        },
+        {
+          id: 'pdf-to-images',
+          title: 'PDF to Images',
+          description: 'Export as JPG or PNG images',
+          href: '/convert',
+          icon: FileImage,
+          iconColor: 'text-violet-500 bg-violet-500/10 border-violet-500/20',
+        },
+        {
+          id: 'images-to-pdf',
+          title: 'Images to PDF',
+          description: 'Create searchable PDF from photos',
+          href: '/ocr',
+          icon: ImageIcon,
+          iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
+        },
+        {
+          id: 'word-to-pdf',
+          title: 'Word to PDF',
+          description: 'Create PDF from Word documents',
+          href: '/word',
+          icon: FileText,
+          iconColor: 'text-blue-600 dark:text-blue-400 bg-blue-500/10 border-blue-500/20',
+        },
+        {
+          id: 'excel-to-pdf',
+          title: 'Excel to PDF',
+          description: 'Convert spreadsheets to PDF',
+          href: '/excel',
+          icon: Table,
+          iconColor: 'text-teal-500 bg-teal-500/10 border-teal-500/20',
+        },
+        {
+          id: 'pptx-to-pdf',
+          title: 'PowerPoint to PDF',
+          description: 'Export slides to high-res PDF',
+          href: '/powerpoint',
+          icon: Presentation,
+          iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
+        },
+      ],
+    },
   ];
 
-  const getToolIcon = (iconName: string) => {
-    switch (iconName) {
-      case 'PenLine': return PenLine;
-      case 'Highlighter': return Highlighter;
-      case 'Stamp': return Stamp;
-      case 'Hash': return Hash;
-      case 'Files': return Files;
-      case 'Scissors': return Scissors;
-      case 'Layers':
-      case 'LayoutGrid': return Layers;
-      case 'RotateCw': return RotateCw;
-      case 'Trash2': return Trash2;
-      case 'FileOutput': return FileOutput;
-      case 'Repeat': return Repeat;
-      case 'Image': return ImageIcon;
-      case 'FileImage': return FileImage;
-      case 'FileText': return FileText;
-      case 'Minimize2': return Minimize2;
-      case 'ScanText': return ScanText;
-      case 'FolderArchive': return FolderArchive;
-      case 'PenTool': return PenTool;
-      case 'ShieldCheck': return ShieldCheck;
-      case 'EyeOff': return EyeOff;
-      case 'Lock': return Lock;
-      case 'CheckSquare': return CheckSquare;
-      case 'SearchCode': return SearchCode;
-      default: return FileText;
-    }
-  };
-
-  const filteredTools = TOOLS.filter((tool) => {
-    let matchesCategory = selectedCategory === 'all';
-    if (!matchesCategory) {
-      if (selectedCategory === 'security' && (tool.category === 'security' || tool.category === 'sign' || tool.category === 'forms')) {
-        matchesCategory = true;
-      } else if (selectedCategory === 'process' && (tool.category === 'process' || tool.category === 'ocr')) {
-        matchesCategory = true;
-      } else {
-        matchesCategory = tool.category === selectedCategory;
-      }
-    }
-
-    const q = searchQuery.toLowerCase().trim();
-    const matchesQuery =
-      !q ||
-      tool.title.toLowerCase().includes(q) ||
-      tool.description.toLowerCase().includes(q);
-
-    return matchesCategory && matchesQuery;
-  });
+  const q = searchQuery.toLowerCase().trim();
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 text-foreground">
-      {/* Header */}
-      <div className="pb-4 border-b border-border">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-          All PDF Tools
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Complete suite of document productivity and manipulation tools running locally in your browser.
-        </p>
-      </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-9 text-foreground">
+      {/* Top Header & Search Bar matching Screenshot */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            All PDF Tools
+          </h1>
+          <p className="text-xs sm:text-sm text-muted-foreground">
+            Everything you need to work with PDFs, in one place.
+          </p>
+        </div>
 
-      {/* Search Input & Category Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative w-full sm:w-72">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search tools..."
-            className="w-full pl-8 pr-3 py-1.5 rounded-md border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary transition-colors"
+            className="w-full pl-9 pr-3.5 py-2 rounded-lg border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-primary shadow-2xs transition-colors"
           />
-        </div>
-
-        {/* Category Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => setSelectedCategory(c.id)}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                selectedCategory === c.id
-                  ? 'bg-primary text-white shadow-2xs'
-                  : 'bg-card hover:bg-secondary text-muted-foreground hover:text-foreground border border-border'
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
         </div>
       </div>
 
-      {/* Grid of Tools: Clean Acrobat Style */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {filteredTools.map((tool) => {
-          const IconComponent = getToolIcon(tool.icon);
+      {/* Categorized Tool Sections matching Screenshot */}
+      <div className="space-y-8">
+        {toolCategories.map((cat) => {
+          const visibleTools = cat.tools.filter(
+            (t) =>
+              !q ||
+              t.title.toLowerCase().includes(q) ||
+              t.description.toLowerCase().includes(q)
+          );
+
+          if (visibleTools.length === 0) return null;
 
           return (
-            <Link
-              key={tool.id}
-              href={tool.path}
-              className="p-3.5 rounded-md border border-border bg-card hover:border-border-strong hover:shadow-2xs transition-all flex items-center justify-between group"
-            >
-              <div className="flex items-start gap-3 min-w-0 pr-2">
-                <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center text-foreground group-hover:bg-accent group-hover:text-primary shrink-0 transition-colors">
-                  <IconComponent className="w-4 h-4 stroke-[1.8]" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-medium text-xs text-foreground group-hover:text-primary transition-colors truncate">
-                    {tool.title}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground leading-snug line-clamp-1 mt-0.5">
-                    {tool.description}
-                  </p>
-                </div>
-              </div>
+            <div key={cat.title} className="space-y-3.5">
+              <h2 className="text-sm font-bold text-foreground tracking-tight">
+                {cat.title}
+              </h2>
 
-              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
-            </Link>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {visibleTools.map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <Link
+                      key={tool.id}
+                      href={tool.href}
+                      className="p-3.5 rounded-xl border border-border bg-card hover:border-border-strong hover:shadow-sm transition-all flex items-start gap-3 group cursor-pointer"
+                    >
+                      <div
+                        className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 ${tool.iconColor}`}
+                      >
+                        <Icon className="w-4 h-4 stroke-[2]" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
+                          {tool.title}
+                        </h3>
+                        <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
+                          {tool.description}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </div>

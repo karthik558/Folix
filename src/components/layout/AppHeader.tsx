@@ -121,6 +121,14 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             <FilePlus className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">New PDF</span>
           </button>
+
+          {/* User Profile Avatar with warm coral ring matching Screenshot */}
+          <div
+            className="w-7 h-7 rounded-full bg-primary/10 border-2 border-primary/80 flex items-center justify-center text-primary text-[11px] font-bold cursor-pointer hover:opacity-90 ml-0.5"
+            title="User Profile"
+          >
+            A
+          </div>
         </div>
       </header>
 

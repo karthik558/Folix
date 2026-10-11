@@ -31,68 +31,68 @@
 
 @layer base {
   :root {
-    /* Claude Light Theme: Warm Ivory & Terracotta */
-    --background: #FAF9F5;
-    --foreground: #22211E;
-    --sidebar: #F3F1EB;
-    --sidebar-border: #E6E3DB;
+    /* Elegant Ivory & Terracotta Theme matching Reference UI */
+    --background: #FAF9F6;
+    --foreground: #1E1D1A;
+    --sidebar: #F5F3ED;
+    --sidebar-border: #E8E5DF;
     --card: #FFFFFF;
-    --card-foreground: #22211E;
+    --card-foreground: #1E1D1A;
     --popover: #FFFFFF;
-    --popover-foreground: #22211E;
+    --popover-foreground: #1E1D1A;
     
-    /* Folix Brand Accent (Vibrant Warm Coral Vermilion derived from Brand Icon) */
-    --primary: #F05724;
+    /* Warm Terracotta / Coral Vermilion Primary */
+    --primary: #D3543A;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #D84514;
-    --primary-subtle: #FFF1EA;
+    --primary-hover: #BE4429;
+    --primary-subtle: #FCEFEA;
     
-    --secondary: #EFECE5;
-    --secondary-foreground: #22211E;
-    --muted: #E8E5DD;
-    --muted-foreground: #6C6860;
-    --accent: #FFF1EA;
-    --accent-foreground: #F05724;
+    --secondary: #F2EFE9;
+    --secondary-foreground: #1E1D1A;
+    --muted: #EBE7DF;
+    --muted-foreground: #767269;
+    --accent: #FCEFEA;
+    --accent-foreground: #D3543A;
     
     --destructive: #B6473F;
     --destructive-foreground: #FFFFFF;
-    --border: #E6E3DB;
-    --border-strong: #D5D1C7;
-    --input: #E6E3DB;
-    --ring: #F05724;
-    --radius: 0.375rem; /* 6px */
+    --border: #E8E5DF;
+    --border-strong: #D6D2C8;
+    --input: #E8E5DF;
+    --ring: #D3543A;
+    --radius: 0.5rem; /* 8px */
   }
 
   .dark {
-    /* Claude "Light-Dark" Theme: Soft Warm Charcoal (Never Pitch Black) */
-    --background: #2A2A28;
+    /* Sleek Deep Charcoal Dark Theme */
+    --background: #1C1B19;
     --foreground: #EDEBE6;
-    --sidebar: #242422;
-    --sidebar-border: #383834;
-    --card: #343330;
+    --sidebar: #22211E;
+    --sidebar-border: #33322E;
+    --card: #282724;
     --card-foreground: #EDEBE6;
-    --popover: #343330;
+    --popover: #282724;
     --popover-foreground: #EDEBE6;
     
-    /* Folix Brand Accent in Dark (Luminous Vermilion Coral) */
-    --primary: #FA6733;
+    /* Luminous Terracotta Coral Accent in Dark */
+    --primary: #E06349;
     --primary-foreground: #FFFFFF;
-    --primary-hover: #FB7B4B;
-    --primary-subtle: #3E241A;
+    --primary-hover: #E7725A;
+    --primary-subtle: #3D261D;
     
-    --secondary: #3D3C38;
+    --secondary: #2E2D29;
     --secondary-foreground: #EDEBE6;
-    --muted: #45443F;
-    --muted-foreground: #A6A399;
-    --accent: #3E241A;
-    --accent-foreground: #FB7B4B;
+    --muted: #383733;
+    --muted-foreground: #A39E93;
+    --accent: #3D261D;
+    --accent-foreground: #E06349;
     
     --destructive: #D9534F;
     --destructive-foreground: #FFFFFF;
-    --border: #3A3935;
-    --border-strong: #4A4944;
-    --input: #3A3935;
-    --ring: #FA6733;
+    --border: #363430;
+    --border-strong: #474540;
+    --input: #363430;
+    --ring: #E06349;
   }
 }
 

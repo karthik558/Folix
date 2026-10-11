@@ -55,23 +55,25 @@ export function AppSidebar() {
     { name: 'Home', href: '/', icon: House },
     { name: 'All Tools', href: '/tools', icon: LayoutGrid },
     { name: 'Recent Files', href: '/#recent-files', icon: Clock },
+    { name: 'Starred', href: '/#starred', icon: Star },
+  ];
+
+  const toolsNav = [
+    { name: 'Edit PDF', href: '/editor', icon: PenLine },
+    { name: 'Organize Pages', href: '/organize', icon: Layers },
+    { name: 'Merge PDF', href: '/tools/merge-pdf', icon: Files },
+    { name: 'Split PDF', href: '/tools/split-pdf', icon: Scissors },
+    { name: 'Convert PDF', href: '/convert', icon: Repeat },
+    { name: 'Compress PDF', href: '/tools/compress-pdf', icon: Minimize2 },
+    { name: 'OCR (Scan & OCR)', href: '/ocr', icon: ScanText },
+    { name: 'Sign & Fill', href: '/sign', icon: PenTool },
+    { name: 'Protect PDF', href: '/tools/protect-pdf', icon: Lock },
   ];
 
   const officeApps = [
     { name: 'Word / Docs', href: '/word', icon: FileText, badge: 'DOCX' },
     { name: 'PowerPoint / Slides', href: '/powerpoint', icon: Presentation, badge: 'PPTX' },
     { name: 'Excel / Sheets', href: '/excel', icon: Table, badge: 'XLSX' },
-    { name: 'PDF Studio', href: '/editor', icon: PenLine, badge: 'PDF' },
-  ];
-
-  const toolShortcuts = [
-    { name: 'Convert All Formats', href: '/convert', icon: Repeat },
-    { name: 'OCR & Image Scanner', href: '/ocr', icon: ScanText },
-    { name: 'Combine Files', href: '/tools/merge-pdf', icon: Files },
-    { name: 'Organize Pages', href: '/organize', icon: Layers },
-    { name: 'Sign & Fill', href: '/sign', icon: PenTool },
-    { name: 'Compress PDF', href: '/tools/compress-pdf', icon: Minimize2 },
-    { name: 'Protect & Lock', href: '/tools/protect-pdf', icon: Lock },
   ];
 
   return (
@@ -120,17 +122,17 @@ export function AppSidebar() {
             const isActive =
               item.href === '/'
                 ? pathname === '/'
-                : pathname === item.href || (item.href !== '/#recent-files' && pathname.startsWith(item.href));
+                : pathname === item.href || (item.href !== '/#recent-files' && item.href !== '/#starred' && pathname.startsWith(item.href));
 
             return (
               <Link
                 key={item.name}
                 href={item.href}
                 className={cn(
-                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
+                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all',
                   isActive
-                    ? 'bg-accent text-primary font-medium'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
+                    ? 'bg-accent text-primary font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
                 )}
               >
                 <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
@@ -140,24 +142,51 @@ export function AppSidebar() {
           })}
         </div>
 
-        {/* Office Suite Apps Section */}
+        {/* Tools Section */}
         <div className="space-y-0.5">
-          <div className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 mb-1">
-            Office Suite
+          <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
+            Tools
           </div>
-          {officeApps.map((item) => {
+          {toolsNav.map((item) => {
             const Icon = item.icon;
-            const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+            const isActive = pathname === item.href || (item.href !== '/tools' && item.href !== '/editor' && pathname.startsWith(item.href));
 
             return (
               <Link
                 key={item.name}
                 href={item.href}
                 className={cn(
-                  'flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
+                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all',
                   isActive
-                    ? 'bg-accent text-primary font-medium'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
+                    ? 'bg-accent text-primary font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
+                )}
+              >
+                <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                <span className="truncate">{item.name}</span>
+              </Link>
+            );
+          })}
+        </div>
+
+        {/* Office Suite Section */}
+        <div className="space-y-0.5">
+          <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
+            Office Suite
+          </div>
+          {officeApps.map((item) => {
+            const Icon = item.icon;
+            const isActive = pathname === item.href || pathname.startsWith(item.href);
+
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={cn(
+                  'flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-all',
+                  isActive
+                    ? 'bg-accent text-primary font-semibold shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
                 )}
               >
                 <div className="flex items-center gap-2.5 truncate">
@@ -171,51 +200,24 @@ export function AppSidebar() {
             );
           })}
         </div>
-
-        {/* Tools Section */}
-        <div className="space-y-0.5">
-          <div className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 mb-1">
-            Tools & Conversion
-          </div>
-          {toolShortcuts.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href || (item.href !== '/tools' && item.href !== '/editor' && pathname.startsWith(item.href));
-
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  'flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors',
-                  isActive
-                    ? 'bg-accent text-primary font-medium'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 font-normal'
-                )}
-              >
-                <Icon className={cn('w-4 h-4', isActive ? 'text-primary' : 'text-muted-foreground')} />
-                <span className="truncate">{item.name}</span>
-              </Link>
-            );
-          })}
-        </div>
       </div>
 
-      {/* Bottom Footer Section: Settings and Help */}
-      <div className="p-3 border-t border-border">
+      {/* Bottom Footer Section: Settings and Help & Feedback */}
+      <div className="p-3 border-t border-border bg-sidebar/80">
         <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
           <Link
             href="/settings"
-            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded transition-colors"
+            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded-md transition-colors"
           >
             <Settings className="w-3.5 h-3.5" />
             <span>Settings</span>
           </Link>
           <Link
             href="/about"
-            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded transition-colors"
+            className="flex items-center gap-1.5 hover:text-foreground p-1 rounded-md transition-colors"
           >
             <HelpCircle className="w-3.5 h-3.5" />
-            <span>Help</span>
+            <span>Help & Feedback</span>
           </Link>
         </div>
       </div>
