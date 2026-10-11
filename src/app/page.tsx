@@ -277,12 +277,15 @@ export default function HomePage() {
 
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
-        {/* Full-width Hero Banner Artwork starting from the left edge under the text */}
+        {/* Full-width Hero Banner Artwork: Anchored to the right on mobile so 3D artwork is visible, scaling across desktop */}
         <img
           src="/banner.png"
           alt="Folix Document Suite"
-          className="absolute inset-0 w-full h-full object-cover object-left pointer-events-none select-none opacity-70 transition-opacity"
+          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none opacity-75 sm:opacity-70 transition-opacity"
         />
+
+        {/* Website theme gradient from left to right (~half width) for crisp text readability while preserving 3D artwork visibility on the right */}
+        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-transparent w-4/5 sm:w-3/4 md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
