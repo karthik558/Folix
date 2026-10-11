@@ -50,8 +50,8 @@ export const TOOLS: ToolDefinition[] = [
   // Organize Pages
   {
     id: 'merge-pdf',
-    title: 'Merge PDF',
-    description: 'Combine multiple PDF documents into a single unified file in custom order.',
+    title: 'Merge PDF & Images',
+    description: 'Combine multiple PDF documents and images into a single unified file with visual rearrangement.',
     category: 'organize',
     icon: 'Files',
     iconColor: 'text-amber-500 bg-amber-500/10 dark:text-amber-400 dark:bg-amber-500/15',
@@ -130,12 +130,12 @@ export const TOOLS: ToolDefinition[] = [
   {
     id: 'images-to-pdf',
     title: 'Images to PDF',
-    description: 'Convert JPG, PNG, and WebP images into a clean multi-page document.',
+    description: 'Convert and combine JPG, PNG, and WebP images into a PDF with visual rearrangement.',
     category: 'convert',
     icon: 'Image',
     iconColor: 'text-teal-500 bg-teal-500/10 dark:text-teal-400 dark:bg-teal-500/15',
     path: '/tools/images-to-pdf',
-    isPopular: false,
+    isPopular: true,
     isClientSide: true,
   },
   {

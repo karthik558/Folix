@@ -80,7 +80,7 @@ export function AppSidebar() {
   const toolsNav = [
     { name: 'Edit PDF', href: '/editor', icon: PenLine },
     { name: 'Organize Pages', href: '/organize', icon: Layers },
-    { name: 'Merge PDF', href: '/tools/merge-pdf', icon: Files },
+    { name: 'Merge & Combine', href: '/tools/merge-pdf', icon: Files },
     { name: 'Split PDF', href: '/tools/split-pdf', icon: Scissors },
     { name: 'Convert PDF', href: '/convert', icon: Repeat },
     { name: 'Compress PDF', href: '/tools/compress-pdf', icon: Minimize2 },

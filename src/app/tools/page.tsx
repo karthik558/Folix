@@ -120,8 +120,8 @@ export default function AllToolsPage() {
       tools: [
         {
           id: 'merge-pdf',
-          title: 'Merge PDF',
-          description: 'Combine multiple PDF files',
+          title: 'Merge PDF & Images',
+          description: 'Combine multiple PDF files and images in custom order',
           href: '/tools/merge-pdf',
           icon: Files,
           iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
@@ -222,8 +222,8 @@ export default function AllToolsPage() {
         {
           id: 'images-to-pdf',
           title: 'Images to PDF',
-          description: 'Create searchable PDF from photos',
-          href: '/ocr',
+          description: 'Combine JPG, PNG, and WebP images into a PDF with visual rearrangement',
+          href: '/tools/images-to-pdf',
           icon: ImageIcon,
           iconColor: 'text-indigo-500 bg-indigo-500/10 border-indigo-500/20',
         },

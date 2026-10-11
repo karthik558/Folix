@@ -8,6 +8,8 @@ import {
   deletePages,
   extractPages,
   parsePageRangeString,
+  combineFilesToPdf,
+  combinePagesFromDocs,
 } from '../lib/pdf/organize';
 import { compressPdf } from '../lib/pdf/compress';
 import { addWatermark, addPageNumbers } from '../lib/pdf/annotations';
@@ -46,6 +48,39 @@ describe('OpenPDF Studio Core Engines', () => {
     const merged = await mergePdfs([doc1, doc2, doc3]);
     const meta = await getPdfMetadata(merged);
     expect(meta.pageCount).toBe(6);
+  });
+
+  it('2b. Combines mixed PDFs and images into a single document in custom order', async () => {
+    const doc1 = await createBlankPdf({ pageCount: 2, title: 'Document A' });
+    const doc2 = await createBlankPdf({ pageCount: 1, title: 'Document B' });
+    // Valid 1x1 PNG base64 data URI
+    const pngDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+    const combined = await combineFilesToPdf([
+      { name: 'doc1.pdf', type: 'pdf', bytes: doc1 },
+      { name: 'photo.png', type: 'image', bytes: new Uint8Array(), dataUrl: pngDataUrl },
+      { name: 'doc2.pdf', type: 'pdf', bytes: doc2 },
+    ]);
+
+    const meta = await getPdfMetadata(combined);
+    // 2 pages from doc1 + 1 page from image + 1 page from doc2 = 4 pages
+    expect(meta.pageCount).toBe(4);
+    expect(meta.creator).toBe('Folix');
+  });
+
+  it('2c. Combines specific pages across multiple documents in arbitrary order', async () => {
+    const docA = await createBlankPdf({ pageCount: 3, title: 'Source A' });
+    const docB = await createBlankPdf({ pageCount: 2, title: 'Source B' });
+
+    // Pick: docB page 1, docA page 0, docB page 0
+    const stitched = await combinePagesFromDocs([docA, docB], [
+      { sourceDocIndex: 1, pageIndex: 1 },
+      { sourceDocIndex: 0, pageIndex: 0 },
+      { sourceDocIndex: 1, pageIndex: 0 },
+    ]);
+
+    const meta = await getPdfMetadata(stitched);
+    expect(meta.pageCount).toBe(3);
   });
 
   it('3. Splits PDF by custom range and extracts pages', async () => {

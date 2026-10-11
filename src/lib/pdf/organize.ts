@@ -1,4 +1,33 @@
-import { PDFDocument, degrees } from 'pdf-lib';
+import { PDFDocument, PageSizes, degrees } from 'pdf-lib';
+
+export interface CombineItemInput {
+  name: string;
+  type: 'pdf' | 'image';
+  bytes: Uint8Array;
+  mimeType?: string;
+  dataUrl?: string;
+}
+
+export interface CombineOptions {
+  imagePageSize?: 'A4' | 'Letter' | 'Fit';
+  imageMargin?: number;
+}
+
+export interface CustomPageSelection {
+  sourceDocIndex: number;
+  pageIndex: number;
+  rotation?: number;
+}
+
+function isPngBytes(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  );
+}
 
 /**
  * Merge multiple PDF documents into a single document preserving dimensions and properties.
@@ -19,6 +48,114 @@ export async function mergePdfs(pdfBuffers: Uint8Array[]): Promise<Uint8Array> {
 
   mergedDoc.setCreator('Folix');
   mergedDoc.setProducer('Folix Merge Engine');
+  return await mergedDoc.save();
+}
+
+/**
+ * Combine multiple PDF documents and/or images into a single unified PDF in custom order.
+ */
+export async function combineFilesToPdf(
+  items: CombineItemInput[],
+  options: CombineOptions = {}
+): Promise<Uint8Array> {
+  if (items.length === 0) {
+    throw new Error('At least one file must be provided for combining');
+  }
+
+  const { imagePageSize = 'A4', imageMargin = 20 } = options;
+  const mergedDoc = await PDFDocument.create();
+
+  for (const item of items) {
+    if (item.type === 'pdf') {
+      const srcDoc = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+      const pageIndices = srcDoc.getPageIndices();
+      const copiedPages = await mergedDoc.copyPages(srcDoc, pageIndices);
+      copiedPages.forEach((page) => mergedDoc.addPage(page));
+    } else {
+      // Image item
+      let embeddedImg;
+      if (item.dataUrl) {
+        if (item.dataUrl.startsWith('data:image/png')) {
+          embeddedImg = await mergedDoc.embedPng(item.dataUrl);
+        } else {
+          embeddedImg = await mergedDoc.embedJpg(item.dataUrl);
+        }
+      } else if (isPngBytes(item.bytes) || item.mimeType === 'image/png') {
+        embeddedImg = await mergedDoc.embedPng(item.bytes);
+      } else {
+        try {
+          embeddedImg = await mergedDoc.embedJpg(item.bytes);
+        } catch {
+          embeddedImg = await mergedDoc.embedPng(item.bytes);
+        }
+      }
+
+      const imgWidth = embeddedImg.width;
+      const imgHeight = embeddedImg.height;
+
+      let targetWidth: number;
+      let targetHeight: number;
+
+      if (imagePageSize === 'Fit') {
+        targetWidth = imgWidth + imageMargin * 2;
+        targetHeight = imgHeight + imageMargin * 2;
+      } else if (imagePageSize === 'Letter') {
+        [targetWidth, targetHeight] = PageSizes.Letter;
+      } else {
+        [targetWidth, targetHeight] = PageSizes.A4;
+      }
+
+      const page = mergedDoc.addPage([targetWidth, targetHeight]);
+      const maxWidth = targetWidth - imageMargin * 2;
+      const maxHeight = targetHeight - imageMargin * 2;
+      const scale = Math.min(maxWidth / imgWidth, maxHeight / imgHeight, 1);
+
+      const drawWidth = imgWidth * scale;
+      const drawHeight = imgHeight * scale;
+
+      const x = (targetWidth - drawWidth) / 2;
+      const y = (targetHeight - drawHeight) / 2;
+
+      page.drawImage(embeddedImg, {
+        x,
+        y,
+        width: drawWidth,
+        height: drawHeight,
+      });
+    }
+  }
+
+  mergedDoc.setCreator('Folix');
+  mergedDoc.setProducer('Folix Combine Engine');
+  return await mergedDoc.save();
+}
+
+/**
+ * Combine specific pages across multiple documents in arbitrary sequence and rotation.
+ */
+export async function combinePagesFromDocs(
+  sourceDocs: Uint8Array[],
+  pageSelections: CustomPageSelection[]
+): Promise<Uint8Array> {
+  const mergedDoc = await PDFDocument.create();
+  const loadedDocs = await Promise.all(
+    sourceDocs.map((buf) => PDFDocument.load(buf, { ignoreEncryption: true }))
+  );
+
+  for (const sel of pageSelections) {
+    const srcDoc = loadedDocs[sel.sourceDocIndex];
+    if (srcDoc && sel.pageIndex >= 0 && sel.pageIndex < srcDoc.getPageCount()) {
+      const [copiedPage] = await mergedDoc.copyPages(srcDoc, [sel.pageIndex]);
+      if (sel.rotation && sel.rotation !== 0) {
+        const curRot = copiedPage.getRotation().angle;
+        copiedPage.setRotation(degrees((curRot + sel.rotation + 360) % 360));
+      }
+      mergedDoc.addPage(copiedPage);
+    }
+  }
+
+  mergedDoc.setCreator('Folix');
+  mergedDoc.setProducer('Folix Organize Engine');
   return await mergedDoc.save();
 }
 

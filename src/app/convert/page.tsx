@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import {
   Image as ImageIcon,
@@ -16,6 +16,12 @@ import {
   FileSpreadsheet,
   Presentation,
   Upload,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Plus,
+  ArrowUpDown,
+  GripVertical,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { imagesToPdf, textToPdf, csvToPdf } from '@/lib/pdf/convert';
@@ -54,6 +60,8 @@ export default function ConvertPage() {
   // Mode: Images to PDF state
   const [selectedImages, setSelectedImages] = useState<{ name: string; dataUrl: string }[]>([]);
   const [pageSize, setPageSize] = useState<'A4' | 'Letter' | 'Fit'>('A4');
+  const [draggedImgIdx, setDraggedImgIdx] = useState<number | null>(null);
+  const addMoreImagesRef = useRef<HTMLInputElement>(null);
 
   // Mode: PDF to Images state
   const [pdfForImages, setPdfForImages] = useState<{ name: string; bytes: Uint8Array } | null>(null);
@@ -188,6 +196,26 @@ export default function ConvertPage() {
       };
       reader.readAsDataURL(file);
     });
+  };
+
+  const handleMoveImage = (from: number, to: number) => {
+    if (to < 0 || to >= selectedImages.length) return;
+    setSelectedImages((prev) => {
+      const copy = [...prev];
+      const [item] = copy.splice(from, 1);
+      copy.splice(to, 0, item);
+      return copy;
+    });
+  };
+
+  const handleSortImagesAZ = () => {
+    setSelectedImages((prev) =>
+      [...prev].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    );
+  };
+
+  const handleReverseImages = () => {
+    setSelectedImages((prev) => [...prev].reverse());
   };
 
   const handleConvertImagesToPdf = async () => {
@@ -479,16 +507,64 @@ export default function ConvertPage() {
 
             {selectedImages.length > 0 && (
               <div className="space-y-4 pt-4 border-t border-border">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-foreground">
-                    Selected Images ({selectedImages.length})
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <label className="text-muted-foreground font-medium">Page Size:</label>
+                {/* Hidden input for adding more images */}
+                <input
+                  type="file"
+                  ref={addMoreImagesRef}
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      handleImagesSelected(Array.from(e.target.files));
+                      e.target.value = '';
+                    }
+                  }}
+                  multiple
+                  accept="image/png, image/jpeg, image/webp"
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-foreground">
+                      Selected Images ({selectedImages.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addMoreImagesRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-secondary hover:bg-secondary/80 border border-border text-[11px] font-medium text-foreground transition-colors"
+                    >
+                      <Plus className="w-3 h-3 text-primary" />
+                      <span>Add More</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSortImagesAZ}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded bg-secondary hover:bg-secondary/80 border border-border text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <ArrowUpDown className="w-3 h-3" />
+                      <span>Sort A-Z</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReverseImages}
+                      className="px-2 py-1 rounded bg-secondary hover:bg-secondary/80 border border-border text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <span>Reverse</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedImages([])}
+                      className="text-[11px] text-muted-foreground hover:text-destructive px-1 py-1 transition-colors"
+                    >
+                      Clear
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <label className="text-muted-foreground font-medium text-[11px]">Page Size:</label>
                     <select
                       value={pageSize}
                       onChange={(e) => setPageSize(e.target.value as any)}
-                      className="px-2.5 py-1 rounded-lg border border-border bg-secondary text-foreground text-xs"
+                      className="px-2 py-1 rounded-md border border-border bg-secondary text-foreground text-xs"
                     >
                       <option value="A4">A4 Standard</option>
                       <option value="Letter">US Letter</option>
@@ -497,21 +573,78 @@ export default function ConvertPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                   {selectedImages.map((img, idx) => (
                     <div
                       key={idx}
-                      className="aspect-square rounded-md border border-border overflow-hidden bg-secondary relative group"
+                      draggable
+                      onDragStart={() => setDraggedImgIdx(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (draggedImgIdx !== null && draggedImgIdx !== idx) {
+                          handleMoveImage(draggedImgIdx, idx);
+                        }
+                        setDraggedImgIdx(null);
+                      }}
+                      className={`group relative rounded-lg border bg-card p-2 flex flex-col justify-between transition-all duration-150 ${
+                        draggedImgIdx === idx
+                          ? 'border-primary opacity-50 shadow-md'
+                          : 'border-border hover:border-primary/50 hover:shadow-xs'
+                      }`}
                     >
-                      <img src={img.dataUrl} alt={img.name} className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+                      {/* Top Header */}
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center">
+                          {idx + 1}
+                        </span>
                         <button
+                          type="button"
                           onClick={() =>
                             setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
                           }
-                          className="px-2 py-1 rounded bg-red-600 text-white text-[10px]"
+                          className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          title="Remove image"
                         >
-                          Remove
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      {/* Image Preview */}
+                      <div className="aspect-square rounded-md border border-border/60 overflow-hidden bg-secondary relative mb-1.5">
+                        <img
+                          src={img.dataUrl}
+                          alt={img.name}
+                          className="w-full h-full object-cover pointer-events-none"
+                        />
+                      </div>
+
+                      {/* Filename */}
+                      <p className="text-[10px] font-medium text-foreground truncate mb-1.5" title={img.name}>
+                        {img.name}
+                      </p>
+
+                      {/* Reorder Buttons */}
+                      <div className="pt-1.5 border-t border-border/60 flex items-center justify-between text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => handleMoveImage(idx, idx - 1)}
+                          disabled={idx === 0}
+                          className="p-1 rounded hover:bg-secondary hover:text-foreground disabled:opacity-20 transition-colors"
+                          title="Move left"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="cursor-grab text-muted-foreground/60 hover:text-foreground" title="Drag to rearrange">
+                          <GripVertical className="w-3 h-3" />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveImage(idx, idx + 1)}
+                          disabled={idx === selectedImages.length - 1}
+                          className="p-1 rounded hover:bg-secondary hover:text-foreground disabled:opacity-20 transition-colors"
+                          title="Move right"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -519,12 +652,17 @@ export default function ConvertPage() {
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleConvertImagesToPdf}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Generate Multi-Page PDF</span>
+                  <span>
+                    {isProcessing
+                      ? 'Generating PDF...'
+                      : `Generate Multi-Page PDF (${selectedImages.length} images)`}
+                  </span>
                 </button>
               </div>
             )}

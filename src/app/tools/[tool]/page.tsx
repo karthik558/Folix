@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, use } from 'react';
+import React, { useState, useRef, use } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
@@ -20,14 +20,36 @@ import {
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
+  Plus,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  GripVertical,
+  FileText,
+  Image as ImageIcon,
+  Files,
+  Sparkles,
+  ExternalLink,
+  MoveLeft,
+  MoveRight,
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { TOOLS } from '@/lib/toolsData';
-import { mergePdfs, splitPdf, rotatePages, deletePages, extractPages, parsePageRangeString } from '@/lib/pdf/organize';
+import {
+  mergePdfs,
+  splitPdf,
+  rotatePages,
+  deletePages,
+  extractPages,
+  parsePageRangeString,
+  combineFilesToPdf,
+  CombineItemInput,
+} from '@/lib/pdf/organize';
 import { compressPdf } from '@/lib/pdf/compress';
 import { addWatermark, addPageNumbers } from '@/lib/pdf/annotations';
 import { inspectPdf } from '@/lib/pdf/inspect';
-import { sanitizePdfMetadata } from '@/lib/pdf/core';
+import { sanitizePdfMetadata, getPdfMetadata } from '@/lib/pdf/core';
+import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loader';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { protectPdf } from '@/lib/pdf/protect';
 import { fileToUint8Array, downloadUint8Array, downloadBlob, formatFileSize } from '@/lib/utils';
@@ -37,6 +59,57 @@ interface ToolPageProps {
   params: Promise<{ tool: string }>;
 }
 
+export interface CombineCard {
+  id: string;
+  file: File;
+  name: string;
+  size: number;
+  type: 'pdf' | 'image';
+  previewUrl?: string;
+  pageCount?: number;
+}
+
+async function fileToCompatibleImage(
+  file: File
+): Promise<{ bytes: Uint8Array; dataUrl?: string; mimeType: string }> {
+  const isPng = file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+  const isJpg = file.type === 'image/jpeg' || /\.(jpe?g)$/i.test(file.name);
+
+  if (isPng || isJpg) {
+    const bytes = await fileToUint8Array(file);
+    return { bytes, mimeType: isPng ? 'image/png' : 'image/jpeg' };
+  }
+
+  // For WebP or other formats, convert to PNG data URL via canvas
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(objUrl);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0);
+        const dataUrl = canvas.toDataURL('image/png');
+        resolve({ bytes: new Uint8Array(), dataUrl, mimeType: 'image/png' });
+      } else {
+        fileToUint8Array(file)
+          .then((bytes) => resolve({ bytes, mimeType: file.type }))
+          .catch(reject);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      fileToUint8Array(file)
+        .then((bytes) => resolve({ bytes, mimeType: file.type }))
+        .catch(reject);
+    };
+    img.src = objUrl;
+  });
+}
+
 export default function StandaloneToolPage({ params }: ToolPageProps) {
   const resolvedParams = use(params);
   const toolId = resolvedParams.tool;
@@ -44,8 +117,15 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
   // States
   const [files, setFiles] = useState<File[]>([]);
+  const [combineCards, setCombineCards] = useState<CombineCard[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [resultMsg, setResultMsg] = useState<string | null>(null);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+
+  // Combine Settings
+  const [imagePageSize, setImagePageSize] = useState<'A4' | 'Letter' | 'Fit'>('A4');
+  const [imageMargin, setImageMargin] = useState<number>(20);
+  const addFilesInputRef = useRef<HTMLInputElement>(null);
 
   // Specific Tool Settings
   const [outputFileName, setOutputFileName] = useState('');
@@ -55,7 +135,9 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   const [compressPreset, setCompressPreset] = useState<'light' | 'balanced' | 'extreme'>('balanced');
   const [watermarkText, setWatermarkText] = useState('CONFIDENTIAL');
   const [watermarkOpacity, setWatermarkOpacity] = useState(0.25);
-  const [pageNumberPos, setPageNumberPos] = useState<'bottom-center' | 'bottom-right' | 'top-center'>('bottom-center');
+  const [pageNumberPos, setPageNumberPos] = useState<
+    'bottom-center' | 'bottom-right' | 'top-center'
+  >('bottom-center');
   const [inspectionReport, setInspectionReport] = useState<any | null>(null);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -65,11 +147,155 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     notFound();
   }
 
+  const isCombineMode = toolId === 'merge-pdf' || toolId === 'images-to-pdf';
+
+  // Process incoming files into combine cards
+  const processFilesToCards = async (newFiles: File[], append = false) => {
+    setIsProcessing(true);
+    const newCards: CombineCard[] = [];
+
+    for (let i = 0; i < newFiles.length; i++) {
+      const f = newFiles[i];
+      const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+      const isImg =
+        f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(f.name);
+
+      const id = `card_${Date.now()}_${i}_${Math.random().toString(36).substring(2, 6)}`;
+      let previewUrl: string | undefined = undefined;
+      let pageCount: number | undefined = undefined;
+
+      if (isImg) {
+        previewUrl = URL.createObjectURL(f);
+      } else if (isPdf) {
+        try {
+          const bytes = await fileToUint8Array(f);
+          const meta = await getPdfMetadata(bytes);
+          pageCount = meta.pageCount;
+          // Render page 1 thumbnail
+          const canvas = document.createElement('canvas');
+          await renderPdfPageToCanvas(bytes, 0, canvas, { scale: 0.35 });
+          previewUrl = canvas.toDataURL('image/jpeg', 0.65);
+        } catch {
+          // Fallback if rendering fails
+        }
+      }
+
+      newCards.push({
+        id,
+        file: f,
+        name: f.name,
+        size: f.size,
+        type: isPdf ? 'pdf' : 'image',
+        previewUrl,
+        pageCount,
+      });
+    }
+
+    if (append) {
+      setCombineCards((prev) => [...prev, ...newCards]);
+    } else {
+      setCombineCards(newCards);
+      if (newFiles.length > 0 && !outputFileName) {
+        setOutputFileName(
+          toolId === 'images-to-pdf'
+            ? 'combined_images.pdf'
+            : newFiles[0].name.replace(/\.[^/.]+$/, '') + '_combined.pdf'
+        );
+      }
+    }
+    setIsProcessing(false);
+  };
+
   const handleFilesSelected = (newFiles: File[]) => {
     setFiles(newFiles);
     setOutputFileName(newFiles[0]?.name || '');
     setResultMsg(null);
     setInspectionReport(null);
+
+    if (isCombineMode) {
+      processFilesToCards(newFiles, false);
+    }
+  };
+
+  const handleAddMoreFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const added = Array.from(e.target.files);
+      processFilesToCards(added, true);
+      e.target.value = '';
+    }
+  };
+
+  const handleMoveCard = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= combineCards.length) return;
+    setCombineCards((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const handleRemoveCard = (id: string) => {
+    setCombineCards((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const handleSortAZ = () => {
+    setCombineCards((prev) =>
+      [...prev].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    );
+  };
+
+  const handleReverseCards = () => {
+    setCombineCards((prev) => [...prev].reverse());
+  };
+
+  const handleExecuteCombine = async () => {
+    if (combineCards.length === 0) return;
+    setIsProcessing(true);
+    setResultMsg(null);
+
+    try {
+      const inputs: CombineItemInput[] = [];
+
+      for (const card of combineCards) {
+        if (card.type === 'pdf') {
+          const bytes = await fileToUint8Array(card.file);
+          inputs.push({
+            name: card.name,
+            type: 'pdf',
+            bytes,
+          });
+        } else {
+          const processed = await fileToCompatibleImage(card.file);
+          inputs.push({
+            name: card.name,
+            type: 'image',
+            bytes: processed.bytes,
+            dataUrl: processed.dataUrl,
+            mimeType: processed.mimeType,
+          });
+        }
+      }
+
+      const mergedBytes = await combineFilesToPdf(inputs, {
+        imagePageSize,
+        imageMargin,
+      });
+
+      const finalName = outputFileName.trim().endsWith('.pdf')
+        ? outputFileName.trim()
+        : `${outputFileName.trim() || 'combined_document'}.pdf`;
+
+      downloadUint8Array(mergedBytes, finalName);
+      setResultMsg(
+        `Successfully merged ${combineCards.length} files into unified PDF "${finalName}"!`
+      );
+    } catch (err: any) {
+      console.error(err);
+      alert('Error combining files: ' + (err?.message || 'unknown error'));
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const executeAction = async () => {
@@ -80,12 +306,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     const finalName = outputFileName.trim() || files[0].name;
 
     try {
-      if (toolId === 'merge-pdf') {
-        const buffers = await Promise.all(files.map(fileToUint8Array));
-        const merged = await mergePdfs(buffers);
-        downloadUint8Array(merged, outputFileName.trim() || 'merged_document.pdf');
-        setResultMsg(`Successfully merged ${files.length} documents!`);
-      } else if (toolId === 'split-pdf') {
+      if (toolId === 'split-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const splits = await splitPdf(bytes, splitRange);
         if (splits.length === 1) {
@@ -99,7 +320,6 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         setResultMsg(`Split into ${splits.length} files successfully!`);
       } else if (toolId === 'rotate-pdf') {
         const bytes = await fileToUint8Array(files[0]);
-        // Rotate all pages by selected angle
         const rotated = await rotatePages(bytes, { 0: rotationAngle });
         downloadUint8Array(rotated, finalName);
         setResultMsg(`Document pages rotated by ${rotationAngle}°!`);
@@ -109,13 +329,44 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         const updated = await deletePages(bytes, indices);
         downloadUint8Array(updated, finalName);
         setResultMsg(`Removed specified pages!`);
+      } else if (toolId === 'extract-pages') {
+        const bytes = await fileToUint8Array(files[0]);
+        const indices = parsePageRangeString(splitRange, 100);
+        const extracted = await extractPages(bytes, indices);
+        downloadUint8Array(extracted, finalName);
+        setResultMsg(`Extracted selected pages into new PDF!`);
+      } else if (toolId === 'pdf-to-images') {
+        const bytes = await fileToUint8Array(files[0]);
+        const meta = await getPdfMetadata(bytes);
+        const zip = new JSZip();
+        for (let i = 0; i < meta.pageCount; i++) {
+          const canvas = document.createElement('canvas');
+          await renderPdfPageToCanvas(bytes, i, canvas, { scale: 2.0 });
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob((b) => resolve(b), 'image/png')
+          );
+          if (blob) {
+            zip.file(`page_${String(i + 1).padStart(3, '0')}.png`, blob);
+          }
+        }
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        downloadBlob(zipBlob, `${files[0].name.replace(/\.pdf$/i, '')}_images.zip`);
+        setResultMsg(`Extracted ${meta.pageCount} pages as PNG images archive!`);
+      } else if (toolId === 'pdf-to-text') {
+        const bytes = await fileToUint8Array(files[0]);
+        const text = await extractTextFromPdf(bytes);
+        const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+        downloadBlob(blob, `${files[0].name.replace(/\.pdf$/i, '')}.txt`);
+        setResultMsg(`Extracted text layer successfully!`);
       } else if (toolId === 'compress-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const res = await compressPdf(bytes, compressPreset);
         downloadUint8Array(res.outputBytes, finalName);
         setResultMsg(
           res.isReduced
-            ? `Compressed from ${formatFileSize(res.originalSize)} to ${formatFileSize(res.compressedSize)} (-${res.reductionPercentage}%)!`
+            ? `Compressed from ${formatFileSize(res.originalSize)} to ${formatFileSize(
+                res.compressedSize
+              )} (-${res.reductionPercentage}%)!`
             : `File is already fully optimized! Downloaded high-fidelity PDF.`
         );
       } else if (toolId === 'watermark-pdf') {
@@ -143,7 +394,6 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         setResultMsg('Document metadata stripped and sanitized!');
       } else if (toolId === 'redact-pdf') {
         const bytes = await fileToUint8Array(files[0]);
-        // Standalone true redaction
         const redacted = await applyTrueRedactions(bytes, [
           { id: 'r1', pageIndex: 0, x: 50, y: 50, width: 250, height: 40 },
         ]);
@@ -202,30 +452,326 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         <p className="text-xs text-muted-foreground mt-0.5">{toolDef.description}</p>
       </div>
 
-      {files.length === 0 ? (
-        <DropZone
-          onFilesSelected={handleFilesSelected}
-          multiple={toolId === 'merge-pdf'}
-          title={toolId === 'merge-pdf' ? 'Drop multiple PDFs to combine' : 'Select a PDF document'}
-          subtitle="Processed 100% locally with zero server upload"
-        />
+      {/* COMBINE & MERGE WORKSPACE (for merge-pdf and images-to-pdf) */}
+      {isCombineMode ? (
+        combineCards.length === 0 ? (
+          <DropZone
+            onFilesSelected={handleFilesSelected}
+            multiple={true}
+            accept=".pdf,image/png,image/jpeg,image/webp"
+            title={
+              toolId === 'images-to-pdf'
+                ? 'Drop JPG, PNG, or WebP images to combine'
+                : 'Drop PDF documents & Images to combine'
+            }
+            subtitle="Visually rearrange order before merging into a unified PDF • 100% private in browser"
+          />
+        ) : (
+          <div className="bg-card border border-border rounded-lg p-5 sm:p-6 shadow-2xs space-y-6">
+            {/* Top Sequence Controls Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-foreground">
+                  Document Sequence ({combineCards.length} items)
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  Total Size:{' '}
+                  {formatFileSize(combineCards.reduce((acc, c) => acc + c.size, 0))}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Hidden File Input for Add More */}
+                <input
+                  type="file"
+                  ref={addFilesInputRef}
+                  onChange={handleAddMoreFiles}
+                  multiple
+                  accept=".pdf,image/png,image/jpeg,image/webp"
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => addFilesInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-foreground transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5 text-primary" />
+                  <span>Add Files</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSortAZ}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  title="Sort by file name alphabetically"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5" />
+                  <span>Sort A-Z</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleReverseCards}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  title="Reverse sequence order"
+                >
+                  <span>Reverse</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCombineCards([]);
+                    setFiles([]);
+                    setResultMsg(null);
+                  }}
+                  className="text-xs text-muted-foreground hover:text-destructive px-2 py-1.5 transition-colors"
+                >
+                  Clear All
+                </button>
+              </div>
+            </div>
+
+            {/* Rearrangeable Cards Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
+              {combineCards.map((card, idx) => (
+                <div
+                  key={card.id}
+                  draggable
+                  onDragStart={() => setDraggedIndex(idx)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (draggedIndex !== null && draggedIndex !== idx) {
+                      handleMoveCard(draggedIndex, idx);
+                    }
+                    setDraggedIndex(null);
+                  }}
+                  className={`group relative rounded-lg border bg-card/60 p-2.5 flex flex-col justify-between transition-all duration-150 ${
+                    draggedIndex === idx
+                      ? 'border-primary opacity-50 shadow-md'
+                      : 'border-border hover:border-primary/50 hover:shadow-xs'
+                  }`}
+                >
+                  {/* Top Bar: Sequence # & Delete */}
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center">
+                        {idx + 1}
+                      </span>
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-secondary text-muted-foreground uppercase">
+                        {card.type === 'pdf'
+                          ? `PDF ${card.pageCount ? `• ${card.pageCount}p` : ''}`
+                          : 'IMG'}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCard(card.id)}
+                      className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      title="Remove from combine list"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Visual Preview */}
+                  <div className="aspect-[4/3] w-full bg-secondary/50 rounded-md border border-border/60 overflow-hidden flex items-center justify-center relative shadow-inner mb-2">
+                    {card.previewUrl ? (
+                      <img
+                        src={card.previewUrl}
+                        alt={card.name}
+                        className="w-full h-full object-contain pointer-events-none p-1"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-muted-foreground p-2 text-center">
+                        {card.type === 'pdf' ? (
+                          <FileText className="w-6 h-6 mb-1 text-primary" />
+                        ) : (
+                          <ImageIcon className="w-6 h-6 mb-1 text-teal-500" />
+                        )}
+                        <span className="text-[10px] truncate max-w-[90px]">
+                          {card.type.toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Title & Size */}
+                  <div className="space-y-0.5 mb-2.5">
+                    <p
+                      className="text-xs font-semibold text-foreground truncate"
+                      title={card.name}
+                    >
+                      {card.name}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {formatFileSize(card.size)}
+                    </p>
+                  </div>
+
+                  {/* Rearrange Action Footer */}
+                  <div className="pt-2 border-t border-border/60 flex items-center justify-between text-muted-foreground">
+                    <button
+                      type="button"
+                      onClick={() => handleMoveCard(idx, idx - 1)}
+                      disabled={idx === 0}
+                      className="p-1 rounded hover:bg-secondary hover:text-foreground disabled:opacity-20 transition-colors"
+                      title="Move earlier in document"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+
+                    <div
+                      className="cursor-grab text-muted-foreground/60 hover:text-foreground flex items-center"
+                      title="Drag to rearrange"
+                    >
+                      <GripVertical className="w-3.5 h-3.5" />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleMoveCard(idx, idx + 1)}
+                      disabled={idx === combineCards.length - 1}
+                      className="p-1 rounded hover:bg-secondary hover:text-foreground disabled:opacity-20 transition-colors"
+                      title="Move later in document"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Combine Options Configuration */}
+            <div className="p-4 rounded-lg bg-secondary/30 border border-border space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {/* Output File Name */}
+                <div className="space-y-1.5 sm:col-span-1">
+                  <label className="text-xs font-semibold text-foreground block">
+                    Save Output As:
+                  </label>
+                  <input
+                    type="text"
+                    value={outputFileName}
+                    onChange={(e) => setOutputFileName(e.target.value)}
+                    placeholder="combined_document.pdf"
+                    className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/50 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                  />
+                </div>
+
+                {/* Image Page Size */}
+                <div className="space-y-1.5 sm:col-span-1">
+                  <label className="text-xs font-semibold text-foreground block">
+                    Image Page Layout:
+                  </label>
+                  <select
+                    value={imagePageSize}
+                    onChange={(e) => setImagePageSize(e.target.value as any)}
+                    className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/50 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                  >
+                    <option value="A4">A4 Standard (210 × 297 mm)</option>
+                    <option value="Letter">US Letter (8.5 × 11 in)</option>
+                    <option value="Fit">Fit to Image Size</option>
+                  </select>
+                </div>
+
+                {/* Image Margin */}
+                <div className="space-y-1.5 sm:col-span-1">
+                  <label className="text-xs font-semibold text-foreground block">
+                    Image Margins:
+                  </label>
+                  <select
+                    value={imageMargin}
+                    onChange={(e) => setImageMargin(Number(e.target.value))}
+                    className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/50 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+                  >
+                    <option value="20">Standard Margins (20pt)</option>
+                    <option value="10">Compact Margins (10pt)</option>
+                    <option value="0">Full Bleed (0pt)</option>
+                    <option value="40">Wide Margins (40pt)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Primary Action Button */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="text-xs text-muted-foreground">
+                Rearranged sequence will be compiled into 1 continuous PDF.
+              </div>
+
+              <button
+                type="button"
+                onClick={handleExecuteCombine}
+                disabled={isProcessing || combineCards.length === 0}
+                className="px-5 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                <span>
+                  {isProcessing
+                    ? 'Combining Document...'
+                    : `Combine ${combineCards.length} Files into PDF`}
+                </span>
+              </button>
+            </div>
+
+            {/* Result Success Alert */}
+            {resultMsg && (
+              <div className="p-4 rounded-md bg-accent/40 border border-border text-foreground text-xs space-y-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-primary" />
+                  <span>{resultMsg}</span>
+                </div>
+                <div className="flex items-center gap-3 pt-1">
+                  <Link
+                    href="/organize"
+                    className="text-primary hover:underline font-semibold flex items-center gap-1"
+                  >
+                    <span>Organize Pages Further</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                  <span className="text-muted-foreground">•</span>
+                  <Link
+                    href="/editor"
+                    className="text-primary hover:underline font-semibold flex items-center gap-1"
+                  >
+                    <span>Edit in PDF Studio</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        )
       ) : (
-        <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
-          {/* File info */}
-          <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
+        /* STANDARD TOOLS WORKSPACE (Split, Rotate, Compress, Watermark, etc.) */
+        files.length === 0 ? (
+          <DropZone
+            onFilesSelected={handleFilesSelected}
+            multiple={false}
+            title={`Select document for ${toolDef.title}`}
+            subtitle="Processed 100% locally with zero server upload"
+          />
+        ) : (
+          <div className="bg-card border border-border rounded-lg p-6 shadow-2xs space-y-6">
+            {/* File info */}
+            <div className="p-4 rounded-md bg-secondary/60 border border-border flex items-center justify-between text-xs">
               <div>
                 <span className="font-semibold text-foreground">
-                  {files.length === 1 ? files[0].name : `${files.length} Files Selected`}
+                  {files[0].name}
                 </span>
                 <span className="text-muted-foreground ml-2">
-                  ({formatFileSize(files.reduce((acc, f) => acc + f.size, 0))})
+                  ({formatFileSize(files[0].size)})
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setFiles([])}
                 className="text-muted-foreground hover:text-foreground text-xs"
               >
-                Clear
+                Change File
               </button>
             </div>
 
@@ -233,7 +779,9 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                 <span>Save Output As:</span>
-                <span className="text-[11px] text-muted-foreground font-normal">Original format preserved</span>
+                <span className="text-[11px] text-muted-foreground font-normal">
+                  Original format preserved
+                </span>
               </label>
               <input
                 type="text"
@@ -245,7 +793,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             </div>
 
             {/* Tool specific configurations */}
-            {toolId === 'split-pdf' && (
+            {(toolId === 'split-pdf' || toolId === 'extract-pages') && (
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-foreground block">
                   Page Ranges to Split (e.g. &quot;1-2, 3&quot; or &quot;all&quot;):
@@ -261,11 +809,14 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
             {toolId === 'rotate-pdf' && (
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">Rotation Angle:</label>
+                <label className="text-xs font-semibold text-foreground block">
+                  Rotation Angle:
+                </label>
                 <div className="flex gap-2">
                   {[90, 180, 270].map((deg) => (
                     <button
                       key={deg}
+                      type="button"
                       onClick={() => setRotationAngle(deg)}
                       className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                         rotationAngle === deg
@@ -296,11 +847,14 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
             {toolId === 'compress-pdf' && (
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-foreground block">Compression Preset:</label>
+                <label className="text-xs font-semibold text-foreground block">
+                  Compression Preset:
+                </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(['light', 'balanced', 'extreme'] as const).map((preset) => (
                     <button
                       key={preset}
+                      type="button"
                       onClick={() => setCompressPreset(preset)}
                       className={`p-2.5 rounded-md border text-center text-xs font-medium capitalize transition-colors ${
                         compressPreset === preset
@@ -345,58 +899,90 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
               </div>
             )}
 
+            {toolId === 'page-numbers' && (
+              <div className="space-y-2">
+                <label className="text-xs font-semibold text-foreground block">
+                  Page Number Placement:
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'bottom-center', label: 'Bottom Center' },
+                      { id: 'bottom-right', label: 'Bottom Right' },
+                      { id: 'top-center', label: 'Top Center' },
+                    ] as const
+                  ).map((pos) => (
+                    <button
+                      key={pos.id}
+                      type="button"
+                      onClick={() => setPageNumberPos(pos.id)}
+                      className={`p-2.5 rounded-md border text-center text-xs font-medium transition-colors ${
+                        pageNumberPos === pos.id
+                          ? 'border-primary bg-accent/40 text-primary'
+                          : 'border-border bg-secondary text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {pos.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {toolId === 'protect-pdf' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-semibold text-foreground block mb-1">
-                      Document Password:
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground block">
+                      Password:
                     </label>
                     <input
                       type="password"
-                      placeholder="Enter security password"
                       value={passwordInput}
                       onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="Enter strong password"
                       className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold text-foreground block mb-1">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground block">
                       Confirm Password:
                     </label>
                     <input
                       type="password"
-                      placeholder="Re-enter password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter password"
                       className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
                 </div>
+
                 <div className="flex items-center gap-2">
                   <input
                     type="checkbox"
                     id="lockPerms"
                     checked={lockPermissions}
                     onChange={(e) => setLockPermissions(e.target.checked)}
-                    className="rounded border-border text-primary focus:ring-primary"
+                    className="rounded border-border"
                   />
-                  <label htmlFor="lockPerms" className="text-xs text-muted-foreground cursor-pointer">
-                    Enable cryptographic security badge & restriction stamp
+                  <label htmlFor="lockPerms" className="text-xs text-muted-foreground">
+                    Restrict document editing, page extraction, and printing
                   </label>
                 </div>
               </div>
             )}
 
             {/* Execute Button */}
-            <div className="flex items-center gap-3 pt-2">
+            <div className="pt-2">
               <button
+                type="button"
                 onClick={executeAction}
                 disabled={isProcessing}
-                className="px-5 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-2 disabled:opacity-50"
+                className="px-4 py-2.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2 transition-all disabled:opacity-50"
               >
                 <Download className="w-4 h-4" />
-                <span>{isProcessing ? 'Processing locally...' : `Process & Download`}</span>
+                <span>{isProcessing ? 'Processing...' : `Execute ${toolDef.title}`}</span>
               </button>
             </div>
 
@@ -416,23 +1002,35 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                 </h3>
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-md bg-secondary/40 border border-border">
-                    <span className="text-muted-foreground block text-[11px]">PDF Version</span>
-                    <span className="font-semibold text-foreground">{inspectionReport.pdfVersion}</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      PDF Version
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {inspectionReport.pdfVersion}
+                    </span>
                   </div>
                   <div className="p-3 rounded-md bg-secondary/40 border border-border">
-                    <span className="text-muted-foreground block text-[11px]">WCAG Compliance Score</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      WCAG Compliance Score
+                    </span>
                     <span className="font-bold text-primary text-sm">
                       {inspectionReport.accessibility.wcagComplianceScore}/100
                     </span>
                   </div>
                   <div className="p-3 rounded-md bg-secondary/40 border border-border">
-                    <span className="text-muted-foreground block text-[11px]">Tagged PDF Structure</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      Tagged PDF Structure
+                    </span>
                     <span className="font-semibold text-foreground">
-                      {inspectionReport.accessibility.hasTaggedStructure ? 'Yes (/StructTreeRoot)' : 'Untagged'}
+                      {inspectionReport.accessibility.hasTaggedStructure
+                        ? 'Yes (/StructTreeRoot)'
+                        : 'Untagged'}
                     </span>
                   </div>
                   <div className="p-3 rounded-md bg-secondary/40 border border-border">
-                    <span className="text-muted-foreground block text-[11px]">PDF/A Profile</span>
+                    <span className="text-muted-foreground block text-[11px]">
+                      PDF/A Profile
+                    </span>
                     <span className="font-semibold text-foreground">
                       {inspectionReport.pdfACompliance.conformanceLevel}
                     </span>
@@ -443,15 +1041,18 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   <div className="p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs space-y-1">
                     <div className="font-semibold">Accessibility Recommendations:</div>
                     <ul className="list-disc pl-4 space-y-0.5">
-                      {inspectionReport.accessibility.recommendations.map((rec: string, i: number) => (
-                        <li key={i}>{rec}</li>
-                      ))}
+                      {inspectionReport.accessibility.recommendations.map(
+                        (rec: string, i: number) => (
+                          <li key={i}>{rec}</li>
+                        )
+                      )}
                     </ul>
                   </div>
                 )}
               </div>
             )}
-        </div>
+          </div>
+        )
       )}
     </div>
   );
