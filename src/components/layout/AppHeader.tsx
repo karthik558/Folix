@@ -9,7 +9,6 @@ import {
   Moon,
   Menu,
   LayoutGrid,
-  ChevronRight,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 
@@ -154,8 +153,8 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   return (
     <>
       <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
-        {/* Left Side: Mobile Menu + Breadcrumbs + Search Input */}
-        <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 max-w-2xl">
+        {/* Left Side: Mobile Menu + Search Input */}
+        <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
           {onToggleMobileNav && (
             <button
               onClick={onToggleMobileNav}
@@ -164,18 +163,6 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             >
               <Menu className="w-4 h-4" />
             </button>
-          )}
-
-          {currentTitle && (
-            <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium shrink-0 text-muted-foreground">
-              <Link href="/" className="hover:text-foreground transition-colors">
-                Folix
-              </Link>
-              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50" />
-              <span className="text-foreground font-semibold">
-                {currentTitle}
-              </span>
-            </div>
           )}
 
           <div
