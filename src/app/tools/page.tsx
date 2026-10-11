@@ -319,7 +319,7 @@ export default function AllToolsPage() {
         />
 
         {/* Website theme gradient from left to right (~half width) for crisp text readability while preserving 3D artwork visibility on the right */}
-        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-transparent w-4/5 sm:w-3/4 md:w-3/5 lg:w-1/2 pointer-events-none" />
+        <div className="absolute inset-0 bg-linear-to-r from-card via-card/90 to-transparent w-4/5 sm:w-3/4 md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
