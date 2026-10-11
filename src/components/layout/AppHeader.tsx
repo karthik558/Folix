@@ -9,6 +9,7 @@ import {
   Moon,
   Menu,
   LayoutGrid,
+  ChevronRight,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 
@@ -153,8 +154,8 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   return (
     <>
       <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
-        {/* Left Side: Mobile Menu + Search Input */}
-        <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
+        {/* Left Side: Mobile Menu + Breadcrumbs + Search Input */}
+        <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0 max-w-2xl">
           {onToggleMobileNav && (
             <button
               onClick={onToggleMobileNav}
@@ -165,6 +166,18 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             </button>
           )}
 
+          {currentTitle && (
+            <div className="hidden sm:flex items-center gap-1.5 text-xs font-medium shrink-0 text-muted-foreground">
+              <Link href="/" className="hover:text-foreground transition-colors">
+                Folix
+              </Link>
+              <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50" />
+              <span className="text-foreground font-semibold">
+                {currentTitle}
+              </span>
+            </div>
+          )}
+
           <div
             onClick={() => {
               setPaletteTab('all');
@@ -173,7 +186,7 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="flex-1 truncate">Search documents, tools or anything...</span>
+            <span className="flex-1 truncate">Search tools, features or anything...</span>
             <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-card border border-border rounded font-mono font-medium text-muted-foreground shrink-0">
               ⌘ K
             </kbd>
