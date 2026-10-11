@@ -8,6 +8,7 @@ import {
   Sun,
   Moon,
   Menu,
+  LayoutGrid,
 } from 'lucide-react';
 import { CommandPalette } from '@/components/common/CommandPalette';
 
@@ -141,14 +142,14 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/70 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="flex-1 truncate">Search tools, files or actions...</span>
+            <span className="flex-1 truncate">Search documents, tools or anything...</span>
             <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-card border border-border rounded font-mono font-medium text-muted-foreground shrink-0">
-              ⌘K
+              ⌘ K
             </kbd>
           </div>
         </div>
 
-        {/* Right Side Actions: Theme Toggle */}
+        {/* Right Side Actions: Theme Toggle + App Menu Grid */}
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={toggleTheme}
@@ -158,6 +159,15 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+
+          <Link
+            href="/tools"
+            className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
+            title="All Tools & Apps"
+            aria-label="All Tools & Apps"
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </Link>
         </div>
       </header>
 

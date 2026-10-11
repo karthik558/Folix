@@ -24,6 +24,8 @@ import {
   Table,
   PanelLeftClose,
   PanelLeftOpen,
+  Users,
+  Cloud,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -75,12 +77,14 @@ export function AppSidebar() {
     { name: 'All Tools', href: '/tools', icon: LayoutGrid },
     { name: 'Recent Files', href: '/#recent-files', icon: Clock },
     { name: 'Starred', href: '/#starred', icon: Star },
+    { name: 'Shared', href: '/#shared', icon: Users },
+    { name: 'Cloud Drive', href: '/#cloud', icon: Cloud },
   ];
 
   const toolsNav = [
     { name: 'Edit PDF', href: '/editor', icon: PenLine },
     { name: 'Organize Pages', href: '/organize', icon: Layers },
-    { name: 'Merge & Combine', href: '/tools/merge-pdf', icon: Files },
+    { name: 'Merge PDF', href: '/tools/merge-pdf', icon: Files },
     { name: 'Split PDF', href: '/tools/split-pdf', icon: Scissors },
     { name: 'Convert PDF', href: '/convert', icon: Repeat },
     { name: 'Compress PDF', href: '/tools/compress-pdf', icon: Minimize2 },
@@ -194,11 +198,11 @@ export function AppSidebar() {
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-accent text-primary font-semibold shadow-xs'
+                    ? 'bg-[#2A1512] text-[#FF5A36] border border-[#FF5A36]/30 font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
                 )}
               >
-                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
                 {!isCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
@@ -209,7 +213,7 @@ export function AppSidebar() {
         <div className="space-y-1">
           {!isCollapsed ? (
             <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
-              Tools
+              PDF TOOLS
             </div>
           ) : (
             <div className="w-6 h-px bg-border/60 mx-auto my-2" />
@@ -230,11 +234,11 @@ export function AppSidebar() {
                   'rounded-lg text-[13px] font-medium transition-all flex items-center',
                   isCollapsed ? 'justify-center w-10 h-9 mx-auto' : 'gap-2.5 px-2.5 py-1.5',
                   isActive
-                    ? 'bg-accent text-primary font-semibold shadow-xs'
+                    ? 'bg-[#2A1512] text-[#FF5A36] border border-[#FF5A36]/30 font-semibold shadow-xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
                 )}
               >
-                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} />
+                <Icon className={cn('w-4 h-4 shrink-0', isActive ? 'text-[#FF5A36]' : 'text-muted-foreground')} />
                 {!isCollapsed && <span className="truncate">{item.name}</span>}
               </Link>
             );
@@ -245,7 +249,7 @@ export function AppSidebar() {
         <div className="space-y-1">
           {!isCollapsed ? (
             <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
-              Office Suite
+              OFFICE SUITE
             </div>
           ) : (
             <div className="w-6 h-px bg-border/60 mx-auto my-2" />
