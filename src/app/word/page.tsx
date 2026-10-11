@@ -362,7 +362,7 @@ Attendees: Product Engineering, Design, Compliance
           className="transition-transform duration-150 w-full max-w-3xl"
         >
           {/* A4 Document Paper Sheet */}
-          <div className="bg-card border border-border rounded-lg shadow-lg p-10 sm:p-16 min-h-[900px] flex flex-col">
+          <div className="bg-card border border-border rounded-lg shadow-lg p-10 sm:p-16 min-h-225 flex flex-col">
             <textarea
               ref={editorRef}
               value={content}

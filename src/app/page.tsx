@@ -276,7 +276,7 @@ export default function HomePage() {
       />
 
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-[250px] sm:min-h-[280px] lg:min-h-[300px] w-full flex items-center shadow-2xs transition-colors">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
         {/* Light Mode Artwork: Transparent background with vibrant 3D document cards & glowing rings */}
         <img
           src="/banner-light.png"
@@ -292,7 +292,7 @@ export default function HomePage() {
         />
 
         {/* Left Fading Gradient Overlay for crystal-clear readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/90 to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
+        <div className="absolute inset-0 bg-linear-to-r from-card via-card/90 to-transparent w-full md:w-3/5 lg:w-1/2 pointer-events-none" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
@@ -362,13 +362,13 @@ export default function HomePage() {
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="p-3.5 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-[118px] group cursor-pointer"
+                className="p-3.5 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-29.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between w-full">
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center border transition-transform group-hover:scale-105 ${tool.iconColor}`}
                   >
-                    <Icon className="w-4 h-4 stroke-[2]" />
+                    <Icon className="w-4 h-4 stroke-2" />
                   </div>
                   <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                 </div>
@@ -427,7 +427,7 @@ export default function HomePage() {
             <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight shrink-0">Recent Files</h2>
 
             {/* Filter Tabs with scrollbars hidden to eliminate scrollbar dot/thumb artifact */}
-            <div className="flex items-center gap-2 sm:gap-3 text-xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center gap-2 sm:gap-3 text-xs overflow-x-auto scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
               {filterTabs.map((tab) => {
                 const isActive = activeTab === tab;
                 return (
@@ -442,7 +442,7 @@ export default function HomePage() {
                   >
                     {tab}
                     {isActive && (
-                      <span className="absolute bottom-[-5px] left-0 right-0 h-0.5 bg-[#FF5A36] rounded-full" />
+                      <span className="absolute -bottom-1.25 left-0 right-0 h-0.5 bg-[#FF5A36] rounded-full" />
                     )}
                   </button>
                 );
@@ -513,7 +513,7 @@ export default function HomePage() {
                             <div className="flex items-center gap-3 min-w-0">
                               {fileType === 'PDF' && (
                                 <div className="w-6 h-6 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0">
-                                  <FileText className="w-3.5 h-3.5 stroke-[2]" />
+                                  <FileText className="w-3.5 h-3.5 stroke-2" />
                                 </div>
                               )}
                               {fileType === 'Word' && (
@@ -597,7 +597,7 @@ export default function HomePage() {
                   <div className="flex items-center justify-between mb-3">
                     {fileType === 'PDF' && (
                       <div className="w-7 h-7 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
-                        <FileText className="w-4 h-4 stroke-[2]" />
+                        <FileText className="w-4 h-4 stroke-2" />
                       </div>
                     )}
                     {fileType === 'Word' && (

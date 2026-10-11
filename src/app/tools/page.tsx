@@ -312,7 +312,7 @@ export default function AllToolsPage() {
                       <div
                         className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 ${tool.iconColor}`}
                       >
-                        <Icon className="w-4 h-4 stroke-[2]" />
+                        <Icon className="w-4 h-4 stroke-2" />
                       </div>
                       <div className="space-y-0.5 min-w-0 flex-1">
                         <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">

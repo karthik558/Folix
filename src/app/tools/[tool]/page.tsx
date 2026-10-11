@@ -606,7 +606,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   </div>
 
                   {/* Visual Preview */}
-                  <div className="aspect-[4/3] w-full bg-secondary/50 rounded-md border border-border/60 overflow-hidden flex items-center justify-center relative shadow-inner mb-2">
+                  <div className="aspect-4/3 w-full bg-secondary/50 rounded-md border border-border/60 overflow-hidden flex items-center justify-center relative shadow-inner mb-2">
                     {card.previewUrl ? (
                       <img
                         src={card.previewUrl}
@@ -620,7 +620,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                         ) : (
                           <ImageIcon className="w-6 h-6 mb-1 text-teal-500" />
                         )}
-                        <span className="text-[10px] truncate max-w-[90px]">
+                        <span className="text-[10px] truncate max-w-22.5">
                           {card.type.toUpperCase()}
                         </span>
                       </div>
