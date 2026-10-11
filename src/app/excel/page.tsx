@@ -692,7 +692,7 @@ export default function ExcelSpreadsheetPage() {
               </div>
 
               {/* Live SVG Preview */}
-              <div className="rounded-xl border border-border bg-background p-4 flex flex-col items-center justify-center min-h-[220px]">
+              <div className="rounded-xl border border-border bg-background p-4 flex flex-col items-center justify-center min-h-55">
                 <div
                   className="w-full h-56 flex items-center justify-center"
                   dangerouslySetInnerHTML={{

@@ -135,7 +135,7 @@ export function WorkspaceTabBar() {
               key={tab.id}
               onClick={() => handleTabClick(tab)}
               className={cn(
-                'group flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all shrink-0 max-w-[180px] border',
+                'group flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all shrink-0 max-w-45 border',
                 isActive
                   ? 'bg-card text-foreground border-border shadow-xs'
                   : isSplitTarget

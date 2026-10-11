@@ -215,7 +215,7 @@ export default function ComparePage() {
                 multiple={false}
                 title={fileA ? fileA.file.name : 'Upload Baseline Document (A)'}
                 subtitle="Drop original PDF file here"
-                className="min-h-[220px]"
+                className="min-h-55"
               />
             </div>
 
@@ -237,7 +237,7 @@ export default function ComparePage() {
                 multiple={false}
                 title={fileB ? fileB.file.name : 'Upload Revised Document (B)'}
                 subtitle="Drop modified PDF file here"
-                className="min-h-[220px]"
+                className="min-h-55"
               />
             </div>
           </div>
@@ -381,7 +381,7 @@ export default function ComparePage() {
               {/* Document A Pane */}
               <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-border bg-secondary/30 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground truncate max-w-[240px]">
+                  <span className="text-xs font-semibold text-foreground truncate max-w-60">
                     {result.fileNameA}
                   </span>
                   <span className="text-[11px] text-rose-500 font-medium">
@@ -391,7 +391,7 @@ export default function ComparePage() {
                 <div
                   ref={leftScrollRef}
                   onScroll={handleScrollA}
-                  className="p-5 h-[500px] overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text"
+                  className="p-5 h-125 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text"
                 >
                   {curPageDiff.wordsA.length === 0 ? (
                     <span className="text-muted-foreground italic">(Empty page in Document A)</span>
@@ -415,7 +415,7 @@ export default function ComparePage() {
               {/* Document B Pane */}
               <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-border bg-secondary/30 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground truncate max-w-[240px]">
+                  <span className="text-xs font-semibold text-foreground truncate max-w-60">
                     {result.fileNameB}
                   </span>
                   <span className="text-[11px] text-emerald-500 font-medium">
@@ -425,7 +425,7 @@ export default function ComparePage() {
                 <div
                   ref={rightScrollRef}
                   onScroll={handleScrollB}
-                  className="p-5 h-[500px] overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text"
+                  className="p-5 h-125 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text"
                 >
                   {curPageDiff.wordsB.length === 0 ? (
                     <span className="text-muted-foreground italic">(Empty page in Document B)</span>
@@ -458,7 +458,7 @@ export default function ComparePage() {
                   <span className="text-rose-500 font-medium">-{curPageDiff.deletions}</span>
                 </span>
               </div>
-              <div className="p-5 h-[500px] overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text">
+              <div className="p-5 h-125 overflow-y-auto font-mono text-xs leading-relaxed whitespace-pre-wrap select-text">
                 {curPageDiff.diffTokens.map((t, idx) => {
                   if (t.type === 'added') {
                     return (
