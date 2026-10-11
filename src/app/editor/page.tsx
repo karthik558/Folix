@@ -75,19 +75,20 @@ export default function EditorPage() {
   const handleDeletePage = async (pageIdx: number) => {
     if (!pdfBytes || pageCount <= 1) return;
     const updated = await deletePages(pdfBytes, [pageIdx]);
-    await loadDocument(updated, fileName);
+    await loadDocument(updated, fileName, true);
   };
 
   const handleDuplicatePage = async (pageIdx: number) => {
     if (!pdfBytes) return;
     const updated = await duplicatePages(pdfBytes, [pageIdx]);
-    await loadDocument(updated, fileName);
+    await loadDocument(updated, fileName, true);
   };
 
   const handleAddBlankPage = async () => {
     if (!pdfBytes) return;
-    const updated = await insertBlankPages(pdfBytes, currentPage - 1, 1);
-    await loadDocument(updated, fileName);
+    // Insert blank page after current page
+    const updated = await insertBlankPages(pdfBytes, currentPage, 1);
+    await loadDocument(updated, fileName, true);
   };
 
   const handleAddWatermarkQuick = async () => {

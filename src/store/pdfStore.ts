@@ -35,11 +35,13 @@ interface PdfStoreState {
   thumbnails: string[];
   isLoading: boolean;
   isSaving: boolean;
+  selectedItemId: string | null;
   history: EditorHistorySnapshot[];
   historyIndex: number;
 
   // Actions
-  loadDocument: (bytes: Uint8Array, fileName: string) => Promise<void>;
+  loadDocument: (bytes: Uint8Array, fileName: string, preserveState?: boolean) => Promise<void>;
+  setSelectedItemId: (id: string | null) => void;
   setCurrentPage: (page: number) => void;
   setZoom: (zoom: number) => void;
   setRotation: (rotation: number) => void;
@@ -54,11 +56,13 @@ interface PdfStoreState {
 
   // Redactions
   addRedaction: (redaction: RedactionArea) => void;
+  updateRedaction: (id: string, updates: Partial<RedactionArea>) => void;
   deleteRedaction: (id: string) => void;
   clearRedactions: () => void;
 
   // Signatures
   addSignature: (signature: ElectronicSignature) => void;
+  updateSignature: (id: string, updates: Partial<ElectronicSignature>) => void;
   deleteSignature: (id: string) => void;
 
   // Form Fields
@@ -82,6 +86,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   zoom: 1.0,
   rotation: 0,
   activeTool: 'select',
+  selectedItemId: null,
   annotations: [],
   formFields: [],
   redactions: [],
@@ -92,7 +97,9 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   history: [{ annotations: [], redactions: [] }],
   historyIndex: 0,
 
-  loadDocument: async (bytes: Uint8Array, fileName: string) => {
+  setSelectedItemId: (id: string | null) => set({ selectedItemId: id }),
+
+  loadDocument: async (bytes: Uint8Array, fileName: string, preserveState = false) => {
     if (!bytes || bytes.byteLength === 0) {
       set({
         pdfBytes: null,
@@ -100,6 +107,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         fileSize: 0,
         pageCount: 0,
         currentPage: 1,
+        selectedItemId: null,
         annotations: [],
         redactions: [],
         signatures: [],
@@ -116,20 +124,21 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
       );
       const meta = await getPdfMetadata(safeBytes);
+      const prevPage = get().currentPage || 1;
       set({
         pdfBytes: safeBytes,
         fileName,
         fileSize: safeBytes.byteLength,
         pageCount: meta.pageCount,
-        currentPage: 1,
-        zoom: 1.0,
-        rotation: 0,
-        annotations: [],
-        redactions: [],
-        signatures: [],
+        currentPage: preserveState ? Math.min(prevPage, meta.pageCount) : 1,
+        zoom: preserveState ? get().zoom : 1.0,
+        rotation: preserveState ? get().rotation : 0,
+        annotations: preserveState ? get().annotations : [],
+        redactions: preserveState ? get().redactions : [],
+        signatures: preserveState ? get().signatures : [],
         thumbnails: new Array(meta.pageCount).fill(''),
-        history: [{ annotations: [], redactions: [] }],
-        historyIndex: 0,
+        history: preserveState ? get().history : [{ annotations: [], redactions: [] }],
+        historyIndex: preserveState ? get().historyIndex : 0,
         isLoading: false,
       });
     } catch (e) {
@@ -205,6 +214,13 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
     get().pushHistory();
   },
 
+  updateRedaction: (id: string, updates: Partial<RedactionArea>) => {
+    set((state) => ({
+      redactions: state.redactions.map((r) => (r.id === id ? { ...r, ...updates } : r)),
+    }));
+    get().pushHistory();
+  },
+
   deleteRedaction: (id: string) => {
     set((state) => ({
       redactions: state.redactions.filter((r) => r.id !== id),
@@ -220,6 +236,12 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   addSignature: (signature: ElectronicSignature) => {
     set((state) => ({
       signatures: [...state.signatures, signature],
+    }));
+  },
+
+  updateSignature: (id: string, updates: Partial<ElectronicSignature>) => {
+    set((state) => ({
+      signatures: state.signatures.map((s) => (s.id === id ? { ...s, ...updates } : s)),
     }));
   },
 

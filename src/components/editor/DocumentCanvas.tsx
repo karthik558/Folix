@@ -1,12 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePdfStore } from '@/store/pdfStore';
 import { renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
-import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem } from '@/types/pdf';
-import { Trash2, Move, AlertTriangle, ScanText, Check, Loader2 } from 'lucide-react';
+import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
+import { Trash2, Move, AlertTriangle, ScanText, Loader2, Sparkles, CornerDownRight } from 'lucide-react';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 
 interface DocumentCanvasProps {
   onCanvasReady?: () => void;
+}
+
+interface DragState {
+  type: 'annotation' | 'signature' | 'redaction';
+  id: string;
+  action: 'move' | 'resize';
+  startMouseX: number;
+  startMouseY: number;
+  origX: number;
+  origY: number;
+  origWidth: number;
+  origHeight: number;
 }
 
 export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
@@ -19,26 +31,36 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     activeTool,
     annotations,
     addAnnotation,
+    updateAnnotation,
     deleteAnnotation,
     redactions,
     addRedaction,
+    updateRedaction,
     deleteRedaction,
-    formFields,
     signatures,
+    updateSignature,
+    deleteSignature,
+    selectedItemId,
+    setSelectedItemId,
     setThumbnailForPage,
   } = usePdfStore();
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [pageSize, setPageSize] = useState<{ width: number; height: number }>({ width: 595, height: 842 });
+  
+  // Interactive Drawing & Creation State
   const [isDrawing, setIsDrawing] = useState(false);
   const [startPoint, setStartPoint] = useState<{ x: number; y: number } | null>(null);
   const [currentBox, setCurrentBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
   const [pencilPoints, setPencilPoints] = useState<{ x: number; y: number }[]>([]);
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+
+  // Drag & Move & Resize State for All Items
+  const [dragState, setDragState] = useState<DragState | null>(null);
 
   // In-place text detection & inline editing state
   const [detectedTexts, setDetectedTexts] = useState<DetectedTextItem[]>([]);
+  const [deletedTextIds, setDeletedTextIds] = useState<Set<string>>(new Set());
   const [isDetectingOcr, setIsDetectingOcr] = useState(false);
   const [ocrProgress, setOcrProgress] = useState(0);
 
@@ -92,7 +114,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     };
   }, [pdfBytes, pageIndex, zoom, rotation, setThumbnailForPage, onCanvasReady]);
 
-  // Handle OCR detection for scanned documents or image-only pages
+  // Handle OCR detection for the current page
   const handleRunOcr = async () => {
     if (!canvasRef.current || isDetectingOcr) return;
     setIsDetectingOcr(true);
@@ -104,12 +126,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
       if (res.words && res.words.length > 0) {
         const ocrItems: DetectedTextItem[] = res.words.map((w, idx) => ({
-          id: `ocr_${Date.now()}_${idx}`,
+          id: `ocr_${pageIndex}_${Date.now()}_${idx}`,
           text: w.text,
-          x: w.bbox.x0,
-          y: w.bbox.y0,
-          width: Math.max(w.bbox.x1 - w.bbox.x0, 20),
-          height: Math.max(w.bbox.y1 - w.bbox.y0, 14),
+          x: Math.round(w.bbox.x0),
+          y: Math.round(w.bbox.y0),
+          width: Math.max(Math.round(w.bbox.x1 - w.bbox.x0), 24),
+          height: Math.max(Math.round(w.bbox.y1 - w.bbox.y0), 16),
           fontSize: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * 0.85), 11),
         }));
         setDetectedTexts((prev) => [...prev, ...ocrItems]);
@@ -121,21 +143,68 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     }
   };
 
-  // Handle overlay interactions
-  const getCoordinates = (e: React.MouseEvent<HTMLDivElement>) => {
+  // Convert ALL detected text items into editable text boxes in 1 click
+  const handleMakeAllEditable = () => {
+    const replacedIds = new Set(annotations.filter((a) => a.pageIndex === pageIndex).map((a) => a.id));
+    detectedTexts.forEach((item) => {
+      if (!replacedIds.has(item.id) && !deletedTextIds.has(item.id)) {
+        addAnnotation({
+          id: item.id,
+          pageIndex,
+          type: 'text',
+          x: item.x,
+          y: Math.max(0, item.y - 1),
+          width: Math.max(item.width + 12, 60),
+          height: Math.max(item.height + 4, 20),
+          text: item.text,
+          fontSize: item.fontSize,
+          color: '#000000',
+          backgroundColor: '#FFFFFF', // Covers original PDF raster
+        });
+      }
+    });
+  };
+
+  // Normalize mouse coordinates to document coordinate space
+  const getCoordinates = (e: React.MouseEvent) => {
     if (!containerRef.current) return { x: 0, y: 0 };
     const rect = containerRef.current.getBoundingClientRect();
-    const clientX = e.clientX - rect.left;
-    const clientY = e.clientY - rect.top;
-
     return {
-      x: Math.round(clientX),
-      y: Math.round(clientY),
+      x: Math.round(e.clientX - rect.left),
+      y: Math.round(e.clientY - rect.top),
     };
   };
 
+  // Start dragging an item
+  const handleItemDragStart = (
+    e: React.MouseEvent,
+    type: 'annotation' | 'signature' | 'redaction',
+    id: string,
+    action: 'move' | 'resize' = 'move',
+    box: { x: number; y: number; width: number; height: number }
+  ) => {
+    e.stopPropagation();
+    setSelectedItemId(id);
+    const coords = getCoordinates(e);
+    setDragState({
+      type,
+      id,
+      action,
+      startMouseX: coords.x,
+      startMouseY: coords.y,
+      origX: box.x,
+      origY: box.y,
+      origWidth: box.width,
+      origHeight: box.height,
+    });
+  };
+
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (activeTool === 'select') return;
+    // If clicking on empty canvas space, deselect
+    setSelectedItemId(null);
+
+    if (activeTool === 'select' || activeTool === 'hand') return;
+
     const coords = getCoordinates(e);
     setIsDrawing(true);
     setStartPoint(coords);
@@ -143,7 +212,6 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     if (activeTool === 'draw') {
       setPencilPoints([coords]);
     } else if (activeTool === 'text') {
-      // Place a new standalone text box
       const newId = `text_${Date.now()}`;
       addAnnotation({
         id: newId,
@@ -161,7 +229,6 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       setSelectedItemId(newId);
       setIsDrawing(false);
     } else if (activeTool === 'form') {
-      // Place a new interactive form field
       const newId = `field_${Date.now()}`;
       addAnnotation({
         id: newId,
@@ -180,8 +247,41 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDrawing || !startPoint) return;
     const coords = getCoordinates(e);
+
+    // 1. Process active item dragging or resizing
+    if (dragState) {
+      const dx = coords.x - dragState.startMouseX;
+      const dy = coords.y - dragState.startMouseY;
+
+      if (dragState.action === 'move') {
+        const newX = Math.max(0, Math.min(pageSize.width - 20, dragState.origX + dx));
+        const newY = Math.max(0, Math.min(pageSize.height - 20, dragState.origY + dy));
+
+        if (dragState.type === 'annotation') {
+          updateAnnotation(dragState.id, { x: newX, y: newY });
+        } else if (dragState.type === 'signature') {
+          updateSignature(dragState.id, { x: newX, y: newY });
+        } else if (dragState.type === 'redaction') {
+          updateRedaction(dragState.id, { x: newX, y: newY });
+        }
+      } else if (dragState.action === 'resize') {
+        const newW = Math.max(30, dragState.origWidth + dx);
+        const newH = Math.max(20, dragState.origHeight + dy);
+
+        if (dragState.type === 'annotation') {
+          updateAnnotation(dragState.id, { width: newW, height: newH });
+        } else if (dragState.type === 'signature') {
+          updateSignature(dragState.id, { width: newW, height: newH });
+        } else if (dragState.type === 'redaction') {
+          updateRedaction(dragState.id, { width: newW, height: newH });
+        }
+      }
+      return;
+    }
+
+    // 2. Process active drawing or box selection
+    if (!isDrawing || !startPoint) return;
 
     if (activeTool === 'draw') {
       setPencilPoints((prev) => [...prev, coords]);
@@ -195,6 +295,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   };
 
   const handleMouseUp = () => {
+    // End item dragging
+    if (dragState) {
+      setDragState(null);
+      return;
+    }
+
     if (!isDrawing) return;
     setIsDrawing(false);
 
@@ -264,28 +370,50 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const replacedAnnotationIds = new Set(pageAnnotations.map((a) => a.id));
 
   return (
-    <div className="flex-1 overflow-auto canvas-workspace p-4 sm:p-8 flex flex-col items-center justify-start relative min-h-full">
-      {/* OCR Prompt Banner when scanned or image-based document has 0 detected text streams */}
-      {detectedTexts.length === 0 && (
-        <div className="mb-3 flex items-center gap-2.5 bg-card/95 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-border shadow-xs text-xs text-muted-foreground animate-in fade-in">
-          <ScanText className="w-3.5 h-3.5 text-primary" />
-          <span>Image / scanned document detected</span>
+    <div className="flex-1 overflow-auto canvas-workspace p-3 sm:p-6 flex flex-col items-center justify-start relative min-h-full">
+      {/* Permanent OCR & Text Detection Action Bar */}
+      <div className="mb-3 w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-xl border border-border shadow-xs text-xs">
+        <div className="flex items-center gap-2 text-foreground font-semibold">
+          <ScanText className="w-4 h-4 text-primary shrink-0" />
+          <span>
+            {detectedTexts.length > 0
+              ? `${detectedTexts.length} text items detected on Page ${currentPage}`
+              : `Scanned Document / No text stream on Page ${currentPage}`}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {detectedTexts.length > 0 && (
+            <button
+              onClick={handleMakeAllEditable}
+              className="px-2.5 py-1 rounded-md bg-secondary hover:bg-secondary/80 text-foreground font-semibold border border-border/80 cursor-pointer transition-colors shadow-2xs"
+              title="Convert all detected words to editable text boxes"
+            >
+              <Sparkles className="w-3 h-3 inline mr-1 text-primary" />
+              <span>Make All Editable</span>
+            </button>
+          )}
+
           <button
             onClick={handleRunOcr}
             disabled={isDetectingOcr}
-            className="flex items-center gap-1 font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary hover:bg-primary-hover text-white font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-2xs"
+            title="Scan current page with local neural OCR"
           >
             {isDetectingOcr ? (
               <>
-                <Loader2 className="w-3 h-3 animate-spin" />
-                <span>Scanning ({ocrProgress}%)...</span>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Running OCR ({ocrProgress}%)...</span>
               </>
             ) : (
-              <span>Make text editable with OCR</span>
+              <>
+                <ScanText className="w-3.5 h-3.5" />
+                <span>Run OCR on Page {currentPage}</span>
+              </>
             )}
           </button>
         </div>
-      )}
+      </div>
 
       <div
         ref={containerRef}
@@ -296,12 +424,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           width: pageSize.width,
           height: pageSize.height,
         }}
-        className="relative document-sheet select-none overflow-hidden my-auto shadow-md rounded-xs shrink-0"
+        className="relative document-sheet select-none overflow-hidden my-auto shadow-md rounded-xs shrink-0 cursor-default"
       >
-        {/* PDF Render Canvas */}
+        {/* 1. PDF Render Canvas Layer */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
-        {/* SVG Drawing Layer for Completed & Active Pencil Strokes */}
+        {/* 2. SVG Drawing Layer for Pencil Strokes */}
         <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
           {pageAnnotations
             .filter((a) => a.type === 'draw' && a.points && a.points.length > 1)
@@ -328,12 +456,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           )}
         </svg>
 
-        {/* Interactive Detected Text Layer (Auto-detected from PDF text stream / OCR) */}
+        {/* 3. Interactive Detected Text Layer (Auto-detected from PDF text stream / OCR) */}
         {(activeTool === 'select' || activeTool === 'text') && (
           <div className="absolute inset-0 w-full h-full pointer-events-none z-15">
             {detectedTexts.map((item) => {
-              // If user has already replaced or edited this text, it renders as a real annotation instead
-              if (replacedAnnotationIds.has(item.id)) return null;
+              if (replacedAnnotationIds.has(item.id) || deletedTextIds.has(item.id)) return null;
 
               return (
                 <div
@@ -362,7 +489,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                     height: item.height,
                   }}
                   title="Click to edit text"
-                  className="absolute pointer-events-auto cursor-text rounded-xs border border-transparent hover:border-blue-500/60 hover:bg-blue-400/10 transition-all group"
+                  className="absolute pointer-events-auto cursor-text rounded-xs border border-transparent hover:border-blue-500/70 hover:bg-blue-400/15 transition-all group"
                 >
                   <span className="opacity-0 group-hover:opacity-100 absolute -top-5 left-0 bg-blue-600 text-white text-[9px] font-sans px-1.5 py-0.5 rounded shadow-sm pointer-events-none whitespace-nowrap z-30 font-medium">
                     Edit text
@@ -373,8 +500,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           </div>
         )}
 
-        {/* Annotations & Overlays Layer */}
-        <div className="absolute inset-0 w-full h-full pointer-events-auto z-20">
+        {/* 4. Interactive Annotations, Images, Signatures & Redactions Layer */}
+        {/* Crucial: pointer-events-none on container so clicks fall through to detected texts & canvas, pointer-events-auto on each element! */}
+        <div className="absolute inset-0 w-full h-full pointer-events-none z-20">
           {/* Active Drawing Box Preview */}
           {currentBox && (
             <div
@@ -394,9 +522,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
             />
           )}
 
-          {/* Rendered User Annotations */}
+          {/* Rendered User Annotations (Text, Images, Shapes, Highlights) */}
           {pageAnnotations.map((ann) => {
-            if (ann.type === 'draw') return null; // Rendered in SVG layer above
+            if (ann.type === 'draw') return null;
             const isSelected = selectedItemId === ann.id;
 
             return (
@@ -418,10 +546,22 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   borderColor: ann.color || '#F05724',
                   borderWidth: ann.type === 'rectangle' ? ann.strokeWidth || 2 : undefined,
                 }}
-                className={`absolute group cursor-move ${
-                  isSelected ? 'ring-2 ring-primary ring-offset-1 z-30' : ''
+                className={`absolute group pointer-events-auto ${
+                  isSelected ? 'ring-2 ring-primary ring-offset-1 z-35' : 'hover:ring-1 hover:ring-primary/40'
                 }`}
               >
+                {/* Drag Handle Bar when Selected */}
+                {isSelected && (
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'move', ann)}
+                    className="absolute -top-6 left-0 flex items-center gap-1 bg-card border border-border px-1.5 py-0.5 rounded shadow-sm cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground text-[10px] z-40 select-none"
+                    title="Drag to reposition"
+                  >
+                    <Move className="w-2.5 h-2.5" />
+                    <span>Move</span>
+                  </div>
+                )}
+
                 {/* Text Editing Box */}
                 {ann.type === 'text' && (
                   <input
@@ -429,10 +569,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                     defaultValue={ann.text}
                     autoFocus={isSelected}
                     onChange={(e) => {
-                      ann.text = e.target.value;
+                      updateAnnotation(ann.id, { text: e.target.value });
                     }}
                     style={{
                       fontSize: ann.fontSize || 14,
+                      fontFamily: ann.fontFamily || 'Inter, sans-serif',
                       color: ann.color || '#000000',
                       backgroundColor: ann.backgroundColor || 'transparent',
                     }}
@@ -442,7 +583,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
                 {/* Inserted Image Graphic */}
                 {ann.type === 'image' && ann.imageDataUrl && (
-                  <div className="w-full h-full relative">
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'move', ann)}
+                    className="w-full h-full relative cursor-grab active:cursor-grabbing"
+                  >
                     <img
                       src={ann.imageDataUrl}
                       alt="Inserted Graphic"
@@ -456,71 +600,154 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      // Mark underlying detected text as deleted so it does not pop back
+                      setDeletedTextIds((prev) => new Set([...prev, ann.id]));
                       deleteAnnotation(ann.id);
                       setSelectedItemId(null);
                     }}
-                    className="absolute -top-3 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer"
+                    className="absolute -top-3 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40"
                     title="Delete item"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
                 )}
+
+                {/* Bottom-right Corner Resize Handle */}
+                {isSelected && (
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'resize', ann)}
+                    className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-primary rounded-full border-2 border-white shadow-sm cursor-se-resize z-40"
+                    title="Drag to resize"
+                  />
+                )}
               </div>
             );
           })}
 
-          {/* Rendered Redactions (Marked for permanent destruction on export) */}
-          {pageRedactions.map((redact) => (
-            <div
-              key={redact.id}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedItemId(redact.id);
-              }}
-              style={{
-                left: redact.x,
-                top: redact.y,
-                width: redact.width,
-                height: redact.height,
-              }}
-              className="absolute bg-black text-white border-2 border-red-500/80 flex items-center justify-between px-2 cursor-pointer group shadow-lg z-25"
-              title="Marked for True Redaction: Will be permanently sanitized on export"
-            >
-              <div className="flex items-center gap-1 text-[10px] text-red-400 font-mono font-bold tracking-wider">
-                <AlertTriangle className="w-3 h-3 text-red-500" />
-                <span>REDACT</span>
-              </div>
-              <button
+          {/* Rendered Signatures (Moveable, Resizeable, Deletable) */}
+          {pageSignatures.map((sig) => {
+            const isSelected = selectedItemId === sig.id;
+
+            return (
+              <div
+                key={sig.id}
                 onClick={(e) => {
                   e.stopPropagation();
-                  deleteRedaction(redact.id);
+                  setSelectedItemId(sig.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-red-400 cursor-pointer"
-                title="Cancel Redaction"
+                style={{
+                  left: sig.x,
+                  top: sig.y,
+                  width: sig.width,
+                  height: sig.height,
+                }}
+                className={`absolute group pointer-events-auto border border-dashed border-primary/60 p-1 bg-white/40 backdrop-blur-[2px] rounded ${
+                  isSelected ? 'ring-2 ring-primary ring-offset-1 z-35' : 'hover:ring-1 hover:ring-primary/40'
+                }`}
               >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </div>
-          ))}
+                {/* Drag Handle Bar when Selected */}
+                {isSelected && (
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'signature', sig.id, 'move', sig)}
+                    className="absolute -top-6 left-0 flex items-center gap-1 bg-card border border-border px-1.5 py-0.5 rounded shadow-sm cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground text-[10px] z-40 select-none"
+                    title="Drag to reposition signature"
+                  >
+                    <Move className="w-2.5 h-2.5" />
+                    <span>Move Signature</span>
+                  </div>
+                )}
 
-          {/* Rendered Signatures */}
-          {pageSignatures.map((sig) => (
-            <div
-              key={sig.id}
-              style={{
-                left: sig.x,
-                top: sig.y,
-                width: sig.width,
-                height: sig.height,
-              }}
-              className="absolute group border border-dashed border-primary/60 p-1 bg-white/40 backdrop-blur-[2px] rounded z-20"
-            >
-              <img src={sig.dataUrl} alt="Signature" className="w-full h-full object-contain pointer-events-none" />
-              <div className="absolute -bottom-4 left-0 text-[9px] text-muted-foreground font-mono bg-card px-1 rounded shadow-2xs border border-border">
-                {sig.signerName} ({sig.timestamp})
+                {/* Signature Image (Click & Drag to move) */}
+                <div
+                  onMouseDown={(e) => handleItemDragStart(e, 'signature', sig.id, 'move', sig)}
+                  className="w-full h-full cursor-grab active:cursor-grabbing"
+                >
+                  <img src={sig.dataUrl} alt="Signature" className="w-full h-full object-contain pointer-events-none select-none" />
+                </div>
+
+                <div className="absolute -bottom-4 left-0 text-[9px] text-muted-foreground font-mono bg-card px-1 rounded shadow-2xs border border-border pointer-events-none select-none whitespace-nowrap">
+                  {sig.signerName} ({sig.timestamp})
+                </div>
+
+                {/* Delete button on selection */}
+                {isSelected && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteSignature(sig.id);
+                      setSelectedItemId(null);
+                    }}
+                    className="absolute -top-3 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40"
+                    title="Delete signature"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+
+                {/* Resize Handle */}
+                {isSelected && (
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'signature', sig.id, 'resize', sig)}
+                    className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-primary rounded-full border-2 border-white shadow-sm cursor-se-resize z-40"
+                    title="Drag to resize signature"
+                  />
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
+
+          {/* Rendered Redactions (Moveable, Resizeable, Sanitized on export) */}
+          {pageRedactions.map((redact) => {
+            const isSelected = selectedItemId === redact.id;
+
+            return (
+              <div
+                key={redact.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedItemId(redact.id);
+                }}
+                style={{
+                  left: redact.x,
+                  top: redact.y,
+                  width: redact.width,
+                  height: redact.height,
+                }}
+                className={`absolute pointer-events-auto bg-black text-white border-2 border-red-500/80 flex items-center justify-between px-2 shadow-lg ${
+                  isSelected ? 'ring-2 ring-red-500 ring-offset-1 z-35' : ''
+                }`}
+                title="Marked for True Redaction: Will be permanently sanitized on export"
+              >
+                <div
+                  onMouseDown={(e) => handleItemDragStart(e, 'redaction', redact.id, 'move', redact)}
+                  className="flex items-center gap-1 text-[10px] text-red-400 font-mono font-bold tracking-wider cursor-grab active:cursor-grabbing select-none"
+                >
+                  <AlertTriangle className="w-3 h-3 text-red-500" />
+                  <span>REDACT</span>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteRedaction(redact.id);
+                    setSelectedItemId(null);
+                  }}
+                  className="p-1 text-slate-300 hover:text-red-400 cursor-pointer"
+                  title="Cancel Redaction"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+
+                {/* Resize Handle */}
+                {isSelected && (
+                  <div
+                    onMouseDown={(e) => handleItemDragStart(e, 'redaction', redact.id, 'resize', redact)}
+                    className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-red-600 rounded-full border-2 border-white shadow-sm cursor-se-resize z-40"
+                    title="Drag to resize redaction"
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

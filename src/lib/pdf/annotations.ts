@@ -149,6 +149,10 @@ export async function applyAnnotationsToPdf(
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontTimes = await pdfDoc.embedFont(StandardFonts.TimesRoman);
+  const fontTimesBold = await pdfDoc.embedFont(StandardFonts.TimesRomanBold);
+  const fontCourier = await pdfDoc.embedFont(StandardFonts.Courier);
+  const fontCourierBold = await pdfDoc.embedFont(StandardFonts.CourierBold);
   const pages = pdfDoc.getPages();
 
   for (const ann of annotations) {
@@ -160,7 +164,17 @@ export async function applyAnnotationsToPdf(
     const pdfY = pageHeight - ann.y - ann.height;
 
     if (ann.type === 'text' && ann.text) {
-      const font = ann.fontFamily === 'bold' ? fontBold : fontRegular;
+      let font = fontRegular;
+      const fam = (ann.fontFamily || '').toLowerCase();
+      const isB = ann.fontFamily === 'bold' || fam.includes('bold');
+      if (fam.includes('times') || fam.includes('georgia') || fam.includes('serif') || fam.includes('palatino') || fam.includes('garamond')) {
+        font = isB ? fontTimesBold : fontTimes;
+      } else if (fam.includes('courier') || fam.includes('mono') || fam.includes('menlo') || fam.includes('consolas')) {
+        font = isB ? fontCourierBold : fontCourier;
+      } else if (isB) {
+        font = fontBold;
+      }
+
       const fontSize = ann.fontSize || 14;
       const color = hexToRgb(ann.color || '#000000');
 
