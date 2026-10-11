@@ -36,7 +36,6 @@ import {
   CheckSquare,
   SearchCode,
   ArrowRight,
-  Sparkles,
   GitCompare,
 } from 'lucide-react';
 import { TOOLS } from '@/lib/toolsData';

@@ -17,7 +17,6 @@ import {
   RotateCw,
   Lock,
   FileText,
-  Sparkles,
   X,
   FileCode,
 } from 'lucide-react';
@@ -248,7 +247,7 @@ export default function BatchPage() {
           disabled={isProcessing}
           className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-medium cursor-pointer transition-colors shadow-xs"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <FileText className="w-3.5 h-3.5" />
           Load Sample Files
         </button>
       </div>

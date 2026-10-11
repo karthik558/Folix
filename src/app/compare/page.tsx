@@ -13,7 +13,6 @@ import {
   Eye,
   Columns,
   Layers,
-  Sparkles,
   Link2,
   ArrowRight,
 } from 'lucide-react';
@@ -169,7 +168,7 @@ export default function ComparePage() {
             disabled={isComparing}
             className="self-start sm:self-auto flex items-center gap-2 px-3.5 py-1.5 rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-medium cursor-pointer transition-colors shadow-xs"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <FileText className="w-3.5 h-3.5" />
             Load Sample Revisions
           </button>
         )}
