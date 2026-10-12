@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  FolderArchive,
   Play,
   RotateCcw,
   Download,
@@ -233,8 +232,7 @@ export default function BatchPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
-            <FolderArchive className="w-6 h-6 text-primary" />
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             Batch Processing Hub
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">

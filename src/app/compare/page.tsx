@@ -153,8 +153,7 @@ export default function ComparePage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2.5">
-            <GitCompare className="w-6 h-6 text-primary" />
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             PDF Visual Diff & Compare Tool
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -246,7 +245,7 @@ export default function ComparePage() {
             <button
               onClick={handleRunComparison}
               disabled={!fileA || !fileB || isComparing}
-              className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium text-xs cursor-pointer shadow-md transition-all ${
+              className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium text-xs cursor-pointer shadow-xs transition-all ${
                 fileA && fileB && !isComparing
                   ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
                   : 'bg-muted text-muted-foreground cursor-not-allowed'

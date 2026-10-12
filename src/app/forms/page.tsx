@@ -3,7 +3,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
-  CheckSquare,
   FileText,
   Download,
   Layers,
@@ -443,12 +442,11 @@ export default function FormsPage() {
   const currentPageFields = fields.filter((f) => f.pageIndex === currentPageIndex);
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5 text-foreground flex flex-col min-h-screen">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-foreground flex flex-col min-h-screen">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground flex items-center gap-2">
-            <CheckSquare className="w-6 h-6 text-primary" />
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
             AcroForms & Fillable PDF Form Builder
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
