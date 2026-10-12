@@ -11,9 +11,11 @@ export async function getFormFields(pdfBytes: Uint8Array): Promise<FormFieldItem
   const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const form = pdfDoc.getForm();
   const fields = form.getFields();
+  const pages = pdfDoc.getPages();
   const result: FormFieldItem[] = [];
 
-  for (const field of fields) {
+  for (let idx = 0; idx < fields.length; idx++) {
+    const field = fields[idx];
     const name = field.getName();
     let type: FormFieldType = 'text';
     let value: string | boolean = '';
@@ -35,15 +37,41 @@ export async function getFormFields(pdfBytes: Uint8Array): Promise<FormFieldItem
       options = field.getOptions();
     }
 
+    // Attempt to extract true widget geometry from PDF annotations
+    let pageIndex = 0;
+    let x = 60;
+    let y = 120 + idx * 50;
+    let width = type === 'checkbox' ? 20 : 200;
+    let height = type === 'checkbox' ? 20 : 28;
+
+    try {
+      const widgets = (field as any).acroField?.getWidgets?.() || [];
+      if (widgets.length > 0) {
+        const rect = widgets[0].getRectangle();
+        const pRef = (widgets[0] as any).P?.();
+        if (pRef) {
+          const pIdx = pages.findIndex((p) => p.ref === pRef);
+          if (pIdx >= 0) pageIndex = pIdx;
+        }
+        const pHeight = pages[pageIndex]?.getHeight() || 842;
+        if (rect && rect.width > 0 && rect.height > 0) {
+          x = Math.round(rect.x);
+          y = Math.round(pHeight - rect.y - rect.height);
+          width = Math.round(rect.width);
+          height = Math.round(rect.height);
+        }
+      }
+    } catch (_) {}
+
     result.push({
-      id: name,
+      id: `field_${name}_${idx}`,
       name,
       type,
-      pageIndex: 0,
-      x: 0,
-      y: 0,
-      width: 150,
-      height: 30,
+      pageIndex,
+      x,
+      y,
+      width,
+      height,
       value,
       options,
       readOnly: field.isReadOnly(),
@@ -102,6 +130,12 @@ export async function addNewFormFields(
     const pageHeight = page.getHeight();
     const pdfY = pageHeight - item.y - item.height;
 
+    // Safely remove if existing field has the same name
+    try {
+      const existing = form.getField(item.name);
+      if (existing) form.removeField(existing);
+    } catch (_) {}
+
     if (item.type === 'text') {
       const textField = form.createTextField(item.name);
       if (item.value) textField.setText(String(item.value));
@@ -132,6 +166,72 @@ export async function addNewFormFields(
         width: item.width,
         height: item.height,
       });
+    }
+  }
+
+  return await pdfDoc.save();
+}
+
+/**
+ * Updates all form fields in the PDF document with new coordinates, pages, and values.
+ */
+export async function updateFormFieldsInPdf(
+  pdfBytes: Uint8Array,
+  allFields: FormFieldItem[]
+): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const form = pdfDoc.getForm();
+  const pages = pdfDoc.getPages();
+
+  // Remove existing fields from the form
+  const existingFields = form.getFields();
+  for (const ef of existingFields) {
+    try {
+      form.removeField(ef);
+    } catch (_) {}
+  }
+
+  // Re-add all fields with their current exact coordinates and values
+  for (const item of allFields) {
+    if (item.pageIndex < 0 || item.pageIndex >= pages.length) continue;
+    const page = pages[item.pageIndex];
+    const pageHeight = page.getHeight();
+    const pdfY = pageHeight - item.y - item.height;
+
+    try {
+      if (item.type === 'text') {
+        const textField = form.createTextField(item.name);
+        if (item.value) textField.setText(String(item.value));
+        textField.addToPage(page, {
+          x: item.x,
+          y: pdfY,
+          width: item.width,
+          height: item.height,
+        });
+      } else if (item.type === 'checkbox') {
+        const checkBox = form.createCheckBox(item.name);
+        if (item.value) checkBox.check();
+        checkBox.addToPage(page, {
+          x: item.x,
+          y: pdfY,
+          width: item.width,
+          height: item.height,
+        });
+      } else if (item.type === 'dropdown') {
+        const dropdown = form.createDropdown(item.name);
+        if (item.options && item.options.length > 0) {
+          dropdown.setOptions(item.options);
+          if (item.value) dropdown.select(String(item.value));
+        }
+        dropdown.addToPage(page, {
+          x: item.x,
+          y: pdfY,
+          width: item.width,
+          height: item.height,
+        });
+      }
+    } catch (err) {
+      console.warn(`Could not add field ${item.name}:`, err);
     }
   }
 
@@ -230,4 +330,3 @@ export async function createInteractiveFormDocument(
 
   return await pdfDoc.save();
 }
-

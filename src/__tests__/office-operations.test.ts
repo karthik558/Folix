@@ -493,5 +493,48 @@ describe('Folix Office Suite Engines', () => {
     expect(swapped.activeTabId).toBe(origSplit);
     expect(swapped.splitTabId).toBe(origActive);
   });
+
+  it('18. Updates AcroForm field placement coordinates and widget geometry accurately', async () => {
+    const { createInteractiveFormDocument, getFormFields, updateFormFieldsInPdf } = await import('../lib/pdf/forms');
+
+    const initialPdf = await createInteractiveFormDocument('Form Test', [
+      {
+        id: 'field_name',
+        name: 'full_name',
+        type: 'text',
+        pageIndex: 0,
+        x: 60,
+        y: 120,
+        width: 200,
+        height: 28,
+        value: 'Initial Name',
+      },
+    ]);
+
+    const initialFields = await getFormFields(initialPdf);
+    expect(initialFields.length).toBe(1);
+    expect(initialFields[0].name).toBe('full_name');
+
+    // Move field to custom user-chosen coordinates
+    const updatedPdf = await updateFormFieldsInPdf(initialPdf, [
+      {
+        id: 'field_name',
+        name: 'full_name',
+        type: 'text',
+        pageIndex: 0,
+        x: 180,
+        y: 350,
+        width: 250,
+        height: 32,
+        value: 'Relocated Name',
+      },
+    ]);
+
+    const updatedFields = await getFormFields(updatedPdf);
+    expect(updatedFields.length).toBe(1);
+    expect(updatedFields[0].x).toBe(180);
+    expect(updatedFields[0].y).toBe(350);
+    expect(Math.abs(updatedFields[0].width - 250)).toBeLessThanOrEqual(1);
+  });
 });
 
