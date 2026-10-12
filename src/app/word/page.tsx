@@ -13,7 +13,6 @@ import {
   AlignLeft,
   AlignCenter,
   AlignRight,
-  AlignJustify,
   List,
   ListOrdered,
   Heading1,
@@ -24,8 +23,11 @@ import {
   Check,
   Clock,
   Type,
+  Image as ImageIcon,
+  Eye,
+  Edit3,
 } from 'lucide-react';
-import { createDocxFile, convertDocToPdf } from '@/lib/office/word';
+import { createDocxFile, convertDocToPdf, parseDocxFile } from '@/lib/office/word';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
@@ -34,6 +36,7 @@ import { createSampleWordDoc } from '@/lib/office/sampleOfficeDocs';
 export default function WordProcessorPage() {
   const [docTitle, setDocTitle] = useState('Untitled_Document');
   const [content, setContent] = useState('');
+  const [viewMode, setViewMode] = useState<'visual' | 'edit'>('visual');
 
   const [wordCount, setWordCount] = useState(0);
   const [charCount, setCharCount] = useState(0);
@@ -42,6 +45,7 @@ export default function WordProcessorPage() {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const addFile = useRecentFilesStore((state) => state.addFile);
 
@@ -55,19 +59,11 @@ export default function WordProcessorPage() {
   const parseAndLoadWordBytes = async (bytes: Uint8Array, fileName: string) => {
     try {
       if (fileName.toLowerCase().endsWith('.docx')) {
-        const JSZip = (await import('jszip')).default;
-        const zip = await JSZip.loadAsync(bytes);
-        const docXml = await zip.file('word/document.xml')?.async('text');
-        if (docXml) {
-          const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/g) || [];
-          const textLines = paragraphs.map((p) => {
-            const texts = p.match(/<w:t[\s>][\s\S]*?<\/w:t>/g) || [];
-            return texts.map((t) => t.replace(/<[^>]+>/g, '')).join('');
-          }).filter((line) => line.trim().length > 0);
-          updateStats(textLines.join('\n\n'));
-        } else {
-          const dec = new TextDecoder();
-          updateStats(dec.decode(bytes));
+        const parsed = await parseDocxFile(bytes);
+        setDocTitle(parsed.title || fileName.replace(/\.[^/.]+$/, ''));
+        updateStats(parsed.content);
+        if (parsed.images.length > 0) {
+          setViewMode('visual');
         }
       } else {
         const dec = new TextDecoder();
@@ -102,7 +98,13 @@ export default function WordProcessorPage() {
           if (!bytes) bytes = await getFileBytes(matched.name);
         }
 
-        if (!bytes && (title.toLowerCase().endsWith('.docx') || title.toLowerCase().endsWith('.doc') || title.toLowerCase().includes('report') || title.toLowerCase().includes('letter'))) {
+        if (
+          !bytes &&
+          (title.toLowerCase().endsWith('.docx') ||
+            title.toLowerCase().endsWith('.doc') ||
+            title.toLowerCase().includes('report') ||
+            title.toLowerCase().includes('letter'))
+        ) {
           bytes = await createSampleWordDoc(title);
           await saveFileBytes(fileParam, bytes);
           await saveFileBytes(title, bytes);
@@ -121,7 +123,11 @@ export default function WordProcessorPage() {
   }, []);
 
   const handleApplyFormatting = (prefix: string, suffix: string = '') => {
-    if (!editorRef.current) return;
+    setViewMode('edit');
+    if (!editorRef.current) {
+      updateStats(content + prefix + suffix);
+      return;
+    }
     const start = editorRef.current.selectionStart;
     const end = editorRef.current.selectionEnd;
     const current = editorRef.current.value;
@@ -142,6 +148,22 @@ export default function WordProcessorPage() {
         );
       }
     }, 10);
+  };
+
+  const handleInsertImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const dataUrl = event.target?.result as string;
+      const markdownImage = `\n\n![${file.name}](${dataUrl})\n\n`;
+      updateStats(content + markdownImage);
+      setViewMode('visual');
+      setStatusNotice(`Inserted image: ${file.name}`);
+      setTimeout(() => setStatusNotice(null), 3000);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleExportDocx = async () => {
@@ -231,7 +253,7 @@ export default function WordProcessorPage() {
     if (type === 'letter') {
       setDocTitle('Formal_Business_Letter');
       updateStats(`## Formal Business Letter
-Date: October 10, 2026
+Date: October 12, 2026
 Recipient: Board of Directors
 
 Dear Executive Team,
@@ -248,19 +270,123 @@ Prepared By: Technical Operations
 
 ### 1. Scope & Deliverables
 - Unified document editor for Word, PowerPoint, Excel, and PDF formats.
-- High-performance vector rendering engines without third-party cloud gates.
-- Zero data telemetry guaranteeing regulatory compliance.`);
-    } else if (type === 'meeting') {
-      setDocTitle('Meeting_Minutes');
-      updateStats(`## Executive Meeting Minutes
-Date: October 10, 2026
-Attendees: Product Engineering, Design, Compliance
+- Client-side cryptographic security and real-time visual fidelity.
+- Instant OpenXML and high-res PDF export pipeline.
 
-### Agenda
-1. Review Office Suite performance benchmarks.
-2. Verify zero-distortion typography export.
-3. Validate client-side OCR image compatibility.`);
+### 2. Implementation Timeline
+All core milestone reviews are slated for delivery in four phases. Review detailed attachments below.`);
+    } else if (type === 'meeting') {
+      setDocTitle('Executive_Meeting_Minutes');
+      updateStats(`## Executive Meeting Minutes
+Date: October 12, 2026
+Location: Headquarters Room A
+
+### Attendees
+- Chief Technology Officer
+- Lead Operations Architect
+- Document Engineering Team
+
+### Agenda & Key Decisions
+1. Universal OpenXML import pipeline with media extraction.
+2. Split-screen multi-tasking workspace optimization.
+3. Verification of all client-side encryption suites.`);
     }
+  };
+
+  // Render Visual Document Blocks
+  const renderVisualBlocks = () => {
+    const paragraphs = content.split('\n');
+    return (
+      <div className="space-y-3 font-serif text-foreground leading-relaxed">
+        {paragraphs.map((p, idx) => {
+          const trimmed = p.trim();
+          if (!trimmed) return <div key={idx} className="h-3" />;
+
+          // Check if markdown image ![alt](url)
+          const imgMatch = trimmed.match(/^!\[(.*?)\]\((data:image\/[a-zA-Z0-9\+\-\.]+;base64,[^)]+)\)/);
+          if (imgMatch) {
+            return (
+              <div key={idx} className="my-4 flex flex-col items-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imgMatch[2]}
+                  alt={imgMatch[1] || 'Document Image'}
+                  className="max-h-96 rounded-lg border border-border shadow-md object-contain"
+                />
+                {imgMatch[1] && (
+                  <span className="text-xs text-muted-foreground italic mt-1.5">{imgMatch[1]}</span>
+                )}
+              </div>
+            );
+          }
+
+          if (trimmed.startsWith('# ')) {
+            return (
+              <h1 key={idx} className="text-2xl sm:text-3xl font-bold font-sans tracking-tight text-foreground border-b border-border/60 pb-2 mb-3">
+                {trimmed.replace(/^#\s*/, '')}
+              </h1>
+            );
+          }
+
+          if (trimmed.startsWith('## ')) {
+            return (
+              <h2 key={idx} className="text-xl sm:text-2xl font-semibold font-sans tracking-tight text-foreground mt-4 mb-2">
+                {trimmed.replace(/^##\s*/, '')}
+              </h2>
+            );
+          }
+
+          if (trimmed.startsWith('### ')) {
+            return (
+              <h3 key={idx} className="text-lg font-semibold font-sans text-foreground mt-3 mb-1">
+                {trimmed.replace(/^###\s*/, '')}
+              </h3>
+            );
+          }
+
+          if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+            return (
+              <div key={idx} className="flex items-start gap-2 ml-4">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary mt-2 shrink-0" />
+                <span className="text-sm sm:text-base">{trimmed.replace(/^[-*]\s*/, '')}</span>
+              </div>
+            );
+          }
+
+          if (/^\d+\.\s*/.test(trimmed)) {
+            return (
+              <div key={idx} className="flex items-start gap-2 ml-4">
+                <span className="font-sans font-bold text-xs text-primary shrink-0 mt-0.5">
+                  {trimmed.match(/^\d+\./)?.[0]}
+                </span>
+                <span className="text-sm sm:text-base">{trimmed.replace(/^\d+\.\s*/, '')}</span>
+              </div>
+            );
+          }
+
+          // Table row markdown (| col | col |)
+          if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+            const cells = trimmed.split('|').slice(1, -1);
+            if (trimmed.includes('---')) {
+              return null; // separator
+            }
+            return (
+              <div key={idx} className="grid grid-flow-col auto-cols-fr border border-border rounded p-1.5 bg-secondary/20 text-xs font-sans">
+                {cells.map((c, cIdx) => (
+                  <div key={cIdx} className="px-2 py-1 font-medium">{c.trim()}</div>
+                ))}
+              </div>
+            );
+          }
+
+          return (
+            <p key={idx} className="text-sm sm:text-base leading-relaxed text-foreground">
+              {trimmed}
+            </p>
+          );
+        })}
+      </div>
+    );
   };
 
   return (
@@ -269,9 +395,9 @@ Attendees: Product Engineering, Design, Compliance
       onDrop={handleDrop}
       className="min-h-screen bg-background text-foreground flex flex-col"
     >
-      {/* Top Navigation & Document Ribbon */}
+      {/* Top Header */}
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
-        <div className="w-full px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="w-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href="/"
@@ -292,27 +418,26 @@ Attendees: Product Engineering, Design, Compliance
             </div>
           </div>
 
-          {/* Quick Action Buttons */}
           <div className="flex items-center gap-2">
             <input
               ref={fileInputRef}
               type="file"
-              accept=".docx,.txt,.md,.rtf"
-              onChange={handleOpenFile}
+              accept=".docx,.doc,.txt,.md,.rtf"
               className="hidden"
+              onChange={handleOpenFile}
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="px-2.5 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-xs font-medium flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-md border border-border bg-secondary hover:bg-secondary/80 text-foreground text-xs font-medium flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Open File</span>
+              <Upload className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>Open Document</span>
             </button>
 
             <button
               onClick={handleExportDocx}
               disabled={isExporting}
-              className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Word (.docx)</span>
@@ -321,7 +446,7 @@ Attendees: Product Engineering, Design, Compliance
             <button
               onClick={handleExportPdf}
               disabled={isExporting}
-              className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors"
+              className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export PDF</span>
@@ -329,43 +454,71 @@ Attendees: Product Engineering, Design, Compliance
           </div>
         </div>
 
-        {/* Word Formatting Ribbon Toolbar */}
-        <div className="border-t border-border px-4 py-1.5 bg-secondary/30 flex flex-wrap items-center gap-1 text-xs">
-          {/* Templates */}
+        {/* Formatting Toolbar */}
+        <div className="border-t border-border px-4 py-1.5 bg-secondary/30 flex flex-wrap items-center gap-2 text-xs">
+          {/* View Mode Toggle */}
+          <div className="flex items-center gap-1 pr-2 border-r border-border">
+            <button
+              onClick={() => setViewMode('visual')}
+              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                viewMode === 'visual'
+                  ? 'bg-primary text-white'
+                  : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+              title="Visual Document Canvas"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Visual</span>
+            </button>
+            <button
+              onClick={() => setViewMode('edit')}
+              className={`px-2 py-1 rounded text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer ${
+                viewMode === 'edit'
+                  ? 'bg-primary text-white'
+                  : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+              title="Edit Document Markdown Text"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>Edit</span>
+            </button>
+          </div>
+
+          {/* Quick Templates */}
           <div className="flex items-center gap-1 pr-2 border-r border-border">
             <span className="text-[11px] text-muted-foreground mr-1">Templates:</span>
             <button
               onClick={() => handleApplyTemplate('letter')}
-              className="px-2 py-1 rounded hover:bg-secondary text-[11px] font-medium"
+              className="px-2 py-0.5 rounded hover:bg-secondary text-[11px] font-medium cursor-pointer"
             >
               Letter
             </button>
             <button
               onClick={() => handleApplyTemplate('proposal')}
-              className="px-2 py-1 rounded hover:bg-secondary text-[11px] font-medium"
+              className="px-2 py-0.5 rounded hover:bg-secondary text-[11px] font-medium cursor-pointer"
             >
               Proposal
             </button>
             <button
               onClick={() => handleApplyTemplate('meeting')}
-              className="px-2 py-1 rounded hover:bg-secondary text-[11px] font-medium"
+              className="px-2 py-0.5 rounded hover:bg-secondary text-[11px] font-medium cursor-pointer"
             >
               Minutes
             </button>
           </div>
 
           {/* Heading buttons */}
-          <div className="flex items-center gap-1 px-2 border-r border-border">
+          <div className="flex items-center gap-1 px-1 border-r border-border">
             <button
               onClick={() => handleApplyFormatting('# ')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
               title="Heading 1"
             >
               <Heading1 className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleApplyFormatting('## ')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
               title="Heading 2"
             >
               <Heading2 className="w-4 h-4" />
@@ -373,24 +526,24 @@ Attendees: Product Engineering, Design, Compliance
           </div>
 
           {/* Font Styles */}
-          <div className="flex items-center gap-1 px-2 border-r border-border">
+          <div className="flex items-center gap-1 px-1 border-r border-border">
             <button
               onClick={() => handleApplyFormatting('**', '**')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground font-bold"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground font-bold cursor-pointer"
               title="Bold"
             >
               <Bold className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleApplyFormatting('*', '*')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground italic"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground italic cursor-pointer"
               title="Italic"
             >
               <Italic className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleApplyFormatting('<u>', '</u>')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
               title="Underline"
             >
               <Underline className="w-4 h-4" />
@@ -398,20 +551,39 @@ Attendees: Product Engineering, Design, Compliance
           </div>
 
           {/* Lists */}
-          <div className="flex items-center gap-1 px-2 border-r border-border">
+          <div className="flex items-center gap-1 px-1 border-r border-border">
             <button
               onClick={() => handleApplyFormatting('- ')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
               title="Bullet List"
             >
               <List className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleApplyFormatting('1. ')}
-              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground"
+              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground cursor-pointer"
               title="Numbered List"
             >
               <ListOrdered className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Insert Image Button */}
+          <div className="flex items-center gap-1 px-1 border-r border-border">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleInsertImage}
+            />
+            <button
+              onClick={() => imageInputRef.current?.click()}
+              className="px-2 py-0.5 rounded text-[11px] font-medium hover:bg-secondary text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Insert Image into Document"
+            >
+              <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
+              <span>Add Image</span>
             </button>
           </div>
 
@@ -421,7 +593,7 @@ Attendees: Product Engineering, Design, Compliance
             <select
               value={zoom}
               onChange={(e) => setZoom(Number(e.target.value))}
-              className="bg-transparent border border-border rounded px-1.5 py-0.5"
+              className="bg-transparent border border-border rounded px-1.5 py-0.5 cursor-pointer"
             >
               <option value={75}>75%</option>
               <option value={100}>100%</option>
@@ -447,13 +619,28 @@ Attendees: Product Engineering, Design, Compliance
         >
           {/* A4 Document Paper Sheet */}
           <div className="bg-card border border-border rounded-lg shadow-lg p-10 sm:p-16 min-h-225 flex flex-col">
-            <textarea
-              ref={editorRef}
-              value={content}
-              onChange={(e) => updateStats(e.target.value)}
-              placeholder="Start drafting your document..."
-              className="w-full flex-1 bg-transparent border-none outline-none resize-none font-serif text-foreground text-sm sm:text-base leading-relaxed placeholder:text-muted-foreground/50"
-            />
+            {viewMode === 'visual' ? (
+              <div className="w-full flex-1 flex flex-col">
+                {content.trim() ? (
+                  renderVisualBlocks()
+                ) : (
+                  <div
+                    onClick={() => setViewMode('edit')}
+                    className="text-muted-foreground/60 italic text-sm cursor-text py-8 text-center"
+                  >
+                    Document is empty. Click here or switch to &apos;Edit&apos; above to start drafting...
+                  </div>
+                )}
+              </div>
+            ) : (
+              <textarea
+                ref={editorRef}
+                value={content}
+                onChange={(e) => updateStats(e.target.value)}
+                placeholder="Start drafting your document here..."
+                className="w-full flex-1 bg-transparent border-none outline-none resize-none font-serif text-foreground text-sm sm:text-base leading-relaxed placeholder:text-muted-foreground/50 min-h-180"
+              />
+            )}
           </div>
         </div>
       </main>

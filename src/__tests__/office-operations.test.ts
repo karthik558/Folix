@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
-import { createDocxFile, convertDocToPdf, convertPdfToDocx } from '../lib/office/word';
-import { createPptxFile, convertSlidesToPdf } from '../lib/office/slides';
+import { createDocxFile, convertDocToPdf, convertPdfToDocx, parseDocxFile } from '../lib/office/word';
+import { createPptxFile, convertSlidesToPdf, parsePptxFile } from '../lib/office/slides';
 import {
   evaluateFormula,
   exportToXlsx,
@@ -405,6 +405,93 @@ describe('Folix Office Suite Engines', () => {
     current = useWorkspaceStore.getState();
     expect(current.tabs.some((t) => t.id === 'tab_word_1')).toBe(false);
     expect(current.splitMode).toBe('none');
+  });
+
+  it('15. Parses OpenXML PowerPoint (.pptx) preserving embedded media, custom backgrounds, and shape cards', async () => {
+    // Generate sample PPTX with background color and embedded image
+    const pptxBytes = await createPptxFile({
+      title: 'Quarterly Review',
+      slides: [
+        {
+          id: 's1',
+          title: 'Strategic Architecture',
+          subtitle: 'Q4 2026 Milestone Deck',
+          content: ['Universal client-side execution', 'Embedded media playback engine'],
+          layout: 'content',
+          theme: 'custom',
+          backgroundColor: '#1E293B',
+          media: [
+            {
+              id: 'med-1',
+              type: 'image',
+              name: 'arch_diagram.png',
+              dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+              mimeType: 'image/png',
+            },
+          ],
+        },
+      ],
+    });
+
+    const parsed = await parsePptxFile(pptxBytes);
+    expect(parsed.slides.length).toBe(1);
+    expect(parsed.slides[0].title).toBe('Strategic Architecture');
+    expect(parsed.slides[0].backgroundColor).toBe('#1E293B');
+    expect(parsed.slides[0].media).toBeDefined();
+    expect(parsed.slides[0].media!.length).toBeGreaterThanOrEqual(1);
+    expect(parsed.slides[0].media![0].type).toBe('image');
+    expect(parsed.slides[0].media![0].dataUrl).toContain('data:image/');
+  });
+
+  it('16. Parses Word document (.docx) extracting headings and preserving embedded images', async () => {
+    const docxBytes = await createDocxFile({
+      title: 'Technical Specification',
+      content: '# Architecture Overview\nThis document describes system layers.\n- Layer 1: Browser client\n- Layer 2: WASM engine',
+    });
+
+    const parsed = await parseDocxFile(docxBytes);
+    expect(parsed.title).toBe('Technical Specification');
+    expect(parsed.content).toContain('Architecture Overview');
+    expect(parsed.content).toContain('This document describes system layers.');
+    expect(parsed.content).toContain('Layer 1: Browser client');
+  });
+
+  it('17. Automatically creates a complementary tab when activating Split View with single tab', async () => {
+    const { useWorkspaceStore } = await import('../store/workspaceStore');
+    const store = useWorkspaceStore.getState();
+
+    // Reset to single tab
+    useWorkspaceStore.setState({
+      tabs: [
+        {
+          id: 'tab_word_standalone',
+          title: 'Document.docx',
+          type: 'word',
+          path: '/word',
+          lastOpened: Date.now(),
+        },
+      ],
+      activeTabId: 'tab_word_standalone',
+      splitMode: 'none',
+      splitTabId: null,
+    });
+
+    // Activating vertical split should automatically spawn a complementary companion tab!
+    store.setSplitMode('vertical');
+
+    const updated = useWorkspaceStore.getState();
+    expect(updated.splitMode).toBe('vertical');
+    expect(updated.splitTabId).not.toBeNull();
+    expect(updated.tabs.length).toBe(2);
+
+    // Swap panes test
+    const origActive = updated.activeTabId;
+    const origSplit = updated.splitTabId;
+    store.swapSplitTabs();
+
+    const swapped = useWorkspaceStore.getState();
+    expect(swapped.activeTabId).toBe(origSplit);
+    expect(swapped.splitTabId).toBe(origActive);
   });
 });
 

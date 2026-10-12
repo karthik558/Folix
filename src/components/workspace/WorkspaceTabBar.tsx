@@ -31,6 +31,7 @@ export function WorkspaceTabBar() {
     closeTab,
     setActiveTab,
     setSplitMode,
+    openSplitWithDoc,
   } = useWorkspaceStore();
 
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -99,13 +100,17 @@ export function WorkspaceTabBar() {
 
   const handleToggleSplit = (mode: 'none' | 'vertical') => {
     setIsSplitMenuOpen(false);
-    if (mode === 'none') {
-      setSplitMode('none', null);
-    } else {
-      // Find another tab to split with
-      const otherTab = tabs.find((t) => t.id !== activeTabId);
-      setSplitMode(mode, otherTab ? otherTab.id : null);
-    }
+    setSplitMode(mode);
+  };
+
+  const handleSplitWithNewDoc = (type: WorkspaceDocType, path: string, title: string) => {
+    setIsSplitMenuOpen(false);
+    openSplitWithDoc({
+      id: `tab_${type}_${Date.now()}`,
+      title,
+      type,
+      path,
+    });
   };
 
   // Only show workspace tab bar if there are 2 or more tabs or on editor/office routes
@@ -254,7 +259,7 @@ export function WorkspaceTabBar() {
           </button>
 
           {isSplitMenuOpen && (
-            <div className="absolute top-8 right-0 z-50 w-44 p-1.5 bg-card border border-border rounded-xl shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-8 right-0 z-50 w-52 p-1.5 bg-card border border-border rounded-xl shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
               <button
                 onClick={() => handleToggleSplit('none')}
                 className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs hover:bg-secondary text-foreground text-left cursor-pointer"
@@ -268,6 +273,54 @@ export function WorkspaceTabBar() {
               >
                 <span>Side by Side (Vertical)</span>
                 {splitMode === 'vertical' && <span className="text-primary font-bold">✓</span>}
+              </button>
+
+              <div className="my-1 border-t border-border" />
+              <div className="px-2 py-0.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                Split With New Tool
+              </div>
+
+              <button
+                onClick={() => handleSplitWithNewDoc('word', '/word', 'Word Document')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <FileText className="w-3.5 h-3.5 text-blue-500" />
+                <span>Word Document</span>
+              </button>
+              <button
+                onClick={() => handleSplitWithNewDoc('excel', '/excel', 'Spreadsheet')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <Table className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Excel Spreadsheet</span>
+              </button>
+              <button
+                onClick={() => handleSplitWithNewDoc('powerpoint', '/powerpoint', 'Presentation')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <Presentation className="w-3.5 h-3.5 text-amber-500" />
+                <span>PowerPoint Slides</span>
+              </button>
+              <button
+                onClick={() => handleSplitWithNewDoc('pdf', '/editor', 'PDF Editor')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <PenLine className="w-3.5 h-3.5 text-violet-500" />
+                <span>PDF Document Studio</span>
+              </button>
+              <button
+                onClick={() => handleSplitWithNewDoc('compare', '/compare', 'PDF Compare')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <GitCompare className="w-3.5 h-3.5 text-rose-500" />
+                <span>Visual Diff Compare</span>
+              </button>
+              <button
+                onClick={() => handleSplitWithNewDoc('forms', '/forms', 'Form Builder')}
+                className="w-full flex items-center gap-2 px-2.5 py-1 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+              >
+                <CheckSquare className="w-3.5 h-3.5 text-teal-500" />
+                <span>AcroForms Builder</span>
               </button>
             </div>
           )}

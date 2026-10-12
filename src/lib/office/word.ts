@@ -955,6 +955,37 @@ export async function convertDocToPdf(
       continue;
     }
 
+    // Check if paragraph is an embedded markdown image
+    const imgMatch = trimmed.match(/^!\[(.*?)\]\((data:image\/[a-zA-Z0-9\+\-\.]+;base64,[^)]+)\)/);
+    if (imgMatch) {
+      try {
+        const rawBase64 = imgMatch[2].split('base64,')[1];
+        const imageBytes = Uint8Array.from(atob(rawBase64), (c) => c.charCodeAt(0));
+        const isJpg = imgMatch[2].includes('image/jpeg') || imgMatch[2].includes('image/jpg');
+        const embeddedImg = isJpg
+          ? await pdfDoc.embedJpg(imageBytes)
+          : await pdfDoc.embedPng(imageBytes);
+
+        const dims = embeddedImg.scaleToFit(contentWidth, 240);
+        if (currentY - dims.height < margin) {
+          currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+          currentY = pageHeight - margin;
+        }
+
+        currentPage.drawImage(embeddedImg, {
+          x: margin + (contentWidth - dims.width) / 2,
+          y: currentY - dims.height,
+          width: dims.width,
+          height: dims.height,
+        });
+
+        currentY -= dims.height + 16;
+        continue;
+      } catch (e) {
+        console.warn('Word PDF image embedding failed:', e);
+      }
+    }
+
     const isH1 = trimmed.startsWith('# ');
     const isH2 = trimmed.startsWith('## ');
     const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ');
@@ -1014,4 +1045,166 @@ export async function convertDocToPdf(
   }
 
   return await pdfDoc.save();
+}
+
+export interface DocxImageItem {
+  id: string;
+  dataUrl: string;
+  mimeType: string;
+  name?: string;
+}
+
+export interface ParsedWordDocument {
+  title: string;
+  content: string;
+  images: DocxImageItem[];
+}
+
+/**
+ * Robust OpenXML Word (.docx) parser.
+ * Extracts paragraphs, headings, bullet lists, tables, and embedded images from word/media/.
+ */
+export async function parseDocxFile(bytes: Uint8Array): Promise<ParsedWordDocument> {
+  const zip = await JSZip.loadAsync(bytes);
+  const images: DocxImageItem[] = [];
+  const relsMap: Record<string, string> = {};
+
+  // 1. Read document relationships
+  const relsFile = zip.file('word/_rels/document.xml.rels');
+  if (relsFile) {
+    const relsXml = await relsFile.async('text');
+    const relMatches = relsXml.matchAll(/<Relationship\s+([^>]+)\/?>/gi);
+    for (const m of relMatches) {
+      const attrs = m[1];
+      const idMatch = attrs.match(/Id="([^"]+)"/i);
+      const targetMatch = attrs.match(/Target="([^"]+)"/i);
+      if (idMatch && targetMatch) {
+        relsMap[idMatch[1]] = targetMatch[1];
+      }
+    }
+  }
+
+  // 2. Extract embedded images from word/media/
+  const mediaFiles = Object.keys(zip.files).filter((f) => /^word\/media\//i.test(f));
+  const imageMapByTarget: Record<string, DocxImageItem> = {};
+
+  for (const mediaPath of mediaFiles) {
+    const file = zip.file(mediaPath);
+    if (!file) continue;
+    const lower = mediaPath.toLowerCase();
+    let mimeType = 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) mimeType = 'image/jpeg';
+    else if (lower.endsWith('.svg')) mimeType = 'image/svg+xml';
+    else if (lower.endsWith('.gif')) mimeType = 'image/gif';
+    else if (lower.endsWith('.webp')) mimeType = 'image/webp';
+
+    try {
+      const base64 = await file.async('base64');
+      const dataUrl = `data:${mimeType};base64,${base64}`;
+      const fileName = mediaPath.split('/').pop() || 'embedded_image';
+      const imgItem: DocxImageItem = {
+        id: `img-${images.length + 1}`,
+        dataUrl,
+        mimeType,
+        name: fileName,
+      };
+      images.push(imgItem);
+      imageMapByTarget[mediaPath.replace(/^word\//, '')] = imgItem;
+      imageMapByTarget[mediaPath] = imgItem;
+      imageMapByTarget[fileName] = imgItem;
+    } catch (e) {
+      console.warn('Error reading Word media file:', mediaPath, e);
+    }
+  }
+
+  // 3. Parse word/document.xml
+  const docFile = zip.file('word/document.xml');
+  if (!docFile) {
+    const dec = new TextDecoder();
+    return {
+      title: 'Imported Document',
+      content: dec.decode(bytes),
+      images,
+    };
+  }
+
+  const docXml = await docFile.async('text');
+  const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/gi) || [];
+  const lines: string[] = [];
+  let detectedTitle = '';
+
+  for (const p of paragraphs) {
+    // Check for images embedded in this paragraph
+    const blipMatches = p.matchAll(/<a:blip[^>]*r:embed="([^"]+)"/gi);
+    for (const bm of blipMatches) {
+      const rId = bm[1];
+      const target = relsMap[rId];
+      if (target) {
+        const matchedImg =
+          imageMapByTarget[target] ||
+          imageMapByTarget[target.replace(/^\.\.\//, '')] ||
+          imageMapByTarget[target.split('/').pop() || ''];
+        if (matchedImg) {
+          lines.push(`![${matchedImg.name || 'Image'}](${matchedImg.dataUrl})`);
+        }
+      }
+    }
+
+    // Check heading style
+    const isHeading1 = /<w:pStyle[^>]*w:val="(?:Heading1|heading\s*1|Title|title)"/i.test(p);
+    const isHeading2 = /<w:pStyle[^>]*w:val="(?:Heading2|heading\s*2|Subtitle|subtitle)"/i.test(p);
+    const isBullet = /<w:numPr>/i.test(p) || /<w:ilvl/i.test(p);
+
+    // Extract text
+    const textRuns = p.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
+    const textContent = textRuns
+      .map((t) => t.replace(/<[^>]+>/g, ''))
+      .join('')
+      .trim();
+
+    if (!textContent) continue;
+
+    if (isHeading1) {
+      if (!detectedTitle) detectedTitle = textContent;
+      lines.push(`# ${textContent}`);
+    } else if (isHeading2) {
+      lines.push(`## ${textContent}`);
+    } else if (isBullet) {
+      lines.push(`- ${textContent}`);
+    } else {
+      if (!detectedTitle && lines.length === 0) {
+        detectedTitle = textContent;
+      }
+      lines.push(textContent);
+    }
+  }
+
+  // Also parse tables <w:tbl> if present
+  const tables = docXml.match(/<w:tbl[\s>][\s\S]*?<\/w:tbl>/gi) || [];
+  for (const tbl of tables) {
+    const rows = tbl.match(/<w:tr[\s>][\s\S]*?<\/w:tr>/gi) || [];
+    const tableLines: string[] = [];
+    rows.forEach((r, rIdx) => {
+      const cells = r.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/gi) || [];
+      const cellTexts = cells.map((c) => {
+        const runs = c.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
+        return runs.map((t) => t.replace(/<[^>]+>/g, '').trim()).join(' ');
+      });
+      if (cellTexts.some((ct) => ct.length > 0)) {
+        tableLines.push(`| ${cellTexts.join(' | ')} |`);
+        if (rIdx === 0) {
+          tableLines.push(`| ${cellTexts.map(() => '---').join(' | ')} |`);
+        }
+      }
+    });
+    if (tableLines.length > 0) {
+      lines.push('\n' + tableLines.join('\n') + '\n');
+    }
+  }
+
+  return {
+    title: detectedTitle || 'Imported Document',
+    content: lines.join('\n\n'),
+    images,
+  };
 }
