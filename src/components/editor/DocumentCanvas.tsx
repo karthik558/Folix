@@ -6,6 +6,7 @@ import { renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loa
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
 import { recognizeImageText } from '@/lib/pdf/ocr';
+import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
 interface DocumentCanvasProps {
   onCanvasReady?: () => void;
@@ -717,6 +718,51 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     setDrawingPage(null);
   };
 
+  // Contextual Selection Island actions
+  const handleSelectionHighlight = useCallback((data: SelectionData) => {
+    const pageIdx = Math.max(0, currentPage - 1);
+    addAnnotation({
+      id: `hl-${Date.now()}`,
+      pageIndex: pageIdx,
+      type: 'highlight',
+      x: 40,
+      y: 40,
+      width: Math.max(120, Math.round(data.rect.width)),
+      height: Math.max(20, Math.round(data.rect.height)),
+      color: '#facc15',
+      opacity: 0.45,
+    });
+  }, [currentPage, addAnnotation]);
+
+  const handleSelectionRedact = useCallback((data: SelectionData) => {
+    const pageIdx = Math.max(0, currentPage - 1);
+    addRedaction({
+      id: `redact-${Date.now()}`,
+      pageIndex: pageIdx,
+      x: 40,
+      y: 40,
+      width: Math.max(120, Math.round(data.rect.width)),
+      height: Math.max(22, Math.round(data.rect.height)),
+    });
+  }, [currentPage, addRedaction]);
+
+  const handleSelectionComment = useCallback((data: SelectionData) => {
+    const pageIdx = Math.max(0, currentPage - 1);
+    addAnnotation({
+      id: `note-${Date.now()}`,
+      pageIndex: pageIdx,
+      type: 'text',
+      x: 40,
+      y: 40,
+      width: 200,
+      height: 70,
+      text: `Note: "${data.text.slice(0, 40)}..."`,
+      fontSize: 12,
+      color: '#1e293b',
+      backgroundColor: '#fef08a',
+    });
+  }, [currentPage, addAnnotation]);
+
   const activePageDetectedTexts = detectedTextsByPage[currentPage - 1] || [];
 
   return (
@@ -1180,6 +1226,14 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           );
         })}
       </div>
+
+      {/* Floating Contextual Selection Island Toolbar */}
+      <SelectionIsland
+        containerRef={containerRef}
+        onHighlight={handleSelectionHighlight}
+        onRedact={handleSelectionRedact}
+        onComment={handleSelectionComment}
+      />
     </div>
   );
 }

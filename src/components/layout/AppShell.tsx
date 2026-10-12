@@ -8,6 +8,7 @@ import { Footer } from '@/components/layout/Footer';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { usePdfStore } from '@/store/pdfStore';
 import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar';
+import { UniversalDropOverlay } from '@/components/common/UniversalDropOverlay';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -67,6 +68,9 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Mobile Bottom Navigation */}
       {!isEditorWithDoc && <MobileNav />}
+
+      {/* Global Universal Action Drag & Drop Overlay */}
+      <UniversalDropOverlay />
     </div>
   );
 }

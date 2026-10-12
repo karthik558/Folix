@@ -25,10 +25,13 @@ import {
   ArrowRight,
   Trash2,
   Check,
+  Eye,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceTab, WorkspaceDocType } from '@/store/workspaceStore';
 import { useOfficeStore } from '@/store/officeStore';
 import { usePdfStore } from '@/store/pdfStore';
+import { QuickLookModal } from '@/components/common/QuickLookModal';
+import { RecentFileItem } from '@/store/recentFilesStore';
 import { cn } from '@/lib/utils';
 
 function formatSlugTitle(slug: string): string {
@@ -79,8 +82,63 @@ export function WorkspaceTabBar() {
   const [renameValue, setRenameValue] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Spacebar Quick Look modal state
+  const [quickLookFile, setQuickLookFile] = useState<RecentFileItem | null>(null);
+  const [isQuickLookOpen, setIsQuickLookOpen] = useState(false);
+  const [hoveredTabId, setHoveredTabId] = useState<string | null>(null);
+
   const contextMenuRef = useRef<HTMLDivElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
+
+  const mapTabToRecentFile = (tab: WorkspaceTab): RecentFileItem => {
+    let type: 'PDF' | 'Word' | 'Excel' | 'PowerPoint' = 'PDF';
+    if (tab.type === 'word') type = 'Word';
+    else if (tab.type === 'excel') type = 'Excel';
+    else if (tab.type === 'powerpoint') type = 'PowerPoint';
+
+    return {
+      id: tab.id,
+      name: tab.title,
+      type,
+      size: 1024 * 140,
+      modified: 'Current Session',
+    };
+  };
+
+  const handleQuickLookTab = (tab: WorkspaceTab) => {
+    setContextMenu({ isOpen: false, x: 0, y: 0 });
+    const fileItem = mapTabToRecentFile(tab);
+    setQuickLookFile(fileItem);
+    setIsQuickLookOpen(true);
+  };
+
+  // Spacebar shortcut to Quick Look hovered tab
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        const target = e.target as HTMLElement | null;
+        if (
+          target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+        ) {
+          return;
+        }
+
+        if (hoveredTabId && !isQuickLookOpen) {
+          const tab = tabs.find((t) => t.id === hoveredTabId);
+          if (tab && ['pdf', 'word', 'excel', 'powerpoint'].includes(tab.type)) {
+            e.preventDefault();
+            handleQuickLookTab(tab);
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hoveredTabId, isQuickLookOpen, tabs]);
 
   // Focus rename input on start
   useEffect(() => {
@@ -368,13 +426,15 @@ export function WorkspaceTabBar() {
                 key={tab.id}
                 onClick={() => handleTabClick(tab)}
                 onContextMenu={(e) => handleTabContextMenu(e, tab.id)}
+                onMouseEnter={() => setHoveredTabId(tab.id)}
+                onMouseLeave={() => setHoveredTabId(null)}
                 className={cn(
                   'group flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all shrink-0 max-w-56 border select-none',
                   isActive
                     ? 'bg-card text-foreground border-border shadow-xs'
                     : 'bg-transparent text-muted-foreground border-transparent hover:bg-secondary/60 hover:text-foreground'
                 )}
-                title="Right-click for options (Close All, Duplicate, Rename...)"
+                title="Space: Quick Look preview | Right-click: options"
               >
                 {getTabIcon(tab.type)}
 
@@ -401,6 +461,20 @@ export function WorkspaceTabBar() {
                     className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
                     title="Unsaved changes in document"
                   />
+                )}
+
+                {/* Quick Look Preview Button */}
+                {['pdf', 'word', 'excel', 'powerpoint'].includes(tab.type) && !isRenaming && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleQuickLookTab(tab);
+                    }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-opacity"
+                    title="Quick Look preview (Space)"
+                  >
+                    <Eye className="w-3 h-3" />
+                  </button>
                 )}
 
                 {tabs.length > 1 && !isRenaming && (
@@ -534,6 +608,20 @@ export function WorkspaceTabBar() {
                 <span className="truncate">{contextTab.title}</span>
               </div>
 
+              {/* Quick Look Preview (Space) */}
+              {['pdf', 'word', 'excel', 'powerpoint'].includes(contextTab.type) && (
+                <button
+                  onClick={() => handleQuickLookTab(contextTab)}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-3.5 h-3.5 text-primary" />
+                    <span>Quick Look Preview</span>
+                  </div>
+                  <span className="text-[10px] text-muted-foreground bg-secondary/80 px-1 py-0.5 rounded font-mono">Space</span>
+                </button>
+              )}
+
               {/* Close Tab */}
               <button
                 onClick={(e) => handleCloseTab(e, contextTab.id)}
@@ -652,6 +740,19 @@ export function WorkspaceTabBar() {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Spacebar Quick Look Modal for Workspace Tabs */}
+      <QuickLookModal
+        isOpen={isQuickLookOpen}
+        onClose={() => setIsQuickLookOpen(false)}
+        file={quickLookFile}
+        allFiles={tabs
+          .filter((t) => ['pdf', 'word', 'excel', 'powerpoint'].includes(t.type))
+          .map(mapTabToRecentFile)}
+        onSelectFile={(f) => {
+          setQuickLookFile(f);
+        }}
+      />
     </>
   );
 }

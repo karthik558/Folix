@@ -19,6 +19,7 @@ import {
   CheckSquare,
   List,
   LayoutGrid,
+  Eye,
 } from 'lucide-react';
 import { usePdfStore } from '@/store/pdfStore';
 import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
@@ -31,6 +32,7 @@ import {
   createSampleExcelDoc,
   createSamplePowerPointDoc,
 } from '@/lib/office/sampleOfficeDocs';
+import { QuickLookModal } from '@/components/common/QuickLookModal';
 
 type FilterTab = 'All Files' | 'PDF' | 'Word' | 'Excel' | 'PowerPoint' | 'Starred';
 type ViewMode = 'list' | 'grid';
@@ -46,9 +48,38 @@ export default function HomePage() {
   const [selectedFileIds, setSelectedFileIds] = useState<Set<string>>(new Set());
   const [isMounted, setIsMounted] = useState(false);
 
+  // Quick Look Preview State & Spacebar Shortcut
+  const [quickLookFile, setQuickLookFile] = useState<RecentFileItem | null>(null);
+  const [isQuickLookOpen, setIsQuickLookOpen] = useState(false);
+  const [hoveredFile, setHoveredFile] = useState<RecentFileItem | null>(null);
+
   useEffect(() => {
     setIsMounted(true);
+  }, []);
 
+  // Global Spacebar Quick Look shortcut on home page
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === ' ' || e.code === 'Space') {
+        const target = e.target as HTMLElement;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+          return;
+        }
+
+        const candidate = hoveredFile || (recentFiles.length > 0 ? recentFiles[0] : null);
+        if (candidate && !isQuickLookOpen) {
+          e.preventDefault();
+          setQuickLookFile(candidate);
+          setIsQuickLookOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [hoveredFile, isQuickLookOpen, recentFiles]);
+
+  useEffect(() => {
     const checkHashAndTab = () => {
       if (typeof window === 'undefined') return;
       const hash = window.location.hash;
@@ -525,6 +556,7 @@ export default function HomePage() {
                       return (
                         <tr
                           key={item.id}
+                          onMouseEnter={() => setHoveredFile(item)}
                           className={`hover:bg-secondary/40 transition-colors group cursor-pointer ${isSelected ? 'bg-secondary/60' : ''
                             }`}
                           onClick={() => handleOpenFile(item)}
@@ -585,9 +617,20 @@ export default function HomePage() {
                             {item.modified}
                           </td>
 
-                          {/* Row Actions: Star + More */}
-                          <td className="py-3 px-4 w-20 text-right" onClick={(e) => e.stopPropagation()}>
+                          {/* Row Actions: Quick Look + Star + Delete */}
+                          <td className="py-3 px-4 w-24 text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                onClick={() => {
+                                  setQuickLookFile(item);
+                                  setIsQuickLookOpen(true);
+                                }}
+                                className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-foreground transition-colors cursor-pointer"
+                                title="Quick Look Preview (Space)"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+
                               <button
                                 onClick={() => toggleStar(item.id)}
                                 className={`p-1 rounded hover:bg-secondary transition-colors ${item.isStarred ? 'text-amber-500' : 'text-muted-foreground/40 hover:text-muted-foreground'
@@ -622,6 +665,7 @@ export default function HomePage() {
               return (
                 <div
                   key={item.id}
+                  onMouseEnter={() => setHoveredFile(item)}
                   onClick={() => handleOpenFile(item)}
                   className="p-3.5 rounded-lg border border-border bg-card hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between group cursor-pointer"
                 >
@@ -647,15 +691,29 @@ export default function HomePage() {
                       </div>
                     )}
 
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleStar(item.id);
-                      }}
-                      className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-amber-500 transition-colors"
-                    >
-                      <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setQuickLookFile(item);
+                          setIsQuickLookOpen(true);
+                        }}
+                        className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-foreground transition-colors"
+                        title="Quick Look (Space)"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleStar(item.id);
+                        }}
+                        className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-amber-500 transition-colors"
+                      >
+                        <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="space-y-1">
@@ -673,6 +731,15 @@ export default function HomePage() {
           </div>
         )}
       </div>
+
+      {/* macOS Finder-style Quick Look Modal */}
+      <QuickLookModal
+        isOpen={isQuickLookOpen}
+        onClose={() => setIsQuickLookOpen(false)}
+        file={quickLookFile}
+        allFiles={filteredFiles}
+        onSelectFile={(f) => setQuickLookFile(f)}
+      />
     </div>
   );
 }

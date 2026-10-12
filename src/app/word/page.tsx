@@ -33,6 +33,7 @@ import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 import { createSampleWordDoc } from '@/lib/office/sampleOfficeDocs';
 import { useOfficeStore } from '@/store/officeStore';
+import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
 export default function WordProcessorPage() {
   const { docTitle, content, viewMode, wordCount, charCount } = useOfficeStore((s) => s.word);
@@ -47,6 +48,7 @@ export default function WordProcessorPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
   const addFile = useRecentFilesStore((state) => state.addFile);
 
   const updateStats = (text: string) => {
@@ -615,7 +617,7 @@ Location: Headquarters Room A
           className="transition-transform duration-150 w-full max-w-3xl"
         >
           {/* A4 Document Paper Sheet */}
-          <div className="bg-card border border-border rounded-lg shadow-lg p-10 sm:p-16 min-h-225 flex flex-col">
+          <div ref={paperRef} className="bg-card border border-border rounded-lg shadow-lg p-10 sm:p-16 min-h-225 flex flex-col relative">
             {viewMode === 'visual' ? (
               <div className="w-full flex-1 flex flex-col">
                 {content.trim() ? (
@@ -640,6 +642,28 @@ Location: Headquarters Room A
             )}
           </div>
         </div>
+
+        {/* Floating Contextual Selection Island */}
+        <SelectionIsland
+          containerRef={paperRef}
+          onHighlight={(data) => {
+            setStatusNotice(`Highlighted: "${data.text.slice(0, 32)}..."`);
+            setTimeout(() => setStatusNotice(null), 2500);
+          }}
+          onRedact={(data) => {
+            if (editorRef.current && viewMode === 'edit') {
+              const start = editorRef.current.selectionStart;
+              const end = editorRef.current.selectionEnd;
+              if (start !== end) {
+                const selected = content.slice(start, end);
+                const replaced = content.slice(0, start) + `~~${selected}~~` + content.slice(end);
+                updateStats(replaced);
+              }
+            }
+            setStatusNotice('Formatted strikethrough / redact');
+            setTimeout(() => setStatusNotice(null), 2500);
+          }}
+        />
       </main>
 
       {/* Bottom Status Bar */}
