@@ -37,7 +37,7 @@ export function MobileNav() {
               aria-label={item.name}
               title={item.name}
               className={cn(
-                'relative flex flex-col items-center justify-center w-11 h-11 rounded-xl transition-all duration-200 active:scale-90',
+                'relative flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-200 active:scale-90',
                 isActive
                   ? 'bg-primary/12 text-primary shadow-2xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
@@ -46,13 +46,9 @@ export function MobileNav() {
               <Icon
                 className={cn(
                   'w-5 h-5 transition-transform duration-200',
-                  isActive ? 'scale-105 text-primary stroke-[2.2]' : 'stroke-[1.75]'
+                  isActive ? 'scale-110 text-primary stroke-[2.25]' : 'stroke-[1.75]'
                 )}
               />
-              {/* Native mobile app active indicator dot */}
-              {isActive && (
-                <span className="w-1 h-1 rounded-full bg-primary mt-0.5 animate-in fade-in zoom-in-75 duration-200" />
-              )}
             </Link>
           );
         })}
