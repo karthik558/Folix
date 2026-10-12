@@ -41,16 +41,19 @@ import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { FormFieldItem, FormFieldType } from '@/types/pdf';
 import { PDFDocument } from 'pdf-lib';
+import { useOfficeStore } from '@/store/officeStore';
 
 export default function FormsPage() {
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
-  const [fileName, setFileName] = useState('Interactive_Form.pdf');
-  const [fields, setFields] = useState<FormFieldItem[]>([]);
+  const { pdfBytes, fileName, fields, currentPageIndex } = useOfficeStore((s) => s.forms);
+  const setPdfBytes = useOfficeStore((s) => s.setFormsPdfBytes);
+  const setFileName = useOfficeStore((s) => s.setFormsFileName);
+  const setFields = useOfficeStore((s) => s.setFormsFields);
+  const setCurrentPageIndex = useOfficeStore((s) => s.setFormsCurrentPageIndex);
+
   const [formValues, setFormValues] = useState<Record<string, string | boolean>>({});
   const [isProcessing, setIsProcessing] = useState(false);
 
   // Pagination & Canvas Zoom State
-  const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [numPages, setNumPages] = useState(1);
   const [scale, setScale] = useState(1.0);
   const [pageDims, setPageDims] = useState<{ width: number; height: number }>({ width: 595, height: 842 });

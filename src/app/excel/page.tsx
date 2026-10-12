@@ -49,21 +49,17 @@ import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 import { createSampleExcelDoc } from '@/lib/office/sampleOfficeDocs';
+import { useOfficeStore } from '@/store/officeStore';
 
 export default function ExcelSpreadsheetPage() {
-  const [sheetTitle, setSheetTitle] = useState('Untitled_Spreadsheet');
-  const [sheets, setSheets] = useState<SheetData[]>([
-    { name: 'Sheet 1', grid: {}, rows: 20, cols: 10 },
-  ]);
-  const [activeSheetIndex, setActiveSheetIndex] = useState(0);
+  const { sheetTitle, sheets, activeSheetIndex } = useOfficeStore((s) => s.excel);
+  const setSheetTitle = useOfficeStore((s) => s.setExcelSheetTitle);
+  const setSheets = useOfficeStore((s) => s.setExcelSheets);
+  const setActiveSheetIndex = useOfficeStore((s) => s.setExcelActiveSheetIndex);
 
   const [activeCellRef, setActiveCellRef] = useState('A1');
   const [formulaInput, setFormulaInput] = useState('');
   const [isExporting, setIsExporting] = useState(false);
-  const [isEmbedded] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.location.search.includes('embedded=true') || window.self !== window.top;
-  });
 
   // Chart modal state
   const [isChartModalOpen, setIsChartModalOpen] = useState(false);
@@ -329,14 +325,12 @@ export default function ExcelSpreadsheetPage() {
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {!isEmbedded && (
-              <Link
-                href="/"
-                className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-            )}
+            <Link
+              href="/"
+              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-emerald-600/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
                 X

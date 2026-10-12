@@ -33,6 +33,7 @@ import { downloadUint8Array } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 import { createSamplePowerPointDoc } from '@/lib/office/sampleOfficeDocs';
+import { useOfficeStore } from '@/store/officeStore';
 
 function isDarkHex(hex: string): boolean {
   const clean = hex.replace('#', '').trim();
@@ -47,14 +48,13 @@ function isDarkHex(hex: string): boolean {
 }
 
 export default function PowerPointStudioPage() {
-  const [deckTitle, setDeckTitle] = useState('Untitled_Presentation');
-  const [activeSlideIdx, setActiveSlideIdx] = useState(0);
+  const { deckTitle, slides, activeSlideIdx } = useOfficeStore((s) => s.powerpoint);
+  const setDeckTitle = useOfficeStore((s) => s.setPptDeckTitle);
+  const setSlides = useOfficeStore((s) => s.setPptSlides);
+  const setActiveSlideIdx = useOfficeStore((s) => s.setPptActiveSlideIdx);
+
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [isEmbedded] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.location.search.includes('embedded=true') || window.self !== window.top;
-  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -62,22 +62,6 @@ export default function PowerPointStudioPage() {
   const bgColorInputRef = useRef<HTMLInputElement>(null);
 
   const addFile = useRecentFilesStore((state) => state.addFile);
-
-  const [slides, setSlides] = useState<SlideItem[]>([
-    {
-      id: 'slide-1',
-      title: 'Welcome to Folix Slides',
-      subtitle: 'Modern Presentation & Media Suite',
-      content: [
-        'Import presentations preserving embedded images, video clips, and colors',
-        'Custom 16:9 slide presentation engine running 100% in your browser',
-        'Instant export to PowerPoint (.pptx) and Presentation PDF',
-      ],
-      layout: 'title',
-      theme: 'minimal',
-      notes: '',
-    },
-  ]);
 
   const parseAndLoadPptxBytes = async (bytes: Uint8Array, fileName: string) => {
     try {
@@ -350,14 +334,12 @@ export default function PowerPointStudioPage() {
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {!isEmbedded && (
-              <Link
-                href="/"
-                className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-            )}
+            <Link
+              href="/"
+              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-orange-600/10 text-orange-600 dark:text-orange-400 flex items-center justify-center font-bold text-xs">
                 P

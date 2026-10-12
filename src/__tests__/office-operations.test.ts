@@ -366,7 +366,7 @@ describe('Folix Office Suite Engines', () => {
     expect(svgPie).toContain('<path');
   });
 
-  it('14. Multi-tab document workspace store manages tabs and dual split screen', async () => {
+  it('14. Multi-tab document workspace store manages tabs, active switching, and closing', async () => {
     const { useWorkspaceStore } = await import('../store/workspaceStore');
 
     const store = useWorkspaceStore.getState();
@@ -394,17 +394,18 @@ describe('Folix Office Suite Engines', () => {
     current = useWorkspaceStore.getState();
     expect(current.activeTabId).toBe('tab_excel_1');
 
-    // Set split view mode
-    store.setSplitMode('vertical', 'tab_word_1');
+    // Update active tab title dynamically
+    store.updateActiveTabTitle('Q4_Forecast.xlsx', true);
     current = useWorkspaceStore.getState();
-    expect(current.splitMode).toBe('vertical');
-    expect(current.splitTabId).toBe('tab_word_1');
+    const activeTab = current.tabs.find((t) => t.id === 'tab_excel_1');
+    expect(activeTab?.title).toBe('Q4_Forecast.xlsx');
+    expect(activeTab?.isModified).toBe(true);
 
-    // Close tab and reset split mode
-    store.closeTab('tab_word_1');
+    // Close tab and fallback to previous tab
+    store.closeTab('tab_excel_1');
     current = useWorkspaceStore.getState();
-    expect(current.tabs.some((t) => t.id === 'tab_word_1')).toBe(false);
-    expect(current.splitMode).toBe('none');
+    expect(current.tabs.some((t) => t.id === 'tab_excel_1')).toBe(false);
+    expect(current.activeTabId).toBe('tab_word_1');
   });
 
   it('15. Parses OpenXML PowerPoint (.pptx) preserving embedded media, custom backgrounds, and shape cards', async () => {
@@ -456,42 +457,48 @@ describe('Folix Office Suite Engines', () => {
     expect(parsed.content).toContain('Layer 1: Browser client');
   });
 
-  it('17. Automatically creates a complementary tab when activating Split View with single tab', async () => {
+  it('17. Preserves user input data in officeStore across tabs and updates workspace tab title', async () => {
+    const { useOfficeStore } = await import('../store/officeStore');
     const { useWorkspaceStore } = await import('../store/workspaceStore');
-    const store = useWorkspaceStore.getState();
 
-    // Reset to single tab
-    useWorkspaceStore.setState({
-      tabs: [
-        {
-          id: 'tab_word_standalone',
-          title: 'Document.docx',
-          type: 'word',
-          path: '/word',
-          lastOpened: Date.now(),
-        },
-      ],
-      activeTabId: 'tab_word_standalone',
-      splitMode: 'none',
-      splitTabId: null,
+    // Clean state isolation
+    useWorkspaceStore.getState().clearTabs();
+
+    // Setup active tab
+    useWorkspaceStore.getState().openTab({
+      id: 'tab_word_main',
+      title: 'Doc.docx',
+      type: 'word',
+      path: '/word',
     });
 
-    // Activating vertical split should automatically spawn a complementary companion tab!
-    store.setSplitMode('vertical');
+    const officeStore = useOfficeStore.getState();
 
-    const updated = useWorkspaceStore.getState();
-    expect(updated.splitMode).toBe('vertical');
-    expect(updated.splitTabId).not.toBeNull();
-    expect(updated.tabs.length).toBe(2);
+    // User types in Word
+    officeStore.setWordDocTitle('Financial_Statement');
+    officeStore.setWordContent('Revenue in Q3 increased by 42% year-over-year.');
 
-    // Swap panes test
-    const origActive = updated.activeTabId;
-    const origSplit = updated.splitTabId;
-    store.swapSplitTabs();
+    const wordState = useOfficeStore.getState().word;
+    expect(wordState.docTitle).toBe('Financial_Statement');
+    expect(wordState.content).toContain('Revenue in Q3');
+    expect(wordState.isModified).toBe(true);
 
-    const swapped = useWorkspaceStore.getState();
-    expect(swapped.activeTabId).toBe(origSplit);
-    expect(swapped.splitTabId).toBe(origActive);
+    // Active workspace tab title must match user input
+    const currentTab = useWorkspaceStore.getState().tabs.find((t) => t.id === 'tab_word_main');
+    expect(currentTab?.title).toBe('Financial_Statement.docx');
+    expect(currentTab?.isModified).toBe(true);
+
+    // User inputs data in Excel
+    officeStore.setExcelSheetTitle('Q3_Ledger');
+    officeStore.setExcelSheets([
+      { name: 'Summary', grid: { A1: { value: '1000' } }, rows: 20, cols: 10 },
+    ]);
+    const excelState = useOfficeStore.getState().excel;
+    expect(excelState.sheetTitle).toBe('Q3_Ledger');
+    expect(excelState.sheets[0].grid['A1'].value).toBe('1000');
+
+    // Word state remains completely intact after other suite inputs
+    expect(useOfficeStore.getState().word.content).toContain('Revenue in Q3');
   });
 
   it('18. Updates AcroForm field placement coordinates and widget geometry accurately', async () => {

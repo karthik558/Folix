@@ -32,21 +32,17 @@ import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 import { createSampleWordDoc } from '@/lib/office/sampleOfficeDocs';
+import { useOfficeStore } from '@/store/officeStore';
 
 export default function WordProcessorPage() {
-  const [docTitle, setDocTitle] = useState('Untitled_Document');
-  const [content, setContent] = useState('');
-  const [viewMode, setViewMode] = useState<'visual' | 'edit'>('visual');
+  const { docTitle, content, viewMode, wordCount, charCount } = useOfficeStore((s) => s.word);
+  const setDocTitle = useOfficeStore((s) => s.setWordDocTitle);
+  const setContent = useOfficeStore((s) => s.setWordContent);
+  const setViewMode = useOfficeStore((s) => s.setWordViewMode);
 
-  const [wordCount, setWordCount] = useState(0);
-  const [charCount, setCharCount] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [isExporting, setIsExporting] = useState(false);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
-  const [isEmbedded] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.location.search.includes('embedded=true') || window.self !== window.top;
-  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -55,9 +51,6 @@ export default function WordProcessorPage() {
 
   const updateStats = (text: string) => {
     setContent(text);
-    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-    setWordCount(words);
-    setCharCount(text.length);
   };
 
   const parseAndLoadWordBytes = async (bytes: Uint8Array, fileName: string) => {
@@ -403,14 +396,12 @@ Location: Headquarters Room A
       <header className="border-b border-border bg-card/60 backdrop-blur sticky top-0 z-20">
         <div className="w-full px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            {!isEmbedded && (
-              <Link
-                href="/"
-                className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </Link>
-            )}
+            <Link
+              href="/"
+              className="p-1.5 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
                 W

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { Annotation, FormFieldItem, RedactionArea, ElectronicSignature } from '@/types/pdf';
 import { getPdfMetadata } from '@/lib/pdf/core';
 import { generateAllThumbnails } from '@/lib/pdf/pdfjs-loader';
+import { useWorkspaceStore } from './workspaceStore';
 
 export type EditorTool =
   | 'select'
@@ -142,6 +143,8 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         historyIndex: preserveState ? get().historyIndex : 0,
         isLoading: false,
       });
+
+      useWorkspaceStore.getState().updateActiveTabTitle(fileName, false);
 
       // Background pre-render thumbnails for ALL pages immediately
       generateAllThumbnails(safeBytes, meta.pageCount)
