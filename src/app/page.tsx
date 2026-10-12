@@ -314,22 +314,33 @@ export default function HomePage() {
       />
 
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card dark:bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
-        {/* Full-width Hero Banner Artwork: Anchored to the right on mobile so 3D artwork is visible, scaling across desktop */}
-        <img
-          src="/banner.png"
-          alt="Folix Document Suite"
-          className="absolute inset-0 w-full h-full object-cover object-right pointer-events-none select-none opacity-75 sm:opacity-70 transition-opacity"
-        />
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
+        {/* Ambient Warm Glow Backdrop */}
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-0" />
 
-        {/* Website theme gradient from left to right (~half width) for crisp text readability while preserving 3D artwork visibility on the right */}
-        <div className="absolute inset-0 bg-linear-to-r from-card via-card/90 to-transparent w-4/5 sm:w-3/4 md:w-3/5 lg:w-1/2 pointer-events-none" />
+        {/* 3D Glass Artwork with smooth mask feathering */}
+        <div className="absolute inset-y-0 right-0 w-full md:w-3/5 lg:w-[54%] h-full pointer-events-none select-none">
+          <img
+            src="/hero-suite-light.webp"
+            alt="Folix Document Studio"
+            className="w-full h-full object-cover object-center md:object-right dark:hidden [mask-image:linear-gradient(to_right,transparent_0%,black_30%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
+          />
+          <img
+            src="/hero-suite.webp"
+            alt="Folix Document Studio"
+            className="w-full h-full object-cover object-center md:object-right hidden dark:block [mask-image:linear-gradient(to_right,transparent_0%,black_30%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
+          />
+        </div>
+
+        {/* Seamless Linear Gradient Overlays matching website card color */}
+        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/95 sm:via-card/85 via-40% to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-card/90 via-transparent to-transparent pointer-events-none md:hidden" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
           {/* Left Text & Call to Actions */}
           <div className="max-w-xl space-y-3.5 sm:space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.22em] text-primary uppercase select-none">
+            <div className="text-[11px] font-bold tracking-[0.2em] text-primary uppercase select-none">
               FOLIX DOCUMENT SUITE
             </div>
 
@@ -339,23 +350,23 @@ export default function HomePage() {
                 Your <span className="text-primary">control.</span>
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground max-w-md leading-relaxed font-normal">
-                Edit, convert, organize, sign and manage your PDF and Office documents — all in one place.
+                Edit, convert, organize, sign and create documents with native Word, Excel, PowerPoint, and complete PDF tools — running entirely on your device.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <FileText className="w-4 h-4" />
-                <span>Open File</span>
+                <span>Open Document</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
 
               <button
                 onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-lg bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-4 py-2.5 rounded-xl bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <Plus className="w-4 h-4 text-muted-foreground" />
                 <span>Create PDF</span>

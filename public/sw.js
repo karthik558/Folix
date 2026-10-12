@@ -13,7 +13,10 @@ const PRECACHE_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
   '/icon.png',
-  '/banner.png',
+  '/hero-suite.webp',
+  '/hero-suite-light.webp',
+  '/hero-tools.webp',
+  '/hero-tools-light.webp',
   '/pdf.worker.min.mjs',
 ];
 

@@ -119,7 +119,7 @@ export function WorkspaceTabBar() {
 
   // Sync route changes to workspace tabs
   useEffect(() => {
-    if (!pathname || pathname === '/') return;
+    if (!pathname || pathname === '/' || pathname === '/tools') return;
 
     // Static route mapping
     const routeTypeMap: Record<string, { type: WorkspaceDocType; title: string }> = {
@@ -134,7 +134,6 @@ export function WorkspaceTabBar() {
       '/batch': { type: 'batch', title: 'Batch Processing' },
       '/compare': { type: 'compare', title: 'PDF Compare' },
       '/forms': { type: 'forms', title: 'AcroForms Builder' },
-      '/tools': { type: 'tools', title: 'All Tools' },
       '/settings': { type: 'settings', title: 'Settings' },
     };
 
@@ -335,9 +334,10 @@ export function WorkspaceTabBar() {
     router.push(path);
   };
 
-  // Show workspace tab bar when there are open tabs and not on home or static legal pages
+  // Show workspace tab bar when there are open tabs and not on home, tools hub or static legal pages
   const isStaticInfoRoute =
     pathname === '/' ||
+    pathname === '/tools' ||
     pathname.startsWith('/about') ||
     pathname.startsWith('/terms') ||
     pathname.startsWith('/privacy') ||
