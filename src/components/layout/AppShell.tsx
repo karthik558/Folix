@@ -52,7 +52,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main Content Area */}
       <div
         className={`flex-1 flex flex-col min-w-0 ${
-          isEditorWithDoc ? 'h-screen overflow-hidden' : 'pb-16 md:pb-0'
+          isEditorWithDoc ? 'h-screen overflow-hidden' : 'pb-20 md:pb-0'
         }`}
       >
         <AppHeader onToggleMobileNav={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)} />
