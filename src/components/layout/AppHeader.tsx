@@ -40,6 +40,22 @@ function getHeaderTitle(pathname: string): string | null {
   if (pathname === '/convert') return 'Convert PDF';
   if (pathname === '/ocr') return 'Scan & OCR';
   if (pathname === '/sign') return 'Sign & Fill';
+  if (pathname === '/image') {
+    if (typeof window !== 'undefined') {
+      const tool = new URLSearchParams(window.location.search).get('tool');
+      if (tool === 'compress') return 'Compress Image';
+      if (tool === 'resize') return 'Resize Image';
+      if (tool === 'crop') return 'Crop Image';
+      if (tool === 'convert') return 'Convert Image';
+      if (tool === 'rotate') return 'Rotate Image';
+      if (tool === 'watermark') return 'Watermark Image';
+    }
+    return 'Image Studio';
+  }
+  if (pathname === '/compare') return 'Visual Diff Compare';
+  if (pathname === '/batch') return 'Batch Processing';
+  if (pathname === '/forms') return 'AcroForms Builder';
+  if (pathname === '/settings') return 'Settings';
   if (pathname === '/tools') return 'All Tools';
   if (pathname.startsWith('/tools/')) {
     const slug = pathname.replace('/tools/', '');

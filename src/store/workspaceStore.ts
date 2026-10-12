@@ -14,6 +14,7 @@ export type WorkspaceDocType =
   | 'forms'
   | 'tool'
   | 'tools'
+  | 'image'
   | 'settings';
 
 export interface WorkspaceTab {

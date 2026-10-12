@@ -301,17 +301,59 @@ export async function applyAnnotationsToPdf(
       });
     } else if (ann.type === 'image' && ann.imageDataUrl) {
       try {
+        let finalDataUrl = ann.imageDataUrl;
+        // If image has flip, filter, or is WebP, rasterize to PNG via canvas if in browser
+        if (
+          typeof document !== 'undefined' &&
+          (ann.flipX ||
+            ann.flipY ||
+            (ann.filter && ann.filter !== 'none') ||
+            ann.imageDataUrl.startsWith('data:image/webp'))
+        ) {
+          try {
+            const tempImg = new Image();
+            tempImg.src = ann.imageDataUrl;
+            await new Promise((res, rej) => {
+              tempImg.onload = res;
+              tempImg.onerror = rej;
+            });
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = tempImg.naturalWidth || tempImg.width;
+            tempCanvas.height = tempImg.naturalHeight || tempImg.height;
+            const tCtx = tempCanvas.getContext('2d');
+            if (tCtx) {
+              if (ann.filter === 'grayscale') tCtx.filter = 'grayscale(100%)';
+              else if (ann.filter === 'sepia') tCtx.filter = 'sepia(100%)';
+              else if (ann.filter === 'contrast') tCtx.filter = 'contrast(160%)';
+              else if (ann.filter === 'invert') tCtx.filter = 'invert(100%)';
+
+              if (ann.flipX || ann.flipY) {
+                tCtx.translate(tempCanvas.width / 2, tempCanvas.height / 2);
+                tCtx.scale(ann.flipX ? -1 : 1, ann.flipY ? -1 : 1);
+                tCtx.drawImage(tempImg, -tempCanvas.width / 2, -tempCanvas.height / 2);
+              } else {
+                tCtx.drawImage(tempImg, 0, 0);
+              }
+              finalDataUrl = tempCanvas.toDataURL('image/png');
+            }
+          } catch (_) {
+            // fallback to original
+          }
+        }
+
         let embeddedImage;
-        if (ann.imageDataUrl.startsWith('data:image/png')) {
-          embeddedImage = await pdfDoc.embedPng(ann.imageDataUrl);
+        if (finalDataUrl.startsWith('data:image/png') || !finalDataUrl.startsWith('data:image/jpeg')) {
+          embeddedImage = await pdfDoc.embedPng(finalDataUrl);
         } else {
-          embeddedImage = await pdfDoc.embedJpg(ann.imageDataUrl);
+          embeddedImage = await pdfDoc.embedJpg(finalDataUrl);
         }
         page.drawImage(embeddedImage, {
           x: ann.x,
           y: pdfY,
           width: ann.width,
           height: ann.height,
+          opacity: ann.opacity ?? 1,
+          rotate: degrees(ann.rotation || 0),
         });
       } catch (err) {
         console.warn('Failed to embed image annotation:', err);

@@ -1266,6 +1266,20 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           <div
                             onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'move', ann, p)}
                             className="w-full h-full relative cursor-grab active:cursor-grabbing"
+                            style={{
+                              opacity: ann.opacity ?? 1,
+                              transform: `rotate(${ann.rotation || 0}deg) scaleX(${ann.flipX ? -1 : 1}) scaleY(${ann.flipY ? -1 : 1})`,
+                              filter:
+                                ann.filter === 'grayscale'
+                                  ? 'grayscale(100%)'
+                                  : ann.filter === 'sepia'
+                                  ? 'sepia(100%)'
+                                  : ann.filter === 'contrast'
+                                  ? 'contrast(160%)'
+                                  : ann.filter === 'invert'
+                                  ? 'invert(100%)'
+                                  : 'none',
+                            }}
                           >
                             <img
                               src={ann.imageDataUrl}

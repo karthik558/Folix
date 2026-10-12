@@ -26,6 +26,7 @@ import {
   Trash2,
   Check,
   Eye,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { useWorkspaceStore, WorkspaceTab, WorkspaceDocType } from '@/store/workspaceStore';
 import { useOfficeStore } from '@/store/officeStore';
@@ -192,6 +193,7 @@ export function WorkspaceTabBar() {
       '/batch': { type: 'batch', title: 'Batch Processing' },
       '/compare': { type: 'compare', title: 'PDF Compare' },
       '/forms': { type: 'forms', title: 'AcroForms Builder' },
+      '/image': { type: 'image', title: 'Image Studio' },
       '/settings': { type: 'settings', title: 'Settings' },
     };
 
@@ -228,10 +230,20 @@ export function WorkspaceTabBar() {
       tabTitle = officeState.forms.fileName;
     } else if (tabType === 'pdf' && pdfState.fileName) {
       tabTitle = pdfState.fileName;
+    } else if (tabType === 'image') {
+      if (typeof window !== 'undefined') {
+        const toolParam = new URLSearchParams(window.location.search).get('tool');
+        if (toolParam === 'compress') tabTitle = 'Compress Image';
+        else if (toolParam === 'resize') tabTitle = 'Resize Image';
+        else if (toolParam === 'crop') tabTitle = 'Crop Image';
+        else if (toolParam === 'convert') tabTitle = 'Convert Image';
+        else if (toolParam === 'rotate') tabTitle = 'Rotate Image';
+        else if (toolParam === 'watermark') tabTitle = 'Watermark Image';
+      }
     }
 
     const currentTabs = useWorkspaceStore.getState().tabs;
-    const existing = currentTabs.find((t) => t.path === pathname || t.type === tabType);
+    const existing = currentTabs.find((t) => t.path === pathname || (t.type === tabType && tabType !== 'tool'));
 
     openTab({
       id: existing ? existing.id : `tab_${tabType}_${pathname.replace(/[^a-zA-Z0-9]/g, '_')}`,
@@ -270,6 +282,8 @@ export function WorkspaceTabBar() {
         return <GitCompare className="w-3.5 h-3.5 text-rose-500" />;
       case 'forms':
         return <CheckSquare className="w-3.5 h-3.5 text-teal-500" />;
+      case 'image':
+        return <ImageIcon className="w-3.5 h-3.5 text-purple-500" />;
       case 'tools':
         return <LayoutGrid className="w-3.5 h-3.5 text-primary" />;
       case 'settings':
@@ -586,6 +600,13 @@ export function WorkspaceTabBar() {
                 >
                   <CheckSquare className="w-4 h-4 text-teal-500" />
                   <span>AcroForms Builder</span>
+                </button>
+                <button
+                  onClick={() => handleNewDoc('image', '/image', 'Image Studio')}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                >
+                  <ImageIcon className="w-4 h-4 text-purple-500" />
+                  <span>Image Studio</span>
                 </button>
               </div>
             )}

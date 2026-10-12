@@ -314,6 +314,13 @@ export default function HomePage() {
       letter: 'X',
       bgColor: 'bg-[#16A34A]',
     },
+    {
+      title: 'Image Studio',
+      description: 'Compress, resize, crop, and convert pictures.',
+      href: '/image',
+      letter: 'I',
+      bgColor: 'bg-[#9333EA]',
+    },
   ];
 
   const filteredFiles = isMounted
@@ -452,11 +459,11 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* 3. Office Applications Section */}
+      {/* 3. Office & Creative Studio Applications */}
       <div className="space-y-3">
-        <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Office Applications</h2>
+        <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Office & Creative Studios</h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {officeApps.map((app) => (
             <Link
               key={app.title}

@@ -4,6 +4,7 @@ import './globals.css';
 import { AppShell } from '@/components/layout/AppShell';
 import { Preloader } from '@/components/common/Preloader';
 import { PwaRegistrar } from '@/components/common/PwaRegistrar';
+import { ThemeInitializer } from '@/components/common/ThemeInitializer';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -81,14 +82,8 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('folix_theme');var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(!t&&d)){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})();`,
-          }}
-        />
-      </head>
       <body className="min-h-full bg-background text-foreground">
+        <ThemeInitializer />
         <Preloader />
         <PwaRegistrar />
         <AppShell>{children}</AppShell>

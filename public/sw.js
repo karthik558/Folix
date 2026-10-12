@@ -1,9 +1,10 @@
-const CACHE_NAME = 'folix-v1.2.0';
+const CACHE_NAME = 'folix-v1.3.0';
 
 const PRECACHE_ASSETS = [
   '/',
   '/tools',
   '/editor',
+  '/image',
   '/word',
   '/excel',
   '/powerpoint',

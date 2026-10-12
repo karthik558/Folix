@@ -27,6 +27,7 @@ import {
   FolderArchive,
   GitCompare,
   CheckSquare,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -37,35 +38,15 @@ interface AppSidebarProps {
 
 export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps) {
   const pathname = usePathname();
-  const [mounted, setMounted] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     try {
       const savedCollapsed = localStorage.getItem('folix_sidebar_collapsed');
       if (savedCollapsed === 'true' && !isMobile) {
         setIsCollapsed(true);
       }
     } catch (e) {}
-
-    const syncTheme = () => {
-      setIsDarkMode(document.documentElement.classList.contains('dark'));
-    };
-    syncTheme();
-
-    window.addEventListener('folix-theme-change', syncTheme);
-    const observer = new MutationObserver(syncTheme);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-
-    return () => {
-      window.removeEventListener('folix-theme-change', syncTheme);
-      observer.disconnect();
-    };
   }, [isMobile]);
 
   const toggleCollapse = () => {
@@ -108,6 +89,7 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
   ];
 
   const officeApps = [
+    { name: 'Image Studio', href: '/image', icon: ImageIcon, badge: 'IMG' },
     { name: 'Word / Docs', href: '/word', icon: FileText, badge: 'DOCX' },
     { name: 'PowerPoint / Slides', href: '/powerpoint', icon: Presentation, badge: 'PPTX' },
     { name: 'Excel / Sheets', href: '/excel', icon: Table, badge: 'XLSX' },
@@ -136,25 +118,22 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
               onClick={handleLinkClick}
               className="flex items-center group transition-opacity hover:opacity-90 pl-1"
             >
-              {mounted ? (
-                <Image
-                  src={isDarkMode ? '/folix-logo-dark.png' : '/folix-logo-light.png'}
-                  alt="Folix"
-                  width={105}
-                  height={32}
-                  className="h-7 w-auto object-contain"
-                  priority
-                />
-              ) : (
-                <Image
-                  src="/folix-logo-light.png"
-                  alt="Folix"
-                  width={105}
-                  height={32}
-                  className="folix-logo-light h-7 w-auto object-contain"
-                  priority
-                />
-              )}
+              <Image
+                src="/folix-logo-light.png"
+                alt="Folix"
+                width={105}
+                height={32}
+                className="folix-logo-light h-7 w-auto object-contain"
+                priority
+              />
+              <Image
+                src="/folix-logo-dark.png"
+                alt="Folix"
+                width={105}
+                height={32}
+                className="folix-logo-dark h-7 w-auto object-contain"
+                priority
+              />
             </Link>
 
             <button
@@ -168,35 +147,22 @@ export function AppSidebar({ isMobile = false, onCloseMobile }: AppSidebarProps)
         ) : !effectiveCollapsed ? (
           <>
             <Link href="/" className="flex items-center group transition-opacity hover:opacity-90 pl-1">
-              {mounted ? (
-                <Image
-                  src={isDarkMode ? '/folix-logo-dark.png' : '/folix-logo-light.png'}
-                  alt="Folix"
-                  width={105}
-                  height={32}
-                  className="h-7 w-auto object-contain"
-                  priority
-                />
-              ) : (
-                <>
-                  <Image
-                    src="/folix-logo-light.png"
-                    alt="Folix"
-                    width={105}
-                    height={32}
-                    className="folix-logo-light h-7 w-auto object-contain"
-                    priority
-                  />
-                  <Image
-                    src="/folix-logo-dark.png"
-                    alt="Folix"
-                    width={105}
-                    height={32}
-                    className="folix-logo-dark h-7 w-auto object-contain"
-                    priority
-                  />
-                </>
-              )}
+              <Image
+                src="/folix-logo-light.png"
+                alt="Folix"
+                width={105}
+                height={32}
+                className="folix-logo-light h-7 w-auto object-contain"
+                priority
+              />
+              <Image
+                src="/folix-logo-dark.png"
+                alt="Folix"
+                width={105}
+                height={32}
+                className="folix-logo-dark h-7 w-auto object-contain"
+                priority
+              />
             </Link>
 
             {/* Hide sidebar text / Collapse button */}

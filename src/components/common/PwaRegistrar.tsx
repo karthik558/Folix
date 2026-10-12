@@ -19,16 +19,39 @@ export function PwaRegistrar() {
   useEffect(() => {
     // 1. Service Worker Registration
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker
-          .register('/sw.js')
-          .then((registration) => {
-            console.log('Folix ServiceWorker registered with scope:', registration.scope);
-          })
-          .catch((error) => {
-            console.warn('Folix ServiceWorker registration failed:', error);
+      const isLocalDev =
+        process.env.NODE_ENV !== 'production' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        window.location.hostname === '[::1]';
+
+      if (isLocalDev) {
+        // Automatically unregister service workers and clear cache in development
+        // to prevent stale HTML hydration mismatches.
+        navigator.serviceWorker.getRegistrations().then((registrations) => {
+          for (const reg of registrations) {
+            reg.unregister();
+          }
+        });
+        if ('caches' in window) {
+          caches.keys().then((keys) => {
+            for (const key of keys) {
+              caches.delete(key);
+            }
           });
-      });
+        }
+      } else {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker
+            .register('/sw.js')
+            .then((registration) => {
+              console.log('Folix ServiceWorker registered with scope:', registration.scope);
+            })
+            .catch((error) => {
+              console.warn('Folix ServiceWorker registration failed:', error);
+            });
+        });
+      }
     }
 
     // 2. Install Prompt Listener

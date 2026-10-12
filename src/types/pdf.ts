@@ -56,6 +56,9 @@ export interface Annotation {
   points?: Point[];
   imageDataUrl?: string;
   rotation?: number;
+  flipX?: boolean;
+  flipY?: boolean;
+  filter?: 'none' | 'grayscale' | 'sepia' | 'contrast' | 'invert';
   backgroundColor?: string;
   fontWeight?: string;
   fontStyle?: string;
@@ -151,6 +154,7 @@ export type ToolCategory =
   | 'forms'
   | 'ocr'
   | 'process'
+  | 'image'
   | 'advanced';
 
 export interface ToolDefinition {
