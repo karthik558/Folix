@@ -33,6 +33,11 @@ interface WorkspaceState {
   // Actions
   openTab: (tab: Omit<WorkspaceTab, 'lastOpened'>) => void;
   closeTab: (id: string) => void;
+  closeAllTabs: () => void;
+  closeOtherTabs: (id: string) => void;
+  closeTabsToTheRight: (id: string) => void;
+  duplicateTab: (id: string) => void;
+  renameTab: (id: string, newTitle: string) => void;
   setActiveTab: (id: string) => void;
   updateTab: (id: string, updates: Partial<WorkspaceTab>) => void;
   updateActiveTabTitle: (title: string, isModified?: boolean) => void;
@@ -107,6 +112,57 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       tabs: newTabs,
       activeTabId: nextActiveId,
     });
+  },
+
+  closeAllTabs: () => {
+    set({ tabs: [], activeTabId: '' });
+  },
+
+  closeOtherTabs: (id) => {
+    const { tabs } = get();
+    const target = tabs.find((t) => t.id === id);
+    if (!target) return;
+    set({
+      tabs: [target],
+      activeTabId: target.id,
+    });
+  },
+
+  closeTabsToTheRight: (id) => {
+    const { tabs, activeTabId } = get();
+    const targetIndex = tabs.findIndex((t) => t.id === id);
+    if (targetIndex === -1) return;
+    const remainingTabs = tabs.slice(0, targetIndex + 1);
+    const stillHasActive = remainingTabs.some((t) => t.id === activeTabId);
+    set({
+      tabs: remainingTabs,
+      activeTabId: stillHasActive ? activeTabId : id,
+    });
+  },
+
+  duplicateTab: (id) => {
+    const { tabs } = get();
+    const tab = tabs.find((t) => t.id === id);
+    if (!tab) return;
+    const newTab: WorkspaceTab = {
+      ...tab,
+      id: `${tab.type}_copy_${Date.now()}`,
+      title: tab.title.includes('(Copy)') ? tab.title : `${tab.title} (Copy)`,
+      lastOpened: Date.now(),
+    };
+    set({
+      tabs: [...tabs, newTab],
+      activeTabId: newTab.id,
+    });
+  },
+
+  renameTab: (id, newTitle) => {
+    if (!newTitle.trim()) return;
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === id ? { ...t, title: newTitle.trim(), isModified: true } : t
+      ),
+    }));
   },
 
   setActiveTab: (id) => {
