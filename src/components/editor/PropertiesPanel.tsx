@@ -434,7 +434,7 @@ export function PropertiesPanel({
             onClick={handleToggleBg}
             className="flex items-center gap-2 cursor-pointer group"
           >
-            <div className="w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center relative overflow-hidden shadow-2xs">
+            <div className="w-8 h-8 rounded-md border border-border bg-card flex items-center justify-center relative overflow-hidden shadow-2xs">
               {isBgTransparent ? (
                 <div className="w-full h-0.5 bg-red-400 rotate-45 transform" />
               ) : (

@@ -314,7 +314,7 @@ export default function HomePage() {
       />
 
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
+      <div className="relative overflow-hidden rounded-xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
         {/* Ambient Warm Glow Backdrop */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
 
@@ -357,7 +357,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <FileText className="w-4 h-4" />
                 <span>Open Document</span>
@@ -366,7 +366,7 @@ export default function HomePage() {
 
               <button
                 onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-xl bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
+                className="px-4 py-2.5 rounded-lg bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
               >
                 <Plus className="w-4 h-4 text-muted-foreground" />
                 <span>Create PDF</span>
@@ -396,11 +396,11 @@ export default function HomePage() {
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="p-3.5 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-29.5 group cursor-pointer"
+                className="p-3.5 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-29.5 group cursor-pointer"
               >
                 <div className="flex items-center justify-between w-full">
                   <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center border transition-transform group-hover:scale-105 ${tool.iconColor}`}
+                    className={`w-8 h-8 rounded-md flex items-center justify-center border transition-transform group-hover:scale-105 ${tool.iconColor}`}
                   >
                     <Icon className="w-4 h-4 stroke-2" />
                   </div>
@@ -430,11 +430,11 @@ export default function HomePage() {
             <Link
               key={app.title}
               href={app.href}
-              className="p-3.5 sm:p-4 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex items-center justify-between gap-3 group cursor-pointer"
+              className="p-3.5 sm:p-4 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex items-center justify-between gap-3 group cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className={`w-9 h-9 rounded-lg ${app.bgColor} text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs`}
+                  className={`w-9 h-9 rounded-md ${app.bgColor} text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs`}
                 >
                   {app.letter}
                 </div>
@@ -486,7 +486,7 @@ export default function HomePage() {
 
         {/* List View Table */}
         {viewMode === 'list' ? (
-          <div className="rounded-xl border border-border bg-card overflow-hidden shadow-2xs">
+          <div className="rounded-lg border border-border bg-card overflow-hidden shadow-2xs">
             {filteredFiles.length === 0 ? (
               <div className="p-10 text-center text-xs text-muted-foreground space-y-2">
                 <FileText className="w-8 h-8 mx-auto text-muted-foreground/40 stroke-[1.5]" />
@@ -544,22 +544,22 @@ export default function HomePage() {
                           <td className="py-3 px-4 min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
                               {fileType === 'PDF' && (
-                                <div className="w-6 h-6 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0">
                                   <FileText className="w-3.5 h-3.5 stroke-2" />
                                 </div>
                               )}
                               {fileType === 'Word' && (
-                                <div className="w-6 h-6 rounded bg-[#2563EB] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-[#2563EB] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                                   W
                                 </div>
                               )}
                               {fileType === 'Excel' && (
-                                <div className="w-6 h-6 rounded bg-[#16A34A] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-[#16A34A] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                                   X
                                 </div>
                               )}
                               {fileType === 'PowerPoint' && (
-                                <div className="w-6 h-6 rounded bg-[#EA580C] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-[#EA580C] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
                                   P
                                 </div>
                               )}
@@ -623,26 +623,26 @@ export default function HomePage() {
                 <div
                   key={item.id}
                   onClick={() => handleOpenFile(item)}
-                  className="p-3.5 rounded-xl border border-border bg-card hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between group cursor-pointer"
+                  className="p-3.5 rounded-lg border border-border bg-card hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between group cursor-pointer"
                 >
                   <div className="flex items-center justify-between mb-3">
                     {fileType === 'PDF' && (
-                      <div className="w-7 h-7 rounded bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
+                      <div className="w-7 h-7 rounded-md bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
                         <FileText className="w-4 h-4 stroke-2" />
                       </div>
                     )}
                     {fileType === 'Word' && (
-                      <div className="w-7 h-7 rounded bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center">
                         W
                       </div>
                     )}
                     {fileType === 'Excel' && (
-                      <div className="w-7 h-7 rounded bg-[#16A34A] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-[#16A34A] text-white font-bold text-xs flex items-center justify-center">
                         X
                       </div>
                     )}
                     {fileType === 'PowerPoint' && (
-                      <div className="w-7 h-7 rounded bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center">
                         P
                       </div>
                     )}

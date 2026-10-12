@@ -21,7 +21,7 @@ export function MobileNav() {
     <div className="md:hidden fixed bottom-3 left-3 right-3 z-40 max-w-md mx-auto pointer-events-none">
       <nav
         aria-label="Mobile Navigation"
-        className="pointer-events-auto w-full h-14 bg-card/90 dark:bg-card/85 backdrop-blur-xl border border-border/80 rounded-2xl shadow-xl flex items-center justify-around px-2 transition-all"
+        className="pointer-events-auto w-full h-14 bg-card/90 dark:bg-card/85 backdrop-blur-xl border border-border/80 rounded-xl shadow-xl flex items-center justify-around px-2 transition-all"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -37,7 +37,7 @@ export function MobileNav() {
               aria-label={item.name}
               title={item.name}
               className={cn(
-                'relative flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-200 active:scale-90',
+                'relative flex items-center justify-center w-11 h-11 rounded-lg transition-all duration-200 active:scale-90',
                 isActive
                   ? 'bg-primary/12 text-primary shadow-2xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'

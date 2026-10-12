@@ -254,7 +254,7 @@ export default function BatchPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
         <button
           onClick={() => setOperation('compress')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'compress'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -267,7 +267,7 @@ export default function BatchPage() {
 
         <button
           onClick={() => setOperation('watermark')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'watermark'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -280,7 +280,7 @@ export default function BatchPage() {
 
         <button
           onClick={() => setOperation('rotate')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'rotate'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -293,7 +293,7 @@ export default function BatchPage() {
 
         <button
           onClick={() => setOperation('protect')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'protect'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -306,7 +306,7 @@ export default function BatchPage() {
 
         <button
           onClick={() => setOperation('sanitize')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'sanitize'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -319,7 +319,7 @@ export default function BatchPage() {
 
         <button
           onClick={() => setOperation('extract-text')}
-          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
             operation === 'extract-text'
               ? 'border-primary bg-primary/10 shadow-xs'
               : 'border-border bg-card hover:bg-secondary/40'
@@ -333,7 +333,7 @@ export default function BatchPage() {
 
       {/* Operation Options Toolbar */}
       {operation === 'watermark' && (
-        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+        <div className="p-3.5 rounded-lg bg-card border border-border flex items-center gap-3">
           <label className="text-xs font-medium text-foreground">Watermark Stamp Text:</label>
           <input
             type="text"
@@ -345,7 +345,7 @@ export default function BatchPage() {
       )}
 
       {operation === 'rotate' && (
-        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+        <div className="p-3.5 rounded-lg bg-card border border-border flex items-center gap-3">
           <label className="text-xs font-medium text-foreground">Rotation Degree:</label>
           <select
             value={rotationAngle}
@@ -360,7 +360,7 @@ export default function BatchPage() {
       )}
 
       {operation === 'protect' && (
-        <div className="p-3.5 rounded-xl bg-card border border-border flex items-center gap-3">
+        <div className="p-3.5 rounded-lg bg-card border border-border flex items-center gap-3">
           <label className="text-xs font-medium text-foreground">Encryption Password:</label>
           <input
             type="password"
@@ -384,7 +384,7 @@ export default function BatchPage() {
       {items.length > 0 && (
         <div className="space-y-4">
           {/* Queue Statistics Bar */}
-          <div className="p-4 rounded-xl border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="p-4 rounded-lg border border-border bg-card shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-6">
               <div>
                 <span className="text-[11px] text-muted-foreground block">Queued Files</span>
@@ -428,7 +428,7 @@ export default function BatchPage() {
               <button
                 onClick={handleStartBatch}
                 disabled={isProcessing}
-                className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                className="px-4 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5" />
                 <span>{isProcessing ? 'Processing Queue...' : 'Run Batch Operation'}</span>
@@ -441,10 +441,10 @@ export default function BatchPage() {
             {items.map((it) => (
               <div
                 key={it.id}
-                className="p-3 rounded-xl border border-border bg-card flex items-center justify-between gap-4 shadow-2xs"
+                className="p-3 rounded-lg border border-border bg-card flex items-center justify-between gap-4 shadow-2xs"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-md bg-secondary flex items-center justify-center shrink-0">
                     <FileText className="w-4 h-4 text-primary" />
                   </div>
                   <div className="min-w-0 flex-1">

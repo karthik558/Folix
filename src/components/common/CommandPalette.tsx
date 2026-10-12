@@ -535,7 +535,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       />
 
       <div
-        className="relative w-full max-w-xl bg-card border border-border/80 rounded-2xl shadow-2xl overflow-hidden text-card-foreground flex flex-col max-h-[75vh] ring-1 ring-black/5 dark:ring-white/10 transition-all"
+        className="relative w-full max-w-xl bg-card border border-border/80 rounded-xl shadow-2xl overflow-hidden text-card-foreground flex flex-col max-h-[75vh] ring-1 ring-black/5 dark:ring-white/10 transition-all"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -588,7 +588,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="space-y-2 p-3 rounded-xl bg-secondary/30 border border-border/50">
+              <div className="space-y-2 p-3 rounded-lg bg-secondary/30 border border-border/50">
                 <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                   Global
                 </div>
@@ -614,7 +614,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
                 </div>
               </div>
 
-              <div className="space-y-2 p-3 rounded-xl bg-secondary/30 border border-border/50">
+              <div className="space-y-2 p-3 rounded-lg bg-secondary/30 border border-border/50">
                 <div className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                   Editor Tools
                 </div>

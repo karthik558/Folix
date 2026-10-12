@@ -627,7 +627,7 @@ export default function ExcelSpreadsheetPage() {
       {/* Interactive Chart Modal */}
       {isChartModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
+          <div className="w-full max-w-xl bg-card border border-border rounded-xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-primary" />
@@ -678,7 +678,7 @@ export default function ExcelSpreadsheetPage() {
                     <button
                       key={item.type}
                       onClick={() => setChartConfig({ ...chartConfig, type: item.type as ChartType })}
-                      className={`flex flex-col items-center justify-center p-2.5 rounded-xl border text-xs font-medium cursor-pointer transition-all ${
+                      className={`flex flex-col items-center justify-center p-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-all ${
                         chartConfig.type === item.type
                           ? 'border-primary bg-primary/10 text-primary shadow-xs'
                           : 'border-border bg-card text-muted-foreground hover:bg-secondary'
@@ -692,7 +692,7 @@ export default function ExcelSpreadsheetPage() {
               </div>
 
               {/* Live SVG Preview */}
-              <div className="rounded-xl border border-border bg-background p-4 flex flex-col items-center justify-center min-h-55">
+              <div className="rounded-lg border border-border bg-background p-4 flex flex-col items-center justify-center min-h-55">
                 <div
                   className="w-full h-56 flex items-center justify-center"
                   dangerouslySetInnerHTML={{

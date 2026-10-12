@@ -619,7 +619,7 @@ export default function PowerPointStudioPage() {
                 ? { backgroundColor: activeSlide.backgroundColor }
                 : undefined
             }
-            className={`w-full max-w-4xl aspect-video rounded-xl border border-border shadow-2xl overflow-hidden flex flex-col transition-all relative ${
+            className={`w-full max-w-4xl aspect-video rounded-lg border border-border shadow-2xl overflow-hidden flex flex-col transition-all relative ${
               !activeSlide.backgroundColor
                 ? activeSlide.theme === 'vermilion'
                   ? 'bg-primary text-white'
@@ -666,7 +666,7 @@ export default function PowerPointStudioPage() {
                   {activeSlide.media.map((item) => (
                     <div
                       key={item.id}
-                      className="relative group/media rounded-xl overflow-hidden border border-current/20 bg-black/20 shadow-md p-2 flex flex-col items-center justify-center"
+                      className="relative group/media rounded-lg overflow-hidden border border-current/20 bg-black/20 shadow-md p-2 flex flex-col items-center justify-center"
                     >
                       {item.type === 'video' ? (
                         <div className="w-full flex flex-col">
@@ -816,7 +816,7 @@ export default function PowerPointStudioPage() {
                   ? { backgroundColor: activeSlide.backgroundColor }
                   : undefined
               }
-              className={`w-full h-full rounded-2xl p-8 sm:p-12 flex flex-col justify-between shadow-2xl overflow-y-auto ${
+              className={`w-full h-full rounded-xl p-8 sm:p-12 flex flex-col justify-between shadow-2xl overflow-y-auto ${
                 !activeSlide.backgroundColor
                   ? activeSlide.theme === 'vermilion'
                     ? 'bg-primary text-white'
@@ -848,14 +848,14 @@ export default function PowerPointStudioPage() {
                         <video
                           src={item.dataUrl}
                           controls
-                          className="w-full max-h-64 sm:max-h-80 rounded-xl bg-black"
+                          className="w-full max-h-64 sm:max-h-80 rounded-lg bg-black"
                         />
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={item.dataUrl}
                           alt={item.name || 'Slide image'}
-                          className="max-h-64 sm:max-h-80 rounded-xl object-contain shadow-lg"
+                          className="max-h-64 sm:max-h-80 rounded-lg object-contain shadow-lg"
                         />
                       )}
                     </div>
@@ -873,7 +873,7 @@ export default function PowerPointStudioPage() {
                         backgroundColor: s.fillColor || 'rgba(255,255,255,0.1)',
                         color: s.textColor || 'inherit',
                       }}
-                      className="p-3.5 rounded-xl border border-current/20 shadow-md"
+                      className="p-3.5 rounded-lg border border-current/20 shadow-md"
                     >
                       {s.title && <div className="font-bold text-sm mb-1">{s.title}</div>}
                       {s.text && <div className="text-xs opacity-90">{s.text}</div>}

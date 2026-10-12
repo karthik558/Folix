@@ -92,7 +92,7 @@ export function PwaRegistrar() {
     <>
       {/* Offline Toast */}
       {showOfflineNotice && (
-        <div className="fixed bottom-20 right-4 z-50 flex items-center gap-3 px-4 py-2.5 bg-card/95 backdrop-blur-md border border-amber-500/40 text-amber-500 rounded-xl shadow-xl animate-in slide-in-from-bottom duration-300">
+        <div className="fixed bottom-20 right-4 z-50 flex items-center gap-3 px-4 py-2.5 bg-card/95 backdrop-blur-md border border-amber-500/40 text-amber-500 rounded-lg shadow-xl animate-in slide-in-from-bottom duration-300">
           <WifiOff className="w-4 h-4 shrink-0 text-amber-500" />
           <div className="text-xs">
             <span className="font-semibold text-foreground">Offline Mode Active</span>
@@ -109,9 +109,9 @@ export function PwaRegistrar() {
 
       {/* Sleek Bottom-Right Desktop PWA Install Notification */}
       {isInstallable && !isDismissed && (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm flex items-center justify-between gap-3 p-3.5 rounded-xl bg-card border border-primary/30 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-300">
+        <div className="fixed bottom-4 right-4 z-50 max-w-sm flex items-center justify-between gap-3 p-3.5 rounded-lg bg-card border border-primary/30 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-300">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
               <Download className="w-4 h-4 text-primary" />
             </div>
             <div>

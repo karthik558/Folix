@@ -725,7 +725,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       className="flex-1 overflow-auto canvas-workspace p-3 sm:p-6 flex flex-col items-center justify-start relative min-h-full"
     >
       {/* Permanent OCR & Text Detection Action Bar */}
-      <div className="mb-4 w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-xl border border-border shadow-xs text-xs sticky top-0 z-30">
+      <div className="mb-4 w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-lg border border-border shadow-xs text-xs sticky top-0 z-30">
         <div className="flex items-center gap-2 text-foreground font-semibold">
           <ScanText className="w-4 h-4 text-primary shrink-0" />
           <span>

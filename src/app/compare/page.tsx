@@ -262,7 +262,7 @@ export default function ComparePage() {
       {result && curPageDiff && (
         <div className="space-y-4">
           {/* Top Metric Bar */}
-          <div className="p-4 rounded-xl border border-border bg-card shadow-xs grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 items-center">
+          <div className="p-4 rounded-lg border border-border bg-card shadow-xs grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 items-center">
             <div>
               <div className="text-[11px] font-medium text-muted-foreground">Match Similarity</div>
               <div className="text-xl font-bold text-foreground flex items-center gap-1.5">
@@ -359,7 +359,7 @@ export default function ComparePage() {
                 >
                   <span>Page {p.pageNumber}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                    className={`text-[10px] px-1.5 py-0.2 rounded-md ${
                       p.status === 'identical'
                         ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
                         : p.status === 'modified'
@@ -378,7 +378,7 @@ export default function ComparePage() {
           {viewMode === 'side-by-side' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Document A Pane */}
-              <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="flex flex-col rounded-lg border border-border bg-card shadow-xs overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-border bg-secondary/30 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground truncate max-w-60">
                     {result.fileNameA}
@@ -412,7 +412,7 @@ export default function ComparePage() {
               </div>
 
               {/* Document B Pane */}
-              <div className="flex flex-col rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+              <div className="flex flex-col rounded-lg border border-border bg-card shadow-xs overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-border bg-secondary/30 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground truncate max-w-60">
                     {result.fileNameB}
@@ -447,7 +447,7 @@ export default function ComparePage() {
             </div>
           ) : (
             /* Unified Diff View */
-            <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
+            <div className="rounded-lg border border-border bg-card shadow-xs overflow-hidden">
               <div className="px-4 py-2.5 border-b border-border bg-secondary/30 flex items-center justify-between">
                 <span className="text-xs font-semibold text-foreground">
                   Unified Comparison Stream — Page {activePage}

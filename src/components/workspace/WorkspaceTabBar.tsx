@@ -427,34 +427,34 @@ export function WorkspaceTabBar() {
             </button>
 
             {isAddMenuOpen && (
-              <div className="absolute top-8 left-0 z-50 w-56 p-1.5 bg-card border border-border rounded-xl shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
+              <div className="absolute top-8 left-0 z-50 w-56 p-1.5 bg-card border border-border rounded-lg shadow-xl space-y-0.5 animate-in fade-in zoom-in-95 duration-150 max-h-96 overflow-y-auto">
                 <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
                   Document Suites
                 </div>
                 <button
                   onClick={() => handleNewDoc('word', '/word', 'Word Document')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <FileText className="w-4 h-4 text-blue-500" />
                   <span>Word Document (.docx)</span>
                 </button>
                 <button
                   onClick={() => handleNewDoc('excel', '/excel', 'Spreadsheet')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <Table className="w-4 h-4 text-emerald-500" />
                   <span>Excel Spreadsheet (.xlsx)</span>
                 </button>
                 <button
                   onClick={() => handleNewDoc('powerpoint', '/powerpoint', 'Presentation')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <Presentation className="w-4 h-4 text-amber-500" />
                   <span>PowerPoint Slides (.pptx)</span>
                 </button>
                 <button
                   onClick={() => handleNewDoc('pdf', '/editor', 'PDF Editor')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <PenLine className="w-4 h-4 text-violet-500" />
                   <span>PDF Document Studio</span>
@@ -466,14 +466,14 @@ export function WorkspaceTabBar() {
                 </div>
                 <button
                   onClick={() => handleNewDoc('convert', '/convert', 'Convert PDF')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <RefreshCw className="w-4 h-4 text-cyan-500" />
                   <span>Convert PDF</span>
                 </button>
                 <button
                   onClick={() => handleNewDoc('organize', '/organize', 'Organize Pages')}
-                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-xs hover:bg-secondary transition-colors cursor-pointer text-foreground"
                 >
                   <Layers className="w-4 h-4 text-indigo-500" />
                   <span>Organize Pages</span>
@@ -524,7 +524,7 @@ export function WorkspaceTabBar() {
         <div
           ref={contextMenuRef}
           style={{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }}
-          className="fixed z-50 w-52 p-1.5 bg-card/95 backdrop-blur-md border border-border rounded-xl shadow-2xl text-xs space-y-0.5 animate-in fade-in zoom-in-95 duration-100 select-none text-foreground"
+          className="fixed z-50 w-52 p-1.5 bg-card/95 backdrop-blur-md border border-border rounded-lg shadow-2xl text-xs space-y-0.5 animate-in fade-in zoom-in-95 duration-100 select-none text-foreground"
         >
           {contextTab ? (
             <>
@@ -537,7 +537,7 @@ export function WorkspaceTabBar() {
               {/* Close Tab */}
               <button
                 onClick={(e) => handleCloseTab(e, contextTab.id)}
-                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-2">
                   <X className="w-3.5 h-3.5 text-muted-foreground" />
@@ -550,7 +550,7 @@ export function WorkspaceTabBar() {
               {tabs.length > 1 && (
                 <button
                   onClick={() => handleCloseOtherTabs(contextTab.id)}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
                 >
                   <MinusCircle className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Close Other Tabs</span>
@@ -561,7 +561,7 @@ export function WorkspaceTabBar() {
               {hasTabsToRight && (
                 <button
                   onClick={() => handleCloseTabsToRight(contextTab.id)}
-                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
                 >
                   <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Close Tabs to the Right</span>
@@ -571,7 +571,7 @@ export function WorkspaceTabBar() {
               {/* Close All Tabs (Requested by user) */}
               <button
                 onClick={handleCloseAllTabs}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-destructive/10 text-destructive text-left cursor-pointer transition-colors font-medium"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-destructive/10 text-destructive text-left cursor-pointer transition-colors font-medium"
               >
                 <Trash2 className="w-3.5 h-3.5 text-destructive" />
                 <span>Close All Tabs</span>
@@ -582,7 +582,7 @@ export function WorkspaceTabBar() {
               {/* Duplicate Tab */}
               <button
                 onClick={() => handleDuplicateTab(contextTab.id)}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Duplicate Tab</span>
@@ -591,7 +591,7 @@ export function WorkspaceTabBar() {
               {/* Rename Tab */}
               <button
                 onClick={() => handleStartRename(contextTab)}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Rename Tab</span>
@@ -600,7 +600,7 @@ export function WorkspaceTabBar() {
               {/* Copy Direct Link */}
               <button
                 onClick={() => handleCopyTabLink(contextTab)}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <LinkIcon className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Copy Tab Link</span>
@@ -614,7 +614,7 @@ export function WorkspaceTabBar() {
                   setContextMenu({ isOpen: false, x: 0, y: 0 });
                   setIsAddMenuOpen(true);
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>New Document Tab</span>
@@ -622,7 +622,7 @@ export function WorkspaceTabBar() {
 
               <button
                 onClick={handleCloseAllTabs}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-destructive/10 text-destructive text-left cursor-pointer transition-colors font-medium"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-destructive/10 text-destructive text-left cursor-pointer transition-colors font-medium"
               >
                 <Trash2 className="w-3.5 h-3.5 text-destructive" />
                 <span>Close All Tabs</span>
@@ -635,7 +635,7 @@ export function WorkspaceTabBar() {
                   setContextMenu({ isOpen: false, x: 0, y: 0 });
                   router.push('/tools');
                 }}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg hover:bg-secondary text-left cursor-pointer transition-colors"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md hover:bg-secondary text-left cursor-pointer transition-colors"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Browse All Tools</span>

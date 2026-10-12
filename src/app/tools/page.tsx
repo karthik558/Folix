@@ -341,7 +341,7 @@ export default function AllToolsPage() {
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 sm:space-y-7 text-foreground">
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
+      <div className="relative overflow-hidden rounded-xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
         {/* Ambient Glow Backdrop */}
         <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
 
@@ -414,12 +414,12 @@ export default function AllToolsPage() {
                     <Link
                       key={tool.id}
                       href={tool.href}
-                      className="p-3.5 sm:p-4 rounded-xl bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex items-center justify-between gap-3 group cursor-pointer"
+                      className="p-3.5 sm:p-4 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex items-center justify-between gap-3 group cursor-pointer"
                     >
                       {/* Left Icon Container & Texts */}
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <div
-                          className={`w-9 h-9 rounded-lg flex items-center justify-center border shrink-0 transition-transform group-hover:scale-105 ${tool.iconColor}`}
+                          className={`w-9 h-9 rounded-md flex items-center justify-center border shrink-0 transition-transform group-hover:scale-105 ${tool.iconColor}`}
                         >
                           <Icon className="w-4 h-4 stroke-2" />
                         </div>

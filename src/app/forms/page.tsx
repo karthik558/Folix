@@ -478,7 +478,7 @@ export default function FormsPage() {
       ) : (
         <div className="flex-1 flex flex-col gap-4">
           {/* Top Document Status & Placement Palette Bar */}
-          <div className="p-3 bg-card border border-border rounded-xl shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="p-3 bg-card border border-border rounded-lg shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-3">
               <span className="font-semibold text-foreground text-sm truncate max-w-64">
                 {fileName}
@@ -547,7 +547,7 @@ export default function FormsPage() {
 
           {/* Active Placement Mode Notice Banner */}
           {placementType && (
-            <div className="p-2.5 bg-primary/10 border border-primary/30 rounded-xl text-xs text-primary flex items-center justify-between animate-in fade-in duration-150">
+            <div className="p-2.5 bg-primary/10 border border-primary/30 rounded-lg text-xs text-primary flex items-center justify-between animate-in fade-in duration-150">
               <div className="flex items-center gap-2 font-medium">
                 <Crosshair className="w-4 h-4 animate-pulse text-primary" />
                 <span>
@@ -570,7 +570,7 @@ export default function FormsPage() {
           {/* Studio Workspace: Visual Canvas Viewport (Left) & Inspector (Right) */}
           <div className="flex-1 flex flex-col lg:flex-row gap-5 items-start">
             {/* LEFT / CENTER: Visual PDF Page Canvas */}
-            <div className="flex-1 w-full bg-secondary/20 border border-border rounded-xl p-4 sm:p-6 flex flex-col items-center shadow-xs overflow-hidden">
+            <div className="flex-1 w-full bg-secondary/20 border border-border rounded-lg p-4 sm:p-6 flex flex-col items-center shadow-xs overflow-hidden">
               {/* Canvas Controls Toolbar */}
               <div className="w-full max-w-2xl flex items-center justify-between pb-3 mb-2 border-b border-border/80 text-xs text-muted-foreground select-none">
                 {/* Page Navigation */}
@@ -721,7 +721,7 @@ export default function FormsPage() {
             </div>
 
             {/* RIGHT SIDEBAR: Field Inspector, Exact Coordinates & Form Actions */}
-            <div className="w-full lg:w-96 bg-card border border-border rounded-xl p-4 sm:p-5 shadow-xs space-y-4 shrink-0">
+            <div className="w-full lg:w-96 bg-card border border-border rounded-lg p-4 sm:p-5 shadow-xs space-y-4 shrink-0">
               {/* Tab Navigation */}
               <div className="flex items-center gap-1 p-1 bg-secondary/50 rounded-lg border border-border text-xs">
                 <button
@@ -752,7 +752,7 @@ export default function FormsPage() {
                 <div className="space-y-4">
                   {/* Selected Field Exact Coordinates & Properties */}
                   {selectedField ? (
-                    <div className="p-3.5 rounded-xl border border-primary/40 bg-primary/5 space-y-3">
+                    <div className="p-3.5 rounded-lg border border-primary/40 bg-primary/5 space-y-3">
                       <div className="flex items-center justify-between text-xs pb-2 border-b border-border/80">
                         <span className="font-semibold text-foreground flex items-center gap-1.5">
                           <Sliders className="w-3.5 h-3.5 text-primary" />
@@ -857,7 +857,7 @@ export default function FormsPage() {
                       )}
                     </div>
                   ) : (
-                    <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground space-y-1">
+                    <div className="p-4 rounded-lg border border-dashed border-border text-center text-xs text-muted-foreground space-y-1">
                       <MousePointer className="w-5 h-5 mx-auto text-primary opacity-60" />
                       <p className="font-medium text-foreground">No field selected</p>
                       <p className="text-[11px]">
@@ -1000,7 +1000,7 @@ export default function FormsPage() {
                     <button
                       onClick={handleSaveFilled}
                       disabled={isProcessing}
-                      className="w-full py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+                      className="w-full py-2 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
                     >
                       <Save className="w-4 h-4" />
                       <span>Save Interactive Form (.pdf)</span>
