@@ -316,25 +316,25 @@ export default function HomePage() {
       {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
       <div className="relative overflow-hidden rounded-2xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
         {/* Ambient Warm Glow Backdrop */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-0" />
+        <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
 
         {/* 3D Glass Artwork with smooth mask feathering */}
         <div className="absolute inset-y-0 right-0 w-full md:w-3/5 lg:w-[54%] h-full pointer-events-none select-none">
           <img
             src="/hero-suite-light.webp"
             alt="Folix Document Studio"
-            className="w-full h-full object-cover object-center md:object-right dark:hidden [mask-image:linear-gradient(to_right,transparent_0%,black_30%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
+            className="w-full h-full object-cover object-center md:object-right dark:hidden mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
           />
           <img
             src="/hero-suite.webp"
             alt="Folix Document Studio"
-            className="w-full h-full object-cover object-center md:object-right hidden dark:block [mask-image:linear-gradient(to_right,transparent_0%,black_30%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
+            className="w-full h-full object-cover object-center md:object-right hidden dark:block mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
           />
         </div>
 
         {/* Seamless Linear Gradient Overlays matching website card color */}
-        <div className="absolute inset-0 bg-gradient-to-r from-card via-card/95 sm:via-card/85 via-40% to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-card/90 via-transparent to-transparent pointer-events-none md:hidden" />
+        <div className="absolute inset-0 bg-linear-to-r from-card via-card/95 sm:via-card/85 via-40% to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-linear-to-t from-card/90 via-transparent to-transparent pointer-events-none md:hidden" />
 
         {/* Banner Content Container */}
         <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
