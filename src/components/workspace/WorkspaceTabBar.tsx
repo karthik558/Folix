@@ -32,6 +32,7 @@ export function WorkspaceTabBar() {
     setActiveTab,
     setSplitMode,
     openSplitWithDoc,
+    swapSplitTabs,
   } = useWorkspaceStore();
 
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
@@ -52,9 +53,12 @@ export function WorkspaceTabBar() {
     const matched = Object.entries(routeTypeMap).find(([route]) => pathname.startsWith(route));
     if (matched) {
       const [path, info] = matched;
+      const currentTabs = useWorkspaceStore.getState().tabs;
+      const currentSplitId = useWorkspaceStore.getState().splitTabId;
+      const existing = currentTabs.find((t) => t.path === pathname || (t.type === info.type && t.id !== currentSplitId));
       openTab({
-        id: `tab_${info.type}`,
-        title: info.title,
+        id: existing ? existing.id : `tab_${info.type}`,
+        title: existing ? existing.title : info.title,
         type: info.type,
         path: pathname,
       });
@@ -83,8 +87,25 @@ export function WorkspaceTabBar() {
   };
 
   const handleTabClick = (tab: WorkspaceTab) => {
+    if (splitMode !== 'none' && tab.id === splitTabId) {
+      // Clicking the secondary right pane tab cleanly swaps it to the primary left pane
+      swapSplitTabs();
+      router.push(tab.path);
+      return;
+    }
     setActiveTab(tab.id);
     router.push(tab.path);
+  };
+
+  const handleCloseTab = (e: React.MouseEvent, tabId: string) => {
+    e.stopPropagation();
+    const isCurrentActive = tabId === activeTabId;
+    const remainingTabs = tabs.filter((t) => t.id !== tabId);
+    closeTab(tabId);
+    if (isCurrentActive && remainingTabs.length > 0) {
+      const nextTab = remainingTabs[0];
+      router.push(nextTab.path);
+    }
   };
 
   const handleNewDoc = (type: WorkspaceDocType, path: string, title: string) => {
@@ -123,7 +144,7 @@ export function WorkspaceTabBar() {
     pathname.startsWith('/compare') ||
     pathname.startsWith('/forms');
 
-  if (tabs.length <= 1 && !isWorkspaceRoute) {
+  if (tabs.length === 0 || (tabs.length <= 1 && !isWorkspaceRoute)) {
     return null;
   }
 
@@ -140,7 +161,7 @@ export function WorkspaceTabBar() {
               key={tab.id}
               onClick={() => handleTabClick(tab)}
               className={cn(
-                'group flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all shrink-0 max-w-45 border',
+                'group flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-all shrink-0 max-w-52 border',
                 isActive
                   ? 'bg-card text-foreground border-border shadow-xs'
                   : isSplitTarget
@@ -151,16 +172,25 @@ export function WorkspaceTabBar() {
               {getTabIcon(tab.type)}
               <span className="truncate">{tab.title}</span>
 
+              {/* Pane Position Indicator Badges */}
+              {splitMode !== 'none' && isActive && (
+                <span className="text-[9px] font-bold text-muted-foreground bg-secondary/80 px-1 py-0.2 rounded uppercase tracking-wider">
+                  Left
+                </span>
+              )}
+              {isSplitTarget && (
+                <span className="text-[9px] font-bold text-primary bg-primary/10 px-1 py-0.2 rounded border border-primary/20 uppercase tracking-wider">
+                  Right
+                </span>
+              )}
+
               {tab.isModified && (
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
               )}
 
               {tabs.length > 1 && (
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeTab(tab.id);
-                  }}
+                  onClick={(e) => handleCloseTab(e, tab.id)}
                   className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-opacity"
                   title="Close tab"
                 >

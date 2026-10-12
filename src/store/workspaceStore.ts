@@ -26,6 +26,7 @@ interface WorkspaceState {
   activeTabId: string;
   splitMode: SplitViewMode;
   splitTabId: string | null;
+  splitRatio: number;
 
   // Actions
   openTab: (tab: Omit<WorkspaceTab, 'lastOpened'>) => void;
@@ -34,32 +35,30 @@ interface WorkspaceState {
   setSplitMode: (mode: SplitViewMode, splitTabId?: string | null) => void;
   openSplitWithDoc: (tab: Omit<WorkspaceTab, 'lastOpened'>) => void;
   setSplitTabId: (id: string | null) => void;
+  setSplitRatio: (ratio: number) => void;
   swapSplitTabs: () => void;
   updateTab: (id: string, updates: Partial<WorkspaceTab>) => void;
   reorderTabs: (startIndex: number, endIndex: number) => void;
 }
 
-const DEFAULT_TABS: WorkspaceTab[] = [
-  {
-    id: 'tab_home',
-    title: 'Home',
-    type: 'pdf',
-    path: '/',
-    lastOpened: Date.now(),
-  },
-];
+const DEFAULT_TABS: WorkspaceTab[] = [];
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   tabs: DEFAULT_TABS,
-  activeTabId: 'tab_home',
+  activeTabId: '',
   splitMode: 'none',
   splitTabId: null,
+  splitRatio: 50,
 
   openTab: (newTab) => {
-    const { tabs } = get();
+    if (newTab.path === '/' || !newTab.path) return;
+    const { tabs, activeTabId } = get();
     const existing = tabs.find((t) => t.id === newTab.id || t.path === newTab.path);
 
     if (existing) {
+      if (activeTabId === existing.id && existing.path === newTab.path && existing.title === newTab.title) {
+        return;
+      }
       set({
         activeTabId: existing.id,
         tabs: tabs.map((t) =>
@@ -80,7 +79,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   openSplitWithDoc: (newTab) => {
     const { tabs, activeTabId } = get();
-    const existing = tabs.find((t) => t.id === newTab.id || t.path === newTab.path);
+    // Do not open active document in right pane with identical id
+    const tabId = newTab.id === activeTabId ? `${newTab.id}_split_${Date.now()}` : newTab.id;
+    const existing = tabs.find(
+      (t) => t.id === tabId || (t.path === newTab.path && t.id !== activeTabId)
+    );
 
     if (existing) {
       set({
@@ -90,18 +93,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     } else {
       const tabWithTime: WorkspaceTab = {
         ...newTab,
+        id: tabId,
         lastOpened: Date.now(),
       };
       set({
         tabs: [...tabs, tabWithTime],
         splitMode: 'vertical',
-        splitTabId: newTab.id,
+        splitTabId: tabId,
       });
     }
   },
 
   setSplitTabId: (id) => {
     set({ splitTabId: id, splitMode: id ? 'vertical' : 'none' });
+  },
+
+  setSplitRatio: (ratio) => {
+    const clamped = Math.max(25, Math.min(75, Math.round(ratio)));
+    set({ splitRatio: clamped });
   },
 
   swapSplitTabs: () => {
@@ -115,7 +124,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   closeTab: (id) => {
     const { tabs, activeTabId, splitTabId, splitMode } = get();
-    if (tabs.length <= 1) return; // Keep at least one tab open
+    if (tabs.length === 0) return;
 
     const tabIndex = tabs.findIndex((t) => t.id === id);
     const newTabs = tabs.filter((t) => t.id !== id);
@@ -123,7 +132,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     let nextActiveId = activeTabId;
     if (activeTabId === id) {
       const nextIndex = Math.max(0, tabIndex - 1);
-      nextActiveId = newTabs[nextIndex]?.id || newTabs[0].id;
+      nextActiveId = newTabs[nextIndex]?.id || newTabs[0]?.id || '';
     }
 
     let nextSplitId = splitTabId;
@@ -153,39 +162,65 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     let effectiveSplitId = splitTabId;
 
     if (mode !== 'none' && !effectiveSplitId) {
-      // Pick the next available tab that is not active
-      const otherTab = tabs.find((t) => t.id !== activeTabId);
+      // Pick the next available document tab that is not active
+      const otherTab = tabs.find((t) => t.id !== activeTabId && t.path !== '/' && t.path !== '');
       if (otherTab) {
         effectiveSplitId = otherTab.id;
       } else {
-        // If only 1 tab exists, automatically spawn a complementary document tab so split view works immediately
+        // Automatically spawn a complementary document tab so split view works immediately
         const currentTab = tabs.find((t) => t.id === activeTabId);
-        const isWord = currentTab?.type === 'word';
-        const defaultCompanion: WorkspaceTab = isWord
-          ? {
-              id: `tab_excel_${Date.now()}`,
-              title: 'Spreadsheet',
-              type: 'excel',
-              path: '/excel',
-              lastOpened: Date.now(),
-            }
-          : {
-              id: `tab_word_${Date.now()}`,
-              title: 'Word Document',
-              type: 'word',
-              path: '/word',
-              lastOpened: Date.now(),
-            };
+        const currentType = currentTab?.type || 'word';
+
+        let companionType: WorkspaceDocType = 'excel';
+        let companionTitle = 'Spreadsheet';
+        let companionPath = '/excel';
+
+        if (currentType === 'excel') {
+          companionType = 'word';
+          companionTitle = 'Word Document';
+          companionPath = '/word';
+        } else if (currentType === 'word') {
+          companionType = 'excel';
+          companionTitle = 'Spreadsheet';
+          companionPath = '/excel';
+        } else if (currentType === 'powerpoint') {
+          companionType = 'word';
+          companionTitle = 'Word Document';
+          companionPath = '/word';
+        } else if (currentType === 'pdf') {
+          companionType = 'word';
+          companionTitle = 'Word Document';
+          companionPath = '/word';
+        } else if (currentType === 'compare') {
+          companionType = 'pdf';
+          companionTitle = 'PDF Editor';
+          companionPath = '/editor';
+        } else if (currentType === 'forms') {
+          companionType = 'pdf';
+          companionTitle = 'PDF Editor';
+          companionPath = '/editor';
+        }
+
+        const companionTab: WorkspaceTab = {
+          id: `tab_${companionType}_${Date.now()}`,
+          title: companionTitle,
+          type: companionType,
+          path: companionPath,
+          lastOpened: Date.now(),
+        };
+
+        const validTabs = tabs.filter((t) => t.path !== '/');
         set({
-          tabs: [...tabs, defaultCompanion],
+          tabs: [...validTabs, companionTab],
           splitMode: mode,
-          splitTabId: defaultCompanion.id,
+          splitTabId: companionTab.id,
         });
         return;
       }
     }
 
     set({
+      tabs: tabs.filter((t) => t.path !== '/' || t.id === activeTabId),
       splitMode: mode,
       splitTabId: effectiveSplitId,
     });

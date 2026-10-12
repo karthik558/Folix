@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
+import React, { useState, useEffect, useRef } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { Footer } from '@/components/layout/Footer';
@@ -21,6 +21,7 @@ import {
   GitCompare,
   CheckSquare,
   FolderArchive,
+  GripVertical,
 } from 'lucide-react';
 
 interface AppShellProps {
@@ -28,15 +29,23 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
+  const router = useRouter();
   const pathname = usePathname();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const [isEmbedded, setIsEmbedded] = useState(false);
+  const [isEmbedded, setIsEmbedded] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.location.search.includes('embedded=true') || window.self !== window.top;
+  });
   const [isSplitSwitcherOpen, setIsSplitSwitcherOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const pdfBytes = usePdfStore((s) => s.pdfBytes);
   const {
     splitMode,
     splitTabId,
+    splitRatio,
+    setSplitRatio,
     tabs,
     setSplitMode,
     openSplitWithDoc,
@@ -52,6 +61,35 @@ export function AppShell({ children }: AppShellProps) {
     const inIframe = window.self !== window.top;
     setIsEmbedded(hasEmbeddedQuery || inIframe);
   }, []);
+
+  // Handle draggable resize divider
+  const handleDividerMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  useEffect(() => {
+    if (!isDragging) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const newRatio = ((e.clientX - rect.left) / rect.width) * 100;
+      setSplitRatio(newRatio);
+    };
+
+    const handleMouseUp = () => {
+      setIsDragging(false);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isDragging, setSplitRatio]);
 
   const splitTab = splitMode !== 'none' && splitTabId ? tabs.find((t) => t.id === splitTabId) : null;
 
@@ -71,6 +109,13 @@ export function AppShell({ children }: AppShellProps) {
       </div>
     );
   }
+
+  const handleSwapPanes = () => {
+    if (!splitTab) return;
+    const targetPath = splitTab.path;
+    swapSplitTabs();
+    router.push(targetPath);
+  };
 
   const getDocIcon = (type: WorkspaceDocType) => {
     switch (type) {
@@ -131,21 +176,44 @@ export function AppShell({ children }: AppShellProps) {
         <WorkspaceTabBar />
 
         {splitTab && splitMode === 'vertical' ? (
-          <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 divide-y md:divide-y-0 md:divide-x divide-border">
+          <div
+            ref={containerRef}
+            className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0 divide-y md:divide-y-0 divide-border relative select-text"
+          >
             {/* Primary Left Pane */}
-            <div className="flex-1 min-w-0 overflow-y-auto flex flex-col">
+            <div
+              className="min-w-0 overflow-y-auto flex flex-col h-full"
+              style={{ width: `${splitRatio}%` }}
+            >
               {children}
             </div>
 
+            {/* Draggable Divider Handle */}
+            <div
+              onMouseDown={handleDividerMouseDown}
+              className={`hidden md:flex w-2.5 bg-border/60 hover:bg-primary/50 cursor-col-resize items-center justify-center transition-colors group relative shrink-0 z-30 select-none ${
+                isDragging ? 'bg-primary/80 ring-2 ring-primary/40' : ''
+              }`}
+              title="Drag to resize split panes"
+            >
+              <GripVertical className="w-3 h-3 text-muted-foreground/60 group-hover:text-foreground transition-colors" />
+            </div>
+
             {/* Secondary Split Right Pane */}
-            <div className="flex-1 min-w-0 overflow-hidden flex flex-col bg-background">
+            <div
+              className="min-w-0 overflow-hidden flex flex-col bg-background h-full"
+              style={{ width: `${100 - splitRatio}%` }}
+            >
               {/* Secondary Split Pane Control Bar */}
-              <div className="px-3 py-1.5 bg-sidebar/90 border-b border-border flex items-center justify-between text-xs select-none">
+              <div className="px-3 py-1.5 bg-sidebar/95 border-b border-border flex items-center justify-between text-xs select-none backdrop-blur-xs">
                 <div className="flex items-center gap-2 relative">
                   <div className="flex items-center gap-1.5">
                     {getDocIcon(splitTab.type)}
-                    <span className="font-semibold text-foreground text-xs truncate max-w-48">
+                    <span className="font-semibold text-foreground text-xs truncate max-w-40">
                       {splitTab.title}
+                    </span>
+                    <span className="text-[10px] uppercase font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20 hidden sm:inline">
+                      Right Pane
                     </span>
                   </div>
 
@@ -230,9 +298,40 @@ export function AppShell({ children }: AppShellProps) {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
+                  {/* Preset Ratio Controls */}
+                  <div className="hidden lg:flex items-center border border-border/80 rounded bg-secondary/50 p-0.5 text-[10px]">
+                    <button
+                      onClick={() => setSplitRatio(50)}
+                      className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                        splitRatio === 50 ? 'bg-card font-bold text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="50% / 50% split"
+                    >
+                      50:50
+                    </button>
+                    <button
+                      onClick={() => setSplitRatio(60)}
+                      className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                        splitRatio === 60 ? 'bg-card font-bold text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="60% left / 40% right split"
+                    >
+                      60:40
+                    </button>
+                    <button
+                      onClick={() => setSplitRatio(40)}
+                      className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                        splitRatio === 40 ? 'bg-card font-bold text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      title="40% left / 60% right split"
+                    >
+                      40:60
+                    </button>
+                  </div>
+
                   <button
-                    onClick={swapSplitTabs}
+                    onClick={handleSwapPanes}
                     className="p-1 hover:bg-secondary rounded text-muted-foreground hover:text-foreground cursor-pointer transition-colors flex items-center gap-1 text-[11px]"
                     title="Swap Left and Right Panes"
                   >
@@ -252,6 +351,7 @@ export function AppShell({ children }: AppShellProps) {
 
               {/* Clean Document Iframe in Embedded Mode */}
               <iframe
+                key={iframeSrc}
                 src={iframeSrc}
                 className="w-full flex-1 border-0 bg-background"
                 title={splitTab.title}

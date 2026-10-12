@@ -4,9 +4,17 @@ import React, { useEffect, useState } from 'react';
 
 export function Preloader() {
   const [isFading, setIsFading] = useState(false);
-  const [isDestroyed, setIsDestroyed] = useState(false);
+  const [isDestroyed, setIsDestroyed] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.self !== window.top || window.location.search.includes('embedded=true');
+  });
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && (window.self !== window.top || window.location.search.includes('embedded=true'))) {
+      setIsDestroyed(true);
+      return;
+    }
+
     // Keep visible briefly on initial load / reload so bounce animation plays smoothly
     const fadeTimer = setTimeout(() => {
       setIsFading(true);
