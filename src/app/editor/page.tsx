@@ -33,6 +33,7 @@ export default function EditorPage() {
   const [isSigModalOpen, setIsSigModalOpen] = useState(false);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
 
   useEffect(() => {
     document.title = 'Folix | PDF Editor';
@@ -192,8 +193,6 @@ export default function EditorPage() {
       </div>
     );
   }
-
-  const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
 
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">

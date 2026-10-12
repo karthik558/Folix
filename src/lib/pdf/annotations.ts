@@ -174,6 +174,19 @@ export async function applyAnnotationsToPdf(
     // Convert screen coordinates (top-left origin) to PDF coordinates (bottom-left origin)
     const pdfY = pageHeight - ann.y - ann.height;
 
+    // If this annotation was created from an existing PDF text item, erase the original text location in the PDF stream
+    if (ann.originalBox) {
+      const origPdfY = pageHeight - ann.originalBox.y - ann.originalBox.height;
+      page.drawRectangle({
+        x: ann.originalBox.x - 1,
+        y: origPdfY - 1,
+        width: ann.originalBox.width + 3,
+        height: ann.originalBox.height + 2,
+        color: hexToRgb(ann.originalBox.backgroundColor || '#ffffff'),
+        opacity: 1,
+      });
+    }
+
     if (ann.type === 'text' && ann.text) {
       let font = fontRegular;
       const fam = (ann.fontFamily || '').toLowerCase();
@@ -200,7 +213,7 @@ export async function applyAnnotationsToPdf(
       const fontSize = ann.fontSize || 14;
       const color = hexToRgb(ann.color || '#000000');
 
-      if (ann.fillColor || ann.backgroundColor) {
+      if (ann.fillColor || (ann.backgroundColor && ann.backgroundColor !== 'transparent')) {
         page.drawRectangle({
           x: ann.x,
           y: pdfY,

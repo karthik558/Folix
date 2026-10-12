@@ -61,6 +61,17 @@ export interface Annotation {
   fontStyle?: string;
   textDecoration?: string;
   textAlign?: 'left' | 'center' | 'right' | 'justify';
+  originalBox?: OriginalTextBox;
+}
+
+export interface OriginalTextBox {
+  id?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pageIndex: number;
+  backgroundColor?: string;
 }
 
 export interface DetectedTextItem {

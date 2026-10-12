@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { usePdfStore } from '@/store/pdfStore';
 import { renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
-import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
+import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature, OriginalTextBox } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
@@ -65,6 +65,98 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const [pageSizes, setPageSizes] = useState<{ [pageIndex: number]: { width: number; height: number } }>({});
   const [detectedTextsByPage, setDetectedTextsByPage] = useState<{ [pageIndex: number]: DetectedTextItem[] }>({});
   const [deletedTextIds, setDeletedTextIds] = useState<Set<string>>(new Set());
+  const [erasedOriginalBoxes, setErasedOriginalBoxes] = useState<OriginalTextBox[]>([]);
+
+  // Collect all original text boxes that must be permanently occluded/erased on pageIdx
+  const getErasedBoxesForPage = useCallback(
+    (pageIdx: number): OriginalTextBox[] => {
+      const boxes: OriginalTextBox[] = [];
+      const seen = new Set<string>();
+
+      // 1. From active annotations on this page that replaced original PDF text
+      annotations.forEach((ann) => {
+        if (ann.pageIndex === pageIdx && ann.originalBox) {
+          const key = `${Math.round(ann.originalBox.x)}_${Math.round(ann.originalBox.y)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            boxes.push(ann.originalBox);
+          }
+        }
+      });
+
+      // 2. From erasedOriginalBoxes state (persists even if annotation was moved or deleted)
+      erasedOriginalBoxes.forEach((box) => {
+        if (box.pageIndex === pageIdx) {
+          const key = `${Math.round(box.x)}_${Math.round(box.y)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            boxes.push(box);
+          }
+        }
+      });
+
+      // 3. From deleted text items
+      const pDetected = detectedTextsByPage[pageIdx] || [];
+      pDetected.forEach((item) => {
+        if (deletedTextIds.has(item.id)) {
+          const key = `${Math.round(item.x)}_${Math.round(item.y)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            boxes.push({
+              id: item.id,
+              x: item.x,
+              y: item.y,
+              width: item.width,
+              height: item.height,
+              pageIndex: pageIdx,
+              backgroundColor: '#FFFFFF',
+            });
+          }
+        }
+      });
+
+      return boxes;
+    },
+    [annotations, erasedOriginalBoxes, detectedTextsByPage, deletedTextIds]
+  );
+
+  // Paint white onto the HTML canvas pixel buffer for erased text regions with high-DPI scaling
+  const paintCanvasErasuresForPage = useCallback(
+    (pageIdx: number) => {
+      const canvas = canvasRefs.current[pageIdx];
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const boxes = getErasedBoxesForPage(pageIdx);
+      if (boxes.length === 0) return;
+
+      // Calculate pixel ratio between actual canvas internal resolution and CSS display dimensions
+      const cssSize = pageSizes[pageIdx] || { width: 595, height: 842 };
+      const dprX = canvas.width / Math.max(cssSize.width, 1);
+      const dprY = canvas.height / Math.max(cssSize.height, 1);
+
+      ctx.save();
+      ctx.fillStyle = '#FFFFFF';
+      boxes.forEach((b) => {
+        ctx.fillRect(
+          Math.max(0, (b.x - 2) * dprX),
+          Math.max(0, (b.y - 1) * dprY),
+          (b.width + 4) * dprX,
+          (b.height + 2) * dprY
+        );
+      });
+      ctx.restore();
+    },
+    [getErasedBoxesForPage, pageSizes]
+  );
+
+  // Keep canvas erasures synchronized whenever erasedOriginalBoxes or annotations update
+  useEffect(() => {
+    for (let p = 0; p < totalPages; p++) {
+      paintCanvasErasuresForPage(p);
+    }
+  }, [erasedOriginalBoxes, annotations, paintCanvasErasuresForPage, totalPages]);
 
   // Interactive Drawing & Creation State
   const [drawingPage, setDrawingPage] = useState<number | null>(null);
@@ -107,6 +199,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
             if (isMounted && currentSeq === renderSeqRef.current) {
               setPageSizes((prev) => ({ ...prev, [p]: dims }));
+              paintCanvasErasuresForPage(p);
 
               // Capture high quality thumbnail
               const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.5);
@@ -330,6 +423,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (!isEditingText && selectedItemId) {
           e.preventDefault();
+          const targetAnn = annotations.find((a) => a.id === selectedItemId);
+          if (targetAnn?.originalBox) {
+            setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== targetAnn.id), targetAnn.originalBox!]);
+          }
+          setDeletedTextIds((prev) => new Set([...prev, selectedItemId]));
           deleteAnnotation(selectedItemId);
           deleteSignature(selectedItemId);
           deleteRedaction(selectedItemId);
@@ -476,38 +574,115 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     setIsProcessingAllPages(true);
     try {
       const existingIds = new Set(annotations.map((a) => a.id));
+      const newErasedBoxes: OriginalTextBox[] = [];
 
       for (let p = 0; p < totalPages; p++) {
         const pageItems =
           detectedTextsByPage[p] || (await extractPageTextItems(pdfBytes, p, zoom * 1.5, rotation));
 
+        const canvas = canvasRefs.current[p];
+        const ctx = canvas?.getContext('2d');
+
         pageItems.forEach((item) => {
           if (!existingIds.has(item.id) && !deletedTextIds.has(item.id)) {
+            const origBox: OriginalTextBox = {
+              id: item.id,
+              x: item.x,
+              y: item.y,
+              width: item.width,
+              height: item.height,
+              pageIndex: p,
+              backgroundColor: '#FFFFFF',
+            };
+            newErasedBoxes.push(origBox);
+
+            if (ctx) {
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(Math.max(0, item.x - 2), Math.max(0, item.y - 1), item.width + 4, item.height + 2);
+            }
+
             addAnnotation({
               id: item.id,
               pageIndex: p,
               type: 'text',
-              x: item.x,
-              y: item.y,
-              width: Math.max(item.width, 24),
-              height: item.height,
+              x: Math.max(0, item.x - 2),
+              y: Math.max(0, item.y - 1),
+              width: Math.max(item.width + 14, 36),
+              height: Math.max(item.height + 2, 20),
               text: item.text,
               fontSize: item.fontSize,
               fontFamily: item.fontFamily || 'Arial',
               fontWeight: item.fontWeight || 'normal',
               fontStyle: item.fontStyle || 'normal',
               color: '#000000',
-              backgroundColor: '#FFFFFF', // Clean mask of underlying raster
+              backgroundColor: 'transparent',
+              originalBox: origBox,
             });
             existingIds.add(item.id);
           }
         });
       }
+      setErasedOriginalBoxes((prev) => [...prev, ...newErasedBoxes]);
     } catch (e) {
       console.warn('Failed to make all pages editable:', e);
     } finally {
       setIsProcessingAllPages(false);
     }
+  };
+
+  // Start editing a detected text item in place, cleanly erasing the original raster/vector text underneath
+  const handleStartEditText = (item: DetectedTextItem, pageIndex: number) => {
+    const origBox: OriginalTextBox = {
+      id: item.id,
+      x: item.x,
+      y: item.y,
+      width: item.width,
+      height: item.height,
+      pageIndex,
+      backgroundColor: '#FFFFFF',
+    };
+
+    setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== item.id), origBox]);
+
+    // Immediately paint white onto the canvas pixel buffer with Retina DPR scaling
+    const canvas = canvasRefs.current[pageIndex];
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const cssSize = pageSizes[pageIndex] || { width: 595, height: 842 };
+        const dprX = canvas.width / Math.max(cssSize.width, 1);
+        const dprY = canvas.height / Math.max(cssSize.height, 1);
+        ctx.save();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(
+          Math.max(0, (item.x - 2) * dprX),
+          Math.max(0, (item.y - 1) * dprY),
+          (item.width + 4) * dprX,
+          (item.height + 2) * dprY
+        );
+        ctx.restore();
+      }
+    }
+
+    addAnnotation({
+      id: item.id,
+      pageIndex,
+      type: 'text',
+      x: Math.max(0, item.x - 2),
+      y: Math.max(0, item.y - 1),
+      width: Math.max(item.width + 14, 36),
+      height: Math.max(item.height + 2, 20),
+      text: item.text,
+      fontSize: item.fontSize,
+      fontFamily: item.fontFamily || 'Arial',
+      fontWeight: item.fontWeight || 'normal',
+      fontStyle: item.fontStyle || 'normal',
+      color: '#000000',
+      backgroundColor: 'transparent',
+      originalBox: origBox,
+    });
+
+    setSelectedItemId(item.id);
   };
 
   // Normalize mouse coordinates to specific page coordinate space
@@ -559,6 +734,25 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     if (activeTool === 'draw') {
       setPencilPoints([coords]);
     } else if (activeTool === 'text') {
+      // Check if user clicked directly on or very close to an existing detected text item!
+      const pTexts = detectedTextsByPage[pageIdx] || [];
+      const clickedItem = pTexts.find((it) => {
+        if (deletedTextIds.has(it.id)) return false;
+        return (
+          coords.x >= it.x - 4 &&
+          coords.x <= it.x + it.width + 4 &&
+          coords.y >= it.y - 4 &&
+          coords.y <= it.y + it.height + 4
+        );
+      });
+
+      if (clickedItem) {
+        handleStartEditText(clickedItem, pageIdx);
+        setIsDrawing(false);
+        setDrawingPage(null);
+        return;
+      }
+
       const newId = `text_${Date.now()}`;
       addAnnotation({
         id: newId,
@@ -566,15 +760,15 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         type: 'text',
         x: coords.x,
         y: coords.y,
-        width: 160,
-        height: 28,
+        width: 140,
+        height: 24,
         text: 'Type text here...',
         fontSize: 14,
         fontFamily: 'Arial',
         fontWeight: 'normal',
         fontStyle: 'normal',
         color: '#000000',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: 'transparent',
       });
       setSelectedItemId(newId);
       setIsDrawing(false);
@@ -874,6 +1068,28 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                   className="absolute inset-0 pointer-events-none"
                 />
 
+                {/* 1.5. Original Text Erasure Mask Layer (Permanently covers original text at original coordinates) */}
+                <div
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  style={{ zIndex: 12 }}
+                >
+                  {getErasedBoxesForPage(p).map((box, bIdx) => (
+                    <div
+                      key={`erase_${box.id || bIdx}_${Math.round(box.x)}_${Math.round(box.y)}`}
+                      style={{
+                        position: 'absolute',
+                        left: `${Math.max(0, box.x - 2)}px`,
+                        top: `${Math.max(0, box.y - 1)}px`,
+                        width: `${box.width + 4}px`,
+                        height: `${box.height + 2}px`,
+                        backgroundColor: box.backgroundColor || '#FFFFFF',
+                        zIndex: 12,
+                      }}
+                      className="pointer-events-none select-none"
+                    />
+                  ))}
+                </div>
+
                 {/* 2. SVG Drawing Layer for Pencil Strokes */}
                 <svg className="absolute inset-0 w-full h-full pointer-events-none z-10">
                   {pAnnotations
@@ -912,23 +1128,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           key={item.id}
                           onClick={(e) => {
                             e.stopPropagation();
-                            addAnnotation({
-                              id: item.id,
-                              pageIndex: p,
-                              type: 'text',
-                              x: item.x,
-                              y: item.y,
-                              width: Math.max(item.width, 24),
-                              height: item.height,
-                              text: item.text,
-                              fontSize: item.fontSize,
-                              fontFamily: item.fontFamily || 'Arial',
-                              fontWeight: item.fontWeight || 'normal',
-                              fontStyle: item.fontStyle || 'normal',
-                              color: '#000000',
-                              backgroundColor: '#FFFFFF', // Covers original PDF rendered text
-                            });
-                            setSelectedItemId(item.id);
+                            handleStartEditText(item, p);
                           }}
                           style={{
                             left: item.x,
@@ -989,12 +1189,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           backgroundColor:
                             ann.backgroundColor ||
                             ann.fillColor ||
-                            (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : undefined),
-                          borderColor: ann.color || '#F05724',
-                          borderWidth: ann.type === 'rectangle' ? ann.strokeWidth || 2 : undefined,
+                            (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : 'transparent'),
+                          borderColor: isSelected ? '#3b82f6' : (ann.color || 'transparent'),
+                          borderWidth: isSelected ? 1.5 : (ann.type === 'rectangle' ? ann.strokeWidth || 2 : 0),
                         }}
-                        className={`absolute group pointer-events-auto ${
-                          isSelected ? 'ring-2 ring-primary ring-offset-1 z-35' : 'hover:ring-1 hover:ring-primary/40'
+                        className={`absolute group pointer-events-auto rounded-xs transition-shadow ${
+                          isSelected ? 'ring-2 ring-blue-500/80 ring-offset-1 shadow-xs z-35' : 'hover:ring-1 hover:ring-blue-400/50'
                         }`}
                       >
                         {/* Drag Handle Bar when Selected */}
@@ -1009,50 +1209,56 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           </div>
                         )}
 
-                        {/* Text Editing Box (Tight fitting with exact font, weight, style, and zero shift) */}
+                        {/* Text Editing Box (Proper padding, vertical alignment, and auto-growing width) */}
                         {ann.type === 'text' && (
-                          <input
-                            type="text"
-                            value={ann.text ?? ''}
-                            autoFocus={isSelected}
-                            onFocus={() => setSelectedItemId(ann.id)}
-                            onChange={(e) => {
-                              updateAnnotation(ann.id, { text: e.target.value });
-                            }}
-                            onKeyDown={(e) => {
-                              const isCmdOrCtrl = e.metaKey || e.ctrlKey;
-                              if (isCmdOrCtrl) {
-                                if (e.key === 'b' || e.key === 'B') {
-                                  e.preventDefault();
-                                  const next = ann.fontWeight === 'bold' ? 'normal' : 'bold';
-                                  updateAnnotation(ann.id, {
-                                    fontWeight: next,
-                                    fontFamily: ann.fontFamily === 'bold' ? 'Arial' : ann.fontFamily,
-                                  });
-                                } else if (e.key === 'i' || e.key === 'I') {
-                                  e.preventDefault();
-                                  const next = ann.fontStyle === 'italic' ? 'normal' : 'italic';
-                                  updateAnnotation(ann.id, { fontStyle: next });
-                                } else if (e.key === 'u' || e.key === 'U') {
-                                  e.preventDefault();
-                                  const next = ann.textDecoration === 'underline' ? 'none' : 'underline';
-                                  updateAnnotation(ann.id, { textDecoration: next });
+                          <div className="w-full h-full flex items-center px-1.5 py-0.5 box-border overflow-hidden">
+                            <input
+                              type="text"
+                              value={ann.text ?? ''}
+                              autoFocus={isSelected}
+                              onFocus={() => setSelectedItemId(ann.id)}
+                              onChange={(e) => {
+                                const newText = e.target.value;
+                                const fontSize = ann.fontSize || 14;
+                                const approxTextWidth = Math.round(newText.length * fontSize * 0.65 + 20);
+                                const newWidth = Math.max(ann.width, approxTextWidth);
+                                updateAnnotation(ann.id, { text: newText, width: newWidth });
+                              }}
+                              onKeyDown={(e) => {
+                                const isCmdOrCtrl = e.metaKey || e.ctrlKey;
+                                if (isCmdOrCtrl) {
+                                  if (e.key === 'b' || e.key === 'B') {
+                                    e.preventDefault();
+                                    const next = ann.fontWeight === 'bold' ? 'normal' : 'bold';
+                                    updateAnnotation(ann.id, {
+                                      fontWeight: next,
+                                      fontFamily: ann.fontFamily === 'bold' ? 'Arial' : ann.fontFamily,
+                                    });
+                                  } else if (e.key === 'i' || e.key === 'I') {
+                                    e.preventDefault();
+                                    const next = ann.fontStyle === 'italic' ? 'normal' : 'italic';
+                                    updateAnnotation(ann.id, { fontStyle: next });
+                                  } else if (e.key === 'u' || e.key === 'U') {
+                                    e.preventDefault();
+                                    const next = ann.textDecoration === 'underline' ? 'none' : 'underline';
+                                    updateAnnotation(ann.id, { textDecoration: next });
+                                  }
                                 }
-                              }
-                            }}
-                            style={{
-                              fontSize: ann.fontSize || 14,
-                              fontFamily: ann.fontFamily ? `${ann.fontFamily}, sans-serif` : 'Arial, sans-serif',
-                              fontWeight: ann.fontWeight || 'normal',
-                              fontStyle: ann.fontStyle || 'normal',
-                              textDecoration: ann.textDecoration || 'none',
-                              textAlign: ann.textAlign || 'left',
-                              color: ann.color || '#000000',
-                              backgroundColor: ann.backgroundColor || 'transparent',
-                              lineHeight: 1.2,
-                            }}
-                            className="w-full h-full border-none outline-none p-0 m-0 leading-tight select-text cursor-text"
-                          />
+                              }}
+                              style={{
+                                fontSize: ann.fontSize || 14,
+                                fontFamily: ann.fontFamily ? `${ann.fontFamily}, sans-serif` : 'Arial, sans-serif',
+                                fontWeight: ann.fontWeight || 'normal',
+                                fontStyle: ann.fontStyle || 'normal',
+                                textDecoration: ann.textDecoration || 'none',
+                                textAlign: ann.textAlign || 'left',
+                                color: ann.color || '#000000',
+                                backgroundColor: 'transparent',
+                                lineHeight: 'normal',
+                              }}
+                              className="w-full border-none outline-none p-0 m-0 leading-normal select-text cursor-text bg-transparent"
+                            />
+                          </div>
                         )}
 
                         {/* Inserted Image Graphic */}
@@ -1075,6 +1281,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                             onClick={(e) => {
                               e.stopPropagation();
                               setDeletedTextIds((prev) => new Set([...prev, ann.id]));
+                              if (ann.originalBox) {
+                                setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== ann.id), ann.originalBox!]);
+                              }
                               deleteAnnotation(ann.id);
                               setSelectedItemId(null);
                             }}
