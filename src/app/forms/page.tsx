@@ -497,7 +497,7 @@ export default function FormsPage() {
                 onClick={() => setPlacementType(placementType === 'text' ? null : 'text')}
                 className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all ${
                   placementType === 'text'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-xs'
                     : 'bg-card hover:bg-secondary text-foreground border border-border'
                 }`}
                 title="Click to activate Text Field placement on canvas"
@@ -509,7 +509,7 @@ export default function FormsPage() {
                 onClick={() => setPlacementType(placementType === 'checkbox' ? null : 'checkbox')}
                 className={`px-2.5 py-1 rounded text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-all ${
                   placementType === 'checkbox'
-                    ? 'bg-emerald-600 text-white shadow-xs'
+                    ? 'bg-primary text-white shadow-xs'
                     : 'bg-card hover:bg-secondary text-foreground border border-border'
                 }`}
                 title="Click to activate Checkbox placement on canvas"
@@ -743,7 +743,7 @@ export default function FormsPage() {
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Edit3 className="w-3.5 h-3.5 text-emerald-500" />
+                  <Edit3 className="w-3.5 h-3.5 text-primary" />
                   <span>Fill & Save</span>
                 </button>
               </div>
@@ -971,7 +971,7 @@ export default function FormsPage() {
                         className="px-2 py-1 rounded border border-border bg-card hover:bg-secondary text-[11px] flex items-center gap-1 cursor-pointer"
                         title="Export values as JSON"
                       >
-                        <FileCode className="w-3 h-3 text-blue-500" />
+                        <FileCode className="w-3 h-3 text-primary" />
                         <span>JSON</span>
                       </button>
                       <button
@@ -979,7 +979,7 @@ export default function FormsPage() {
                         className="px-2 py-1 rounded border border-border bg-card hover:bg-secondary text-[11px] flex items-center gap-1 cursor-pointer"
                         title="Export values as CSV"
                       >
-                        <FileSpreadsheet className="w-3 h-3 text-emerald-500" />
+                        <FileSpreadsheet className="w-3 h-3 text-primary" />
                         <span>CSV</span>
                       </button>
                     </div>

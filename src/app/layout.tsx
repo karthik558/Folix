@@ -43,7 +43,7 @@ export const metadata: Metadata = {
       {
         rel: 'mask-icon',
         url: '/safari-pinned-tab.svg',
-        color: '#122c32',
+        color: '#2a2a2a',
       },
     ],
   },
@@ -58,7 +58,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#122c32',
+  themeColor: '#2a2a2a',
 };
 
 export default function RootLayout({

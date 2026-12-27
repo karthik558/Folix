@@ -8,8 +8,8 @@ export function Footer() {
     <footer className="border-t border-border bg-card/40 text-muted-foreground transition-colors no-print">
       <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-center sm:text-left">
-          <div className="flex items-center justify-center sm:justify-start gap-1">
-            <span>© 2026</span>
+          <p>
+            © 2026{' '}
             <a
               href="https://karthiklal.in"
               target="_blank"
@@ -18,9 +18,8 @@ export function Footer() {
               title="Folix by Karthik Lal"
             >
               Folix
-            </a>
-            <span>. All rights reserved.</span>
-          </div>
+            </a>. All rights reserved.
+          </p>
 
           <div className="flex flex-wrap items-center justify-center gap-4 text-xs">
             <Link href="/privacy" className="hover:text-foreground transition-colors">

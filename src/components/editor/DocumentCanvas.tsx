@@ -5,7 +5,8 @@ import { usePdfStore } from '@/store/pdfStore';
 import { getPdfjs, pdfSource, renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature, OriginalTextBox } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
-import { keepsSourceLine, textSections } from '@/lib/pdf/text-sections';
+import { previewFamily, previewText } from '@/lib/pdf/editor-fonts';
+import { keepsSourceLine, textSections, replacement } from '@/lib/pdf/text-sections';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
@@ -58,6 +59,19 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   } = usePdfStore();
   const annotations = React.useMemo(() => draft ? [...committed, draft] : committed, [committed, draft]);
 
+  // PDF.js releases its own faces after rendering. Keep only the faces used
+  // by selected or edited sections registered while this editor is mounted.
+  const registered = useRef(new Set<FontFace>());
+  useEffect(() => {
+    const needed = new Set(annotations.flatMap(a => a.sourceFont ? [a.sourceFont.face] : []));
+    for (const face of registered.current) if (!needed.has(face)) document.fonts.delete(face);
+    for (const face of needed) if (!registered.current.has(face)) document.fonts.add(face);
+    registered.current = needed;
+  }, [annotations]);
+  useEffect(() => () => {
+    for (const face of registered.current) document.fonts.delete(face);
+    registered.current.clear();
+  }, []);
   const totalPages = Math.max(pageCount || 1, 1);
 
   // References to each page DOM container and canvas
@@ -104,7 +118,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
     const renderAllPages = async () => {
       const pdfjs = await getPdfjs();
       if (!isMounted) return;
-      const task = pdfjs.getDocument(pdfSource(pdfBytes));
+      const task = pdfjs.getDocument({ ...pdfSource(pdfBytes), fontExtraProperties: true });
       try {
         const doc = await task.promise;
         for (let p = 0; p < totalPages; p++) {
@@ -495,7 +509,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   };
 
   // Selecting source text must not paint, mutate history or alter an export.
-  const handleStartEditText = (item: DetectedTextItem, pageIndex: number) => {
+  const pendingCaret = useRef<{ id: string; offset: number } | null>(null);
+  const handleStartEditText = (item: DetectedTextItem, pageIndex: number, point: {x: number; y: number}) => {
     const { lines, ...section } = item;
     const canvas = canvasRefs.current[pageIndex];
     const ctx = canvas?.getContext('2d');
@@ -521,6 +536,28 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       background = '#' + bg.toString(16).padStart(6, '0');
       color = '#' + ink.toString(16).padStart(6, '0');
     }
+    // Resolve the initial click against the clicked line, including at a
+    // non-default zoom. A freshly mounted textarea otherwise starts at 0.
+    const rows = lines ?? [item];
+    const rowIndex = rows.reduce((best, row, i) =>
+      Math.abs(row.y + row.height / 2 - point.y) <
+      Math.abs(rows[best].y + rows[best].height / 2 - point.y) ? i : best, 0);
+    const row = rows[rowIndex];
+    const measure = document.createElement('canvas').getContext('2d');
+    let offset = row.text.length;
+    if (measure) {
+      measure.font = `${row.fontStyle || 'normal'} ${row.fontWeight || 'normal'} ${row.fontSize}px "${row.fontFamily || 'Arial'}"`;
+      const target = (point.x - row.x) * measure.measureText(row.text).width / row.width;
+      let previous = 0;
+      let prefix = '';
+      for (const char of row.text) {
+        const width = measure.measureText(prefix + char).width;
+        if (target < (width + previous) / 2) { offset = prefix.length; break; }
+        prefix += char;
+        previous = width;
+      }
+    }
+    pendingCaret.current = { id: item.id, offset: offset + rows.slice(0, rowIndex).reduce((n, r) => n + r.text.length + 1, 0) };
     usePdfStore.setState({
       selectedItemId: item.id,
       draft: {
@@ -617,12 +654,19 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       });
 
       if (clickedItem) {
-        handleStartEditText(clickedItem, pageIdx);
+        handleStartEditText(clickedItem, pageIdx, coords);
         setIsDrawing(false);
         setDrawingPage(null);
         return;
       }
 
+      const nearest = pTexts.reduce<DetectedTextItem | undefined>((best, item) => {
+        const distance = (row: DetectedTextItem) => Math.hypot(
+          Math.max(row.x - coords.x, coords.x - row.x - row.width, 0),
+          Math.max(row.y - coords.y, coords.y - row.y - row.height, 0)
+        );
+        return distance(item) <= 72 && (!best || distance(item) < distance(best)) ? item : best;
+      }, undefined);
       const newId = `text_${Date.now()}`;
       addAnnotation({
         id: newId,
@@ -632,11 +676,14 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
         y: coords.y,
         width: 140,
         height: 24,
-        text: 'Type text here...',
-        fontSize: 14,
-        fontFamily: 'Arial',
-        fontWeight: 'normal',
-        fontStyle: 'normal',
+        text: '',
+        sourceFont: nearest?.sourceFont,
+        fontSize: nearest?.fontSize ?? 14,
+        fontFamily: nearest?.fontFamily ?? 'Arial',
+        fontWeight: nearest?.fontWeight ?? 'normal',
+        fontStyle: nearest?.fontStyle ?? 'normal',
+        lineHeight: nearest?.lineHeight,
+        baseline: nearest?.baseline,
         color: '#000000',
         backgroundColor: 'transparent',
       });
@@ -987,7 +1034,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                           onMouseDown={event => event.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleStartEditText(item, p);
+                            handleStartEditText(item, p, getCoordinatesForPage(e, p));
                           }}
                           style={{
                             left: item.x,
@@ -998,7 +1045,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                           title="Click to edit text"
                           className={`absolute pointer-events-auto cursor-text rounded-xs hover:ring-1 hover:ring-primary group ${showSections ? 'ring-1 ring-primary/40' : ''}`}
                         >
-                          <span className="opacity-0 group-hover:opacity-100 absolute -top-5 left-0 bg-blue-600 text-white text-[9px] font-sans px-1.5 py-0.5 rounded shadow-sm pointer-events-none whitespace-nowrap z-30 font-medium">
+                          <span className="opacity-0 group-hover:opacity-100 absolute -top-5 left-0 bg-primary text-white text-[9px] font-sans px-1.5 py-0.5 rounded shadow-sm pointer-events-none whitespace-nowrap z-30 font-medium">
                             Edit text
                           </span>
                         </div>
@@ -1050,11 +1097,11 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                             ann.backgroundColor ||
                             ann.fillColor ||
                             (ann.type === 'highlight' ? 'rgba(254, 240, 138, 0.5)' : 'transparent'),
-                          borderColor: isSelected ? '#3b82f6' : (ann.color || 'transparent'),
+                          borderColor: isSelected ? 'var(--primary)' : (ann.color || 'transparent'),
                           borderWidth: ann.type === 'text' ? 0 : isSelected ? 1.5 : (ann.type === 'rectangle' ? ann.strokeWidth || 2 : 0),
                         }}
                         className={`absolute group ${activeTool === 'redact' ? 'pointer-events-none' : 'pointer-events-auto'} rounded-xs transition-shadow ${
-                          isSelected ? 'ring-2 ring-blue-500/80 ring-offset-1 shadow-xs z-35' : 'hover:ring-1 hover:ring-blue-400/50'
+                          isSelected ? 'ring-2 ring-primary/80 ring-offset-1 shadow-xs z-35' : 'hover:ring-1 hover:ring-primary/50'
                         }`}
                       >
                         {/* Drag Handle Bar when Selected */}
@@ -1072,19 +1119,29 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                         {/* Text Editing Box (Proper padding, vertical alignment, and auto-growing width) */}
                         {ann.type === 'text' && (
                           <div className="w-full h-full">
-                            {ann.originalBox && ann !== draft && (
+                            {(ann.originalBox || ann.sourceFont) && ann !== draft && (
                               <svg aria-hidden className="absolute inset-0 pointer-events-none overflow-visible" width="100%" height="100%">
-                                {ann.text?.split('\n').map((line, index) => keepsSourceLine(ann, index, line) ? null : (
-                                  <text key={index} x={ann.textAlign === 'center' ? ann.width / 2 : ann.textAlign === 'right' ? ann.width : 0}
+                                {ann.text?.split('\n').map((value, index) => {
+                                  const { text: line, offset } = replacement(ann, index, value);
+                                  return !line ? null : (
+                                  <text key={index} x={ann.textAlign === 'center' ? ann.width / 2 : ann.textAlign === 'right' ? ann.width : offset}
                                     textAnchor={ann.textAlign === 'center' ? 'middle' : ann.textAlign === 'right' ? 'end' : 'start'}
                                     y={(ann.baseline ?? (ann.fontSize || 14) * .9) + index * (ann.lineHeight || (ann.fontSize || 14) * 1.15)}
-                                    style={{ whiteSpace: 'pre', fontFamily: ann.fontFamily, fontSize: ann.fontSize, fontWeight: ann.fontWeight,
-                                      fontStyle: ann.fontStyle, textDecoration: ann.textDecoration, fill: ann.color }}>{line}</text>
-                                ))}
+                                    style={{ whiteSpace: 'pre', fontFamily: previewFamily(ann), fontSize: ann.fontSize, fontWeight: ann.fontWeight,
+                                      fontStyle: ann.fontStyle, textDecoration: ann.textDecoration, fill: ann.color }}>{previewText(ann, line)}</text>
+                                  );
+                                })}
                               </svg>
                             )}
                             <textarea
                               aria-label="Edit text section"
+                              ref={field => {
+                                if (field && pendingCaret.current?.id === ann.id) {
+                                  const { offset } = pendingCaret.current;
+                                  field.setSelectionRange(offset, offset);
+                                  pendingCaret.current = null;
+                                }
+                              }}
                               spellCheck={false}
                               wrap="off"
                               value={ann.text ?? ''}
@@ -1095,9 +1152,9 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                                 const fontSize = ann.fontSize || 14;
                                 const lines = newText.split('\n');
                                 const ctx = document.createElement('canvas').getContext('2d');
-                                if (ctx) ctx.font = `${ann.fontStyle || 'normal'} ${ann.fontWeight || 'normal'} ${fontSize}px "${ann.fontFamily || 'Arial'}"`;
+                                if (ctx) ctx.font = `${ann.fontStyle || 'normal'} ${ann.fontWeight || 'normal'} ${fontSize}px ${previewFamily(ann)}`;
                                 const width = Math.max(ann.originalBox?.width || ann.width,
-                                  ...lines.map(line => Math.ceil(ctx?.measureText(line).width || 0) + 3));
+                                  ...lines.map(line => Math.ceil(ctx?.measureText(previewText(ann, line)).width || 0) + 3));
                                 const height = Math.max(ann.originalBox?.height || ann.height, (ann.lineHeight || fontSize * 1.15) * lines.length);
                                 updateAnnotation(ann.id, { text: newText, width, height, ...(ann.href ? { href: newText } : {}) });
                               }}
@@ -1130,8 +1187,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                                 fontStyle: ann.fontStyle || 'normal',
                                 textDecoration: ann.textDecoration || 'none',
                                 textAlign: ann.textAlign || 'left',
-                                color: ann.originalBox ? 'transparent' : ann.color || '#000000',
-                                caretColor: '#2856cf',
+                                color: ann.originalBox || ann.sourceFont ? 'transparent' : ann.color || '#000000',
+                                caretColor: 'var(--primary)',
                                 backgroundColor: 'transparent',
                                 lineHeight: (ann.lineHeight || (ann.fontSize || 14) * 1.15) + 'px',
                               }}

@@ -179,10 +179,10 @@ export function UniversalDropOverlay() {
       description: 'Shrink file size with client-side stream optimization',
       icon: Minimize2,
       colorClasses: {
-        activeBorder: 'border-emerald-500 ring-2 ring-emerald-500/30',
-        activeBg: 'bg-emerald-500/10',
-        iconBg: 'bg-emerald-500/15 text-emerald-500',
-        iconColor: 'text-emerald-500',
+        activeBorder: 'border-primary ring-2 ring-primary/30',
+        activeBg: 'bg-primary/10',
+        iconBg: 'bg-primary/15 text-primary',
+        iconColor: 'text-primary',
       },
     },
     {
@@ -191,10 +191,10 @@ export function UniversalDropOverlay() {
       description: 'Cross-convert between PDF, Word, Excel, and Image files',
       icon: Repeat,
       colorClasses: {
-        activeBorder: 'border-blue-500 ring-2 ring-blue-500/30',
-        activeBg: 'bg-blue-500/10',
-        iconBg: 'bg-blue-500/15 text-blue-500',
-        iconColor: 'text-blue-500',
+        activeBorder: 'border-primary ring-2 ring-primary/30',
+        activeBg: 'bg-primary/10',
+        iconBg: 'bg-primary/15 text-primary',
+        iconColor: 'text-primary',
       },
     },
     {
@@ -203,10 +203,10 @@ export function UniversalDropOverlay() {
       description: 'Extract searchable text and structured tables with OCR',
       icon: ScanText,
       colorClasses: {
-        activeBorder: 'border-purple-500 ring-2 ring-purple-500/30',
-        activeBg: 'bg-purple-500/10',
-        iconBg: 'bg-purple-500/15 text-purple-500',
-        iconColor: 'text-purple-500',
+        activeBorder: 'border-primary ring-2 ring-primary/30',
+        activeBg: 'bg-primary/10',
+        iconBg: 'bg-primary/15 text-primary',
+        iconColor: 'text-primary',
       },
     },
   ];

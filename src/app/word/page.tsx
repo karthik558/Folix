@@ -404,7 +404,7 @@ Location: Headquarters Room A
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+              <div className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
                 W
               </div>
               <input
@@ -435,7 +435,7 @@ Location: Headquarters Room A
             <button
               onClick={handleExportDocx}
               disabled={isExporting}
-              className="px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Word (.docx)</span>
@@ -580,7 +580,7 @@ Location: Headquarters Room A
               className="px-2 py-0.5 rounded text-[11px] font-medium hover:bg-secondary text-foreground flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Insert Image into Document"
             >
-              <ImageIcon className="w-3.5 h-3.5 text-blue-500" />
+              <ImageIcon className="w-3.5 h-3.5 text-primary" />
               <span>Add Image</span>
             </button>
           </div>
@@ -678,7 +678,7 @@ Location: Headquarters Room A
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span className="inline-block w-2 h-2 rounded-full bg-primary"></span>
           <span>Client-Side Isolation Active</span>
         </div>
       </footer>

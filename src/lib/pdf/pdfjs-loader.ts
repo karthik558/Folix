@@ -329,6 +329,7 @@ export async function extractTextFromPdf(
   }
 }
 
+import { editorFace, pageGlyphs, type EditorFace } from './editor-fonts';
 import { textSections } from './text-sections';
 import { DetectedTextItem } from '@/types/pdf';
 export type { DetectedTextItem };
@@ -355,6 +356,8 @@ export async function extractPageTextItems(
     const textContent = await page.getTextContent();
 
     const rawItems: DetectedTextItem[] = [];
+    const faces = new Map<string, EditorFace | undefined>();
+    const glyphs = documentProxy ? await pageGlyphs(page, pdfjs.OPS) : null;
     textContent.items.forEach((item: any, idx: number) => {
       if (!item.str || !item.str.trim()) return;
       const tx = item.transform;
@@ -378,7 +381,13 @@ export async function extractPageTextItems(
       const boxY = vy - baseline;
       const boxHeight = baseline + fontSize * Math.abs(style?.descent || -.2);
 
+      const chars = glyphs?.get(item.fontName);
+      if (chars && font?.data && !font.missingFile && !faces.has(item.fontName)) {
+        faces.set(item.fontName, editorFace(item.fontName, font.data, chars, detectedFamily,
+          isBold ? 'bold' : 'normal', isItalic ? 'italic' : 'normal'));
+      }
       rawItems.push({
+        sourceFont: faces.get(item.fontName),
         id: `txt_${pageIndex}_${idx}`,
         text: item.str,
         x: vx,

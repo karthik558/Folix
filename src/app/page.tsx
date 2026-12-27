@@ -212,76 +212,33 @@ export default function HomePage() {
   const quickTools = [
     {
       title: 'Edit PDF',
-      description: 'Modify text, images and pages',
       href: '/editor',
       icon: FileText,
-      iconColor: 'text-red-500 bg-red-500/10 border-red-500/20',
     },
     {
       title: 'Merge PDF',
-      description: 'Combine multiple PDF files',
       href: '/tools/merge-pdf',
       icon: Files,
-      iconColor: 'text-orange-500 bg-orange-500/10 border-orange-500/20',
     },
     {
       title: 'Organize Pages',
-      description: 'Reorder, rotate and remove pages',
       href: '/organize',
       icon: Layers,
-      iconColor: 'text-purple-500 bg-purple-500/10 border-purple-500/20',
     },
     {
       title: 'Convert PDF',
-      description: 'To Word, Excel, PPT and more',
       href: '/convert',
       icon: Repeat,
-      iconColor: 'text-amber-500 bg-amber-500/10 border-amber-500/20',
     },
     {
       title: 'Compress PDF',
-      description: 'Reduce file size without losing quality',
       href: '/tools/compress-pdf',
       icon: Minimize2,
-      iconColor: 'text-rose-500 bg-rose-500/10 border-rose-500/20',
     },
     {
       title: 'Sign & Fill',
-      description: 'Add signatures and fill forms',
       href: '/sign',
       icon: PenTool,
-      iconColor: 'text-blue-500 bg-blue-500/10 border-blue-500/20',
-    },
-  ];
-
-  const officeApps = [
-    {
-      title: 'Word Processor',
-      description: 'Create and edit documents, letters, reports and more.',
-      href: '/word',
-      letter: 'W',
-      bgColor: 'bg-[#2563EB]',
-    },
-    {
-      title: 'Presentation Slides',
-      description: 'Design presentations with modern templates.',
-      href: '/powerpoint',
-      letter: 'P',
-      bgColor: 'bg-[#EA580C]',
-    },
-    {
-      title: 'Spreadsheet Editor',
-      description: 'Work with formulas, data and financial sheets.',
-      href: '/excel',
-      letter: 'X',
-      bgColor: 'bg-[#16A34A]',
-    },
-    {
-      title: 'Image Studio',
-      description: 'Compress, resize, crop, and convert pictures.',
-      href: '/image',
-      letter: 'I',
-      bgColor: 'bg-[#9333EA]',
     },
   ];
 
@@ -315,35 +272,13 @@ export default function HomePage() {
       />
 
       <section className="desk-intro">
-        <div>
-          <h1>My workspace</h1>
-          <p>Open a file to continue, or start a new document.</p>
-          <div className="flex flex-wrap gap-3 mt-6">
-            <button className="desk-open" onClick={() => fileInputRef.current?.click()}>
-              <Files size={17}/>Open file
-            </button>
-            <button className="desk-new" onClick={handleCreateNewDoc}><Plus size={17}/>New PDF</button>
-          </div>
+        <h1>Workspace</h1>
+        <div className="flex gap-2">
+          <button className="desk-new" onClick={handleCreateNewDoc}><Plus size={16}/>New PDF</button>
+          <button className="desk-open" onClick={() => fileInputRef.current?.click()}>
+            <Files size={16}/>Open file
+          </button>
         </div>
-        <svg className="desk-art" aria-hidden viewBox="0 0 360 200" fill="none">
-          <circle cx="190" cy="104" r="95" fill="#b6e9da"/>
-          <path d="M58 152h246" stroke="#599d94" strokeDasharray="3 5"/>
-          <g transform="rotate(-14 158 108)">
-            <rect x="91" y="42" width="112" height="137" rx="10" fill="#245453"/>
-            <rect x="99" y="50" width="97" height="120" rx="6" fill="#63caaa"/>
-          </g>
-          <g transform="rotate(10 214 100)">
-            <path d="M149 26q0-9 9-9h83l30 29v116q0 9-9 9H158q-9 0-9-9Z" fill="white" stroke="#285755" strokeWidth="2"/>
-            <path d="M241 18v21q0 7 7 7h22" fill="#b6e9da" stroke="#285755" strokeWidth="2"/>
-            <path d="M169 48h45" stroke="#132f36" strokeWidth="7"/>
-            <path d="M169 70h80m-80 12h70m-70 12h76" stroke="#bad5cf" strokeWidth="4"/>
-            <path d="M168 137l16-17 13 8 22-19 12 8 19-12" stroke="#008069" strokeWidth="4"/>
-          </g>
-          <path d="M100 151l16-25 103-69q6-4 11 2l6 9q4 6-2 10l-103 69Z" fill="#ffbd72" stroke="#285755" strokeWidth="2"/>
-          <path d="M116 126l15 21-31 4Z" fill="#fff5dc" stroke="#285755" strokeWidth="2"/>
-          <path d="M100 151l7-12 7 10Z" fill="#285755"/>
-          <path d="M209 64l15 21" stroke="#285755" strokeWidth="6"/>
-        </svg>
       </section>
 
       {/* 2. Quick Tools Grid: 6 Rectangular Cards with Chevron on top-right */}
@@ -359,68 +294,20 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="quick-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="quick-grid">
           {quickTools.map((tool) => {
             const Icon = tool.icon;
             return (
               <Link
                 key={tool.title}
                 href={tool.href}
-                className="p-3.5 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex flex-col justify-between min-h-29.5 group cursor-pointer"
+                className="quick-action"
               >
-                <div className="flex items-center justify-between w-full">
-                  <div
-                    className={`w-8 h-8 rounded-md flex items-center justify-center border transition-transform group-hover:scale-105 ${tool.iconColor}`}
-                  >
-                    <Icon className="w-4 h-4 stroke-2" />
-                  </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/40 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                </div>
-
-                <div className="space-y-0.5 pt-2">
-                  <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
-                    {tool.title}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
-                    {tool.description}
-                  </p>
-                </div>
+                <Icon size={19} strokeWidth={1.75}/>
+                <span>{tool.title}</span>
               </Link>
             );
           })}
-        </div>
-      </div>
-
-      {/* 3. Office & Creative Studio Applications */}
-      <div className="space-y-3">
-        <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Editors</h2>
-
-        <div className="studio-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {officeApps.map((app) => (
-            <Link
-              key={app.title}
-              href={app.href}
-              className="p-3.5 sm:p-4 rounded-lg bg-card border border-border hover:border-border-strong hover:shadow-xs transition-all flex items-center justify-between gap-3 group cursor-pointer"
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`w-9 h-9 rounded-md ${app.bgColor} text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-2xs`}
-                >
-                  {app.letter}
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-xs font-bold text-foreground group-hover:text-primary transition-colors truncate">
-                    {app.title}
-                  </h3>
-                  <p className="text-[11px] text-muted-foreground truncate mt-0.5">
-                    {app.description}
-                  </p>
-                </div>
-              </div>
-
-              <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0" />
-            </Link>
-          ))}
         </div>
       </div>
 
@@ -452,6 +339,10 @@ export default function HomePage() {
               })}
             </div>
           </div>
+          <div className="view-switch">
+            <button aria-label="List view" aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}><List size={16}/></button>
+            <button aria-label="Grid view" aria-pressed={viewMode === 'grid'} onClick={() => setViewMode('grid')}><LayoutGrid size={16}/></button>
+          </div>
         </div>
 
         {/* List View Table */}
@@ -459,7 +350,7 @@ export default function HomePage() {
           <div className="rounded-lg border border-border bg-card overflow-hidden shadow-2xs">
             {filteredFiles.length === 0 ? (
               <div className="p-10 text-center text-xs text-muted-foreground space-y-2">
-                <FileText className="w-8 h-8 mx-auto text-muted-foreground/40 stroke-[1.5]" />
+                <FileText className="w-8 h-8 mx-auto text-muted-foreground stroke-[1.5]" />
                 <p className="font-semibold text-foreground">No recent documents found</p>
                 <p className="text-[11px]">Open or create a PDF above to begin working</p>
               </div>
@@ -506,7 +397,7 @@ export default function HomePage() {
                               {isSelected ? (
                                 <CheckSquare className="w-4 h-4 text-primary" />
                               ) : (
-                                <Square className="w-4 h-4 text-muted-foreground/60" />
+                                <Square className="w-4 h-4 text-muted-foreground" />
                               )}
                             </button>
                           </td>
@@ -515,22 +406,22 @@ export default function HomePage() {
                           <td className="py-3 px-4 min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
                               {fileType === 'PDF' && (
-                                <div className="w-6 h-6 rounded-md bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500 shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-secondary flex items-center justify-center text-primary shrink-0">
                                   <FileText className="w-3.5 h-3.5 stroke-2" />
                                 </div>
                               )}
                               {fileType === 'Word' && (
-                                <div className="w-6 h-6 rounded-md bg-[#2563EB] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-secondary text-foreground font-bold text-[10px] flex items-center justify-center shrink-0">
                                   W
                                 </div>
                               )}
                               {fileType === 'Excel' && (
-                                <div className="w-6 h-6 rounded-md bg-[#16A34A] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-secondary text-foreground font-bold text-[10px] flex items-center justify-center shrink-0">
                                   X
                                 </div>
                               )}
                               {fileType === 'PowerPoint' && (
-                                <div className="w-6 h-6 rounded-md bg-[#EA580C] text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                                <div className="w-6 h-6 rounded-md bg-secondary text-foreground font-bold text-[10px] flex items-center justify-center shrink-0">
                                   P
                                 </div>
                               )}
@@ -564,7 +455,7 @@ export default function HomePage() {
                                   setQuickLookFile(item);
                                   setIsQuickLookOpen(true);
                                 }}
-                                className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-foreground transition-colors cursor-pointer"
+                                className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                                 title="Quick Look Preview (Space)"
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -572,16 +463,16 @@ export default function HomePage() {
 
                               <button
                                 onClick={() => toggleStar(item.id)}
-                                className={`p-1 rounded hover:bg-secondary transition-colors ${item.isStarred ? 'text-amber-500' : 'text-muted-foreground/40 hover:text-muted-foreground'
+                                className={`p-1 rounded hover:bg-secondary transition-colors ${item.isStarred ? 'text-primary' : 'text-muted-foreground hover:text-muted-foreground'
                                   }`}
                                 title={item.isStarred ? 'Unstar' : 'Star'}
                               >
-                                <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-amber-500' : ''}`} />
+                                <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-primary' : ''}`} />
                               </button>
 
                               <button
                                 onClick={() => removeFile(item.id)}
-                                className="p-1 rounded text-muted-foreground/60 hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
+                                className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                                 title="Delete file"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -610,22 +501,22 @@ export default function HomePage() {
                 >
                   <div className="flex items-center justify-between mb-3">
                     {fileType === 'PDF' && (
-                      <div className="w-7 h-7 rounded-md bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-500">
+                      <div className="w-7 h-7 rounded-md bg-secondary flex items-center justify-center text-primary">
                         <FileText className="w-4 h-4 stroke-2" />
                       </div>
                     )}
                     {fileType === 'Word' && (
-                      <div className="w-7 h-7 rounded-md bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-secondary text-foreground font-bold text-xs flex items-center justify-center">
                         W
                       </div>
                     )}
                     {fileType === 'Excel' && (
-                      <div className="w-7 h-7 rounded-md bg-[#16A34A] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-secondary text-foreground font-bold text-xs flex items-center justify-center">
                         X
                       </div>
                     )}
                     {fileType === 'PowerPoint' && (
-                      <div className="w-7 h-7 rounded-md bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center">
+                      <div className="w-7 h-7 rounded-md bg-secondary text-foreground font-bold text-xs flex items-center justify-center">
                         P
                       </div>
                     )}
@@ -637,7 +528,7 @@ export default function HomePage() {
                           setQuickLookFile(item);
                           setIsQuickLookOpen(true);
                         }}
-                        className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-foreground transition-colors"
+                        className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                         title="Quick Look (Space)"
                       >
                         <Eye className="w-3.5 h-3.5" />
@@ -648,9 +539,9 @@ export default function HomePage() {
                           e.stopPropagation();
                           toggleStar(item.id);
                         }}
-                        className="p-1 rounded hover:bg-secondary text-muted-foreground/40 hover:text-amber-500 transition-colors"
+                        className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-primary transition-colors"
                       >
-                        <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
+                        <Star className={`w-3.5 h-3.5 ${item.isStarred ? 'fill-primary text-primary' : ''}`} />
                       </button>
                     </div>
                   </div>

@@ -10,6 +10,7 @@ import {
   Menu,
   LayoutGrid,
 } from 'lucide-react';
+import { FolixLogo } from './FolixLogo';
 import { InstallButton } from '@/components/common/InstallButton';
 import { CloseStudio } from '@/components/workspace/CloseStudio';
 import { CommandPalette } from '@/components/common/CommandPalette';
@@ -183,7 +184,10 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             </button>
           )}
 
-          <button type="button"
+          <Link href="/" className="shrink-0 md:hidden" aria-label="Folix home">
+            <FolixLogo width={73} />
+          </Link>
+          <button type="button" aria-label="Find a tool or file"
             onClick={() => {
               setPaletteTab('all');
               setIsPaletteOpen(true);

@@ -473,7 +473,7 @@ function ConvertContent() {
                 <button
                   onClick={handleConvertPdfToWord}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>{progressText || (legacyWord ? 'Convert to Word (.doc)' : 'Convert to Word (.docx)')}</span>
@@ -537,7 +537,7 @@ function ConvertContent() {
                 <button
                   onClick={handleConvertPdfToExcel}
                   disabled={isProcessing}
-                  className="px-4 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-2"
+                  className="px-4 py-2 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-xs flex items-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>{progressText || 'Convert to Excel Spreadsheet (.xlsx)'}</span>

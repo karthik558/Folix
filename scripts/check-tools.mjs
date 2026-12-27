@@ -181,6 +181,15 @@ async function run(suite) {
       assert.equal(await field.inputValue(), 'Line 0\nLine 1\nLine 2');
       assert.deepEqual(await field.evaluate(el => [el.style.fontWeight, el.style.fontStyle, el.style.lineHeight]), ['bold', 'italic', '19px']);
       assert.ok(bytes.equals(await download(/^Export$/)), 'selection alone changed exported bytes');
+      await field.focus();
+      await field.evaluate(el => el.setSelectionRange(6, 6));
+      await page.keyboard.type(' added');
+      assert.equal(await field.inputValue(), 'Line 0 added\nLine 1\nLine 2');
+      const overlay = page.locator('.document-sheet svg text');
+      assert.equal(await overlay.count(), 1);
+      assert.equal(await overlay.textContent(), ' added');
+      assert.ok(Number(await overlay.getAttribute('x')) > 0);
+      assert.equal(await page.locator('[style*="z-index: 12"] > div').count(), 0);
       await field.fill('Line 0\nReplacement\nLine 2');
       await page.getByRole('link', { name: 'Convert', exact: true }).click();
       await page.waitForURL('**/convert');

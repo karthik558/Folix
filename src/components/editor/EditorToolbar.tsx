@@ -136,7 +136,7 @@ export function EditorToolbar({
         <div className="flex items-center gap-2">
           {/* Document Tab */}
           <div className="editor-name">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Loaded locally" />
+            <span className="w-2 h-2 rounded-full bg-primary shrink-0" title="Loaded locally" />
             {isEditingName ? (
               <input
                 type="text"

@@ -39,6 +39,7 @@ export interface Point {
 }
 
 export interface Annotation {
+  sourceFont?: import('@/lib/pdf/editor-fonts').EditorFace;
   id: string;
   pageIndex: number;
   type: AnnotationType;
@@ -84,6 +85,7 @@ export interface OriginalTextBox {
 }
 
 export interface DetectedTextItem {
+  sourceFont?: import('@/lib/pdf/editor-fonts').EditorFace;
   lines?: DetectedTextItem[];
   lineHeight?: number;
   baseline?: number;

@@ -275,7 +275,7 @@ export function PropertiesPanel({
         {/* 1. Header with Close Button */}
         <div className="flex items-center justify-between pb-2 border-b border-border/70">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-500">
+            <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
               <ImageIcon className="w-4 h-4" />
             </div>
             <div>
@@ -333,7 +333,7 @@ export function PropertiesPanel({
               onClick={handleDownloadImage}
               className="w-full px-2 py-1 rounded-md bg-card border border-border hover:bg-secondary text-foreground text-xs font-semibold transition-colors shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-3 h-3 text-blue-500" />
+              <Download className="w-3 h-3 text-primary" />
               <span>Export</span>
             </button>
           </div>
@@ -730,9 +730,9 @@ export function PropertiesPanel({
           {onAddWatermarkClick && (
             <button
               onClick={onAddWatermarkClick}
-              className="px-2.5 py-2 rounded-lg border border-border hover:border-blue-500/50 bg-secondary/40 hover:bg-card text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer col-span-2"
+              className="px-2.5 py-2 rounded-lg border border-border hover:border-primary/50 bg-secondary/40 hover:bg-card text-foreground text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer col-span-2"
             >
-              <LinkIcon className="w-3.5 h-3.5 text-blue-500" />
+              <LinkIcon className="w-3.5 h-3.5 text-primary" />
               <span className="truncate">Quick Watermark</span>
             </button>
           )}

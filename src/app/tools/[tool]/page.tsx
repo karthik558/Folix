@@ -638,7 +638,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                         {card.type === 'pdf' ? (
                           <FileText className="w-6 h-6 mb-1 text-primary" />
                         ) : (
-                          <ImageIcon className="w-6 h-6 mb-1 text-teal-500" />
+                          <ImageIcon className="w-6 h-6 mb-1 text-primary" />
                         )}
                         <span className="text-[10px] truncate max-w-22.5">
                           {card.type.toUpperCase()}

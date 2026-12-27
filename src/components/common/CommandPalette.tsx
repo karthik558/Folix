@@ -247,7 +247,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'Action',
         section: 'Actions',
         icon: Upload,
-        iconColor: 'text-primary bg-primary/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘O',
         action: () => fileInputRef.current?.click(),
       },
@@ -257,7 +257,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'Action',
         section: 'Actions',
         icon: Plus,
-        iconColor: 'text-emerald-500 bg-emerald-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘N',
         action: handleCreateNew,
       },
@@ -267,7 +267,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'Action',
         section: 'Actions',
         icon: isDark ? Sun : Moon,
-        iconColor: 'text-amber-500 bg-amber-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘⇧D',
         action: handleToggleTheme,
       },
@@ -277,7 +277,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'Help',
         section: 'Actions',
         icon: Keyboard,
-        iconColor: 'text-indigo-500 bg-indigo-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '?',
         action: () => setShowShortcuts(true),
       },
@@ -294,7 +294,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'App',
         section: 'Suites',
         icon: PenLine,
-        iconColor: 'text-red-500 bg-red-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘2',
         action: () => { onClose(); router.push('/editor'); },
       },
@@ -304,7 +304,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'App',
         section: 'Suites',
         icon: Table,
-        iconColor: 'text-emerald-500 bg-emerald-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘3',
         action: () => { onClose(); router.push('/excel'); },
       },
@@ -314,7 +314,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'App',
         section: 'Suites',
         icon: Presentation,
-        iconColor: 'text-amber-500 bg-amber-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘4',
         action: () => { onClose(); router.push('/powerpoint'); },
       },
@@ -324,7 +324,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: 'App',
         section: 'Suites',
         icon: FileText,
-        iconColor: 'text-blue-500 bg-blue-500/10',
+        iconColor: 'text-primary bg-secondary',
         shortcut: '⌘5',
         action: () => { onClose(); router.push('/word'); },
       },
@@ -337,17 +337,13 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     return recentFiles.slice(0, 4).map((rf) => {
       const type = rf.type || 'PDF';
       let IconComp = FileText;
-      let colorClass = 'text-red-500 bg-red-500/10';
 
       if (type === 'Word') {
         IconComp = FileText;
-        colorClass = 'text-blue-500 bg-blue-500/10';
       } else if (type === 'Excel') {
         IconComp = Table;
-        colorClass = 'text-emerald-500 bg-emerald-500/10';
       } else if (type === 'PowerPoint') {
         IconComp = Presentation;
-        colorClass = 'text-amber-500 bg-amber-500/10';
       }
 
       return {
@@ -356,7 +352,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         category: type,
         section: 'Recents',
         icon: IconComp,
-        iconColor: colorClass,
+        iconColor: 'text-primary bg-secondary',
         badge: rf.modified,
         action: () => handleOpenRecent(rf),
       };

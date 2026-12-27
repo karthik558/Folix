@@ -230,9 +230,9 @@ export function QuickLookModal({
             <div
               className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
                 fileType === 'Word'
-                  ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
+                  ? 'bg-primary/10 text-primary border border-primary/20'
                   : fileType === 'Excel'
-                  ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20'
+                  ? 'bg-primary/10 text-primary border border-primary/20'
                   : fileType === 'PowerPoint'
                   ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
                   : 'bg-primary/10 text-primary border border-primary/20'
@@ -340,7 +340,7 @@ export function QuickLookModal({
           ) : fileType === 'Word' ? (
             <div className="w-full max-w-lg bg-card border border-border rounded-lg p-6 shadow-md space-y-3">
               <div className="border-b border-border/60 pb-3 flex items-center justify-between">
-                <span className="text-xs font-bold text-blue-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-primary uppercase tracking-wider">
                   Word Document Preview
                 </span>
                 <span className="text-[11px] text-muted-foreground">Native OpenXML Format</span>
@@ -360,7 +360,7 @@ export function QuickLookModal({
           ) : fileType === 'Excel' ? (
             <div className="w-full max-w-lg bg-card border border-border rounded-lg p-4 shadow-md space-y-3">
               <div className="border-b border-border/60 pb-2 flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-500 uppercase tracking-wider">
+                <span className="text-xs font-bold text-primary uppercase tracking-wider">
                   Spreadsheet Preview
                 </span>
                 <span className="text-[11px] font-mono text-muted-foreground">Sheet 1 • 6 Columns</span>
@@ -388,7 +388,7 @@ export function QuickLookModal({
                     <tr className="bg-secondary/20">
                       <td className="py-1.5 px-3 text-muted-foreground">3</td>
                       <td className="py-1.5 px-3 font-semibold text-primary">Net Margin</td>
-                      <td className="py-1.5 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                      <td className="py-1.5 px-3 text-right font-bold text-primary">
                         $82,400.00
                       </td>
                     </tr>

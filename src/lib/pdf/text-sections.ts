@@ -1,7 +1,7 @@
 import type { DetectedTextItem } from '@/types/pdf';
 
 function sameStyle(a: DetectedTextItem, b: DetectedTextItem) {
-  return a.fontFamily === b.fontFamily && a.fontStyle === b.fontStyle &&
+  return a.sourceFont === b.sourceFont && a.fontFamily === b.fontFamily && a.fontStyle === b.fontStyle &&
     a.fontWeight === b.fontWeight && Math.abs(a.fontSize - b.fontSize) < 0.5;
 }
 
@@ -48,10 +48,19 @@ export function textSections(items: DetectedTextItem[]) {
 export function keepsSourceLine(ann: import('@/types/pdf').Annotation, index: number, text: string | undefined) {
   const box = ann.originalBox;
   const original = box?.lines?.[index];
-  return !!original && !!box && !ann.hidden && original.text === text &&
+  return !!original && !!box && !ann.hidden && !!text?.startsWith(original.text) &&
     ann.x === box.x && ann.y === box.y && ann.fontSize === original.fontSize &&
     ann.fontFamily === original.fontFamily && ann.fontWeight === original.fontWeight &&
     ann.fontStyle === original.fontStyle && (!ann.textAlign || ann.textAlign === 'left') &&
     (!ann.textDecoration || ann.textDecoration === 'none') && ann.color === box.sourceColor &&
     (!ann.backgroundColor || ann.backgroundColor === 'transparent');
+}
+
+// Appending text should leave the original prefix exactly where it was.
+export function replacement(ann: import('@/types/pdf').Annotation, index: number, text: string) {
+  const source = ann.originalBox?.lines?.[index];
+  if (source && keepsSourceLine(ann, index, text)) {
+    return { text: text.slice(source.text.length), offset: source.x - ann.x + source.width };
+  }
+  return { text, offset: 0 };
 }

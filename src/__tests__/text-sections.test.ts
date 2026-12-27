@@ -37,3 +37,15 @@ it('leaves source lines untouched until the section is changed and supports undo
   store.getState().reset();
   expect(store.getState()).toMatchObject({ selectedItemId: null, draft: null, historyIndex: 0 });
 });
+
+it('preserves the exact source prefix when more text is typed on a line', async () => {
+  const { replacement } = await import('../lib/pdf/text-sections');
+  const [block] = textSections([line('Invoice', 42, 22)]);
+  const edited: Annotation = {
+    ...block, type: 'text', pageIndex: 0, text: 'Invoice 123',
+    originalBox: { ...block, pageIndex: 0 },
+  };
+  expect(replacement(edited, 0, edited.text!)).toEqual({ text: ' 123', offset: 120 });
+  expect(replacement({ ...edited, fontWeight: 'bold' }, 0, edited.text!))
+    .toEqual({ text: 'Invoice 123', offset: 0 });
+});

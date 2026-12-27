@@ -5,7 +5,8 @@ import {
   degrees,
   RGB, PDFString, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
 } from 'pdf-lib';
-import { keepsSourceLine } from './text-sections';
+import { activeFace, previewFamily, previewText } from './editor-fonts';
+import { keepsSourceLine, replacement } from './text-sections';
 import { Annotation } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
 
@@ -246,21 +247,23 @@ export async function applyAnnotationsToPdf(
         });
       }
 
-      for (const [index, line] of textLines.entries()) {
-        if (!line || keepsSourceLine(ann, index, line)) continue;
+      for (const [index, value] of textLines.entries()) {
+        const { text: line, offset: prefixWidth } = replacement(ann, index, value);
+        if (!line) continue;
         const textY = pageHeight - ann.y - (ann.baseline ?? fontSize * .9) - index * (ann.lineHeight || fontSize * 1.15);
         const standard = ['', 'arial', 'helvetica', 'times new roman', 'courier new', 'bold'].includes(fam);
         const supported = new Set(font.getCharacterSet());
         const canEncode = Array.from(line).every(char => supported.has(char.codePointAt(0)!));
         // Preserve browser-rendered faces and non-WinAnsi characters on the
         // changed line only. Never silently replace unsupported glyphs with spaces.
-        if (typeof document !== 'undefined' && (!standard || !canEncode)) {
+        if (typeof document !== 'undefined' && (activeFace(ann) || !standard || !canEncode)) {
           const canvas = document.createElement('canvas');
           const ctx = canvas.getContext('2d');
           if (!ctx) throw new Error('Cannot render text with the chosen font.');
-          const cssFont = `${isI ? 'italic' : 'normal'} ${isB ? 'bold' : 'normal'} ${fontSize}px "${ann.fontFamily || 'Arial'}", sans-serif`;
+          const cssFont = `${isI ? 'italic' : 'normal'} ${isB ? 'bold' : 'normal'} ${fontSize}px ${previewFamily(ann)}`;
           ctx.font = cssFont;
-          const measured = ctx.measureText(line);
+          const display = previewText(ann, line);
+          const measured = ctx.measureText(display);
           const width = measured.width + fontSize;
           const height = 2 * fontSize;
           const scale = Math.min(4, 8192 / Math.max(width, height));
@@ -269,14 +272,14 @@ export async function applyAnnotationsToPdf(
           ctx.scale(scale, scale);
           ctx.font = cssFont;
           ctx.fillStyle = ann.color || '#000000';
-          ctx.fillText(line, fontSize / 2, fontSize * 1.4);
+          ctx.fillText(display, fontSize / 2, fontSize * 1.4);
           if (ann.textDecoration === 'underline' || ann.textDecoration === 'line-through') {
             ctx.fillRect(fontSize / 2, fontSize * (ann.textDecoration === 'underline' ? 1.5 : 1.1), measured.width, fontSize * .06);
           }
           const image = await pdfDoc.embedPng(canvas.toDataURL());
           const offset = ann.textAlign === 'center' ? .5 : ann.textAlign === 'right' ? 1 : 0;
           page.drawImage(image, {
-            x: ann.x - fontSize / 2 + (ann.width - measured.width) * offset,
+            x: ann.x + prefixWidth - fontSize / 2 + (ann.width - measured.width) * offset,
             y: textY + 1.4 * fontSize - canvas.height / scale,
             width: canvas.width / scale, height: canvas.height / scale, opacity: ann.opacity ?? 1,
           });
@@ -284,7 +287,7 @@ export async function applyAnnotationsToPdf(
         }
         const cleanText = canEncode ? line : sanitizeTextForPdf(line, font);
         const textWidth = font.widthOfTextAtSize(cleanText, fontSize);
-        let textX = ann.x;
+        let textX = ann.x + prefixWidth;
         if (ann.textAlign === 'center') {
           textX = ann.x + Math.max(0, (ann.width - textWidth) / 2);
         } else if (ann.textAlign === 'right') {
