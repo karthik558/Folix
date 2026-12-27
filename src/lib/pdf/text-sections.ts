@@ -14,7 +14,8 @@ export function textSections(items: DetectedTextItem[]) {
     const item = { ...source };
     const prev = lines.at(-1);
     const gap = prev ? item.x - prev.x - prev.width : Infinity;
-    if (prev && sameStyle(prev, item) && Math.abs(prev.y - item.y) < 2 &&
+    // List markers can be separate drawing operations with their own indent.
+    if (prev && !prev.native && !item.native && !/^[•▪–—-]$/.test(prev.text) && sameStyle(prev, item) && Math.abs(prev.y - item.y) < 2 &&
         gap >= -1 && gap < item.fontSize * .85) {
       prev.text += (gap > item.fontSize * .14 && !/\s$/.test(prev.text) && !/^\s/.test(item.text) ? ' ' : '') + item.text;
       prev.width = item.x + item.width - prev.x;
@@ -45,7 +46,7 @@ export function textSections(items: DetectedTextItem[]) {
   return sections;
 }
 
-function sameLayout(ann: Annotation, original: DetectedTextItem) {
+export function sameLayout(ann: Annotation, original: DetectedTextItem) {
   const box = ann.originalBox;
   return box && !ann.hidden && ann.x === box.x && ann.y === box.y &&
     ann.fontSize === original.fontSize && ann.fontFamily === original.fontFamily &&

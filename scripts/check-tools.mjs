@@ -213,6 +213,85 @@ async function run(suite) {
       await button.waitFor({ state: 'hidden' });
       await other.close();
     }
+    if (suite === 'text-fidelity') {
+      const document = await PDFDocument.create();
+      const sheet = document.addPage([480, 400]);
+      const bold = await document.embedFont('Helvetica-Bold');
+      const regular = await document.embedFont('Helvetica');
+      const italic = await document.embedFont('Times-BoldItalic');
+      sheet.drawText('Sample Name', { x: 45, y: 355, font: bold, size: 19 });
+      sheet.drawText('123 456 | hello@example.org', { x: 45, y: 326, font: regular, size: 8.5 });
+      sheet.drawText('OVERVIEW', { x: 45, y: 300, font: bold, size: 10.2 });
+      sheet.drawLine({ start: { x: 45, y: 297 }, end: { x: 415, y: 297 }, thickness: .55 });
+      sheet.drawText('Project environment', { x: 45, y: 260, font: bold, size: 9.2 });
+      const edge = 45 + [...'Project environment'].reduce((width, char) => width + bold.widthOfTextAtSize(char, 9.2), 0);
+      sheet.drawText('— Description stays fixed', { x: edge + 2.5, y: 260, font: regular, size: 9.2 });
+      sheet.drawText('Fine print', { x: 45, y: 225, font: italic, size: 6 });
+      const input = Buffer.from(await document.save());
+      const targets = () => page.locator('[title="Click to edit text"]');
+      const canvas = () => page.locator('.document-sheet canvas').last();
+      const pixels = () => canvas().evaluate(el => el.toDataURL());
+      const edits = [
+        ['Sample Name', 355, 19], ['123 456 | hello@example.org', 326, 8.5],
+        ['OVERVIEW', 300, 10.2], ['Project environment', 260, 9.2], ['Fine print', 225, 6],
+      ];
+      for (const rebuild of [false, true]) {
+        await open('/editor');
+        await upload(input);
+        await targets().first().waitFor();
+        if (rebuild) {
+          await page.getByRole('button', { name: 'Rebuild', exact: true }).click();
+          await page.getByText(/Rebuilt 1 page/).waitFor();
+        }
+        assert.equal(await targets().count(), 6);
+        let prior = await pixels();
+        for (const [text, baseline, size] of edits) {
+          const index = await targets().evaluateAll((nodes, y) => nodes.findIndex(node =>
+            parseFloat(node.style.left) === 45 && parseFloat(node.style.top) < y &&
+            parseFloat(node.style.top) + parseFloat(node.style.height) >= y), 400 - baseline);
+          assert.ok(index >= 0, text);
+          await targets().nth(index).click();
+          const field = page.locator('textarea:focus');
+          assert.equal(await field.inputValue(), text);
+          await field.evaluate(el => el.setSelectionRange(3, 3));
+          await page.keyboard.type('X');
+          await page.locator('canvas[data-rendered=true]').waitFor();
+          const active = await pixels();
+          assert.notEqual(active, prior);
+          const changedOutside = await canvas().evaluate(async (el, { prior, baseline, size, right }) => {
+            const img = new Image();
+            img.src = prior;
+            await img.decode();
+            const base = document.createElement('canvas');
+            base.width = el.width;
+            base.height = el.height;
+            const ctx = base.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const a = ctx.getImageData(0, 0, el.width, el.height).data;
+            const b = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+            for (let i = 0; i < a.length; i += 4) {
+              if (a[i] === b[i] && a[i+1] === b[i+1] && a[i+2] === b[i+2]) continue;
+              const x = (i / 4 % el.width) * 480 / el.width;
+              const y = 400 - Math.floor(i / 4 / el.width) * 400 / el.height;
+              if (x < 44 || x > right || y > baseline + size + 1 || y < baseline - size * .25) return true;
+            }
+            return false;
+          }, { prior, baseline, size, right: baseline === 260 ? edge + 1 : 450 });
+          assert.equal(changedOutside, false, text);
+          await page.locator('.document-sheet').click({ position: { x: 10, y: 10 } });
+          assert.ok((await pixels()) === active, 'Deselect changed page pixels');
+          prior = active;
+        }
+        const saved = await download(/^Export$/);
+        const [content] = await pages(saved);
+        for (const [text] of edits) assert.ok(content.includes(text.slice(0, 3) + 'X' + text.slice(3)), text);
+        await open('/editor');
+        await upload(saved);
+        await targets().first().waitFor();
+        assert.equal(await targets().count(), 6);
+        assert.ok((await pixels()) === prior, 'Reopening changed page pixels');
+      }
+    }
     if (suite === 'rebuild') {
       const fixture = await PDFDocument.create();
       const font = await fixture.embedFont('Helvetica-Bold');
@@ -330,14 +409,15 @@ async function run(suite) {
       await field.evaluate(el => el.setSelectionRange(6, 6));
       await page.keyboard.type(' added');
       assert.equal(await field.inputValue(), 'Line 0 added\nLine 1\nLine 2');
-      const overlay = page.locator('.document-sheet svg text');
-      assert.equal(await overlay.count(), 1);
-      assert.equal(await overlay.textContent(), ' added');
-      assert.ok(Number(await overlay.getAttribute('x')) > 0);
+      const rendered = page.locator('.document-sheet canvas[data-rendered=true]');
+      await rendered.waitFor();
+      assert.equal(await page.locator('.document-sheet svg text').count(), 0);
       assert.equal(await page.locator('[style*="z-index: 12"] > div').count(), 0);
       await field.fill('Line 9\nLine 1\nLine 2');
-      assert.equal(await overlay.textContent(), '9');
-      assert.ok(Number(await overlay.getAttribute('x')) > 0);
+      await rendered.waitFor();
+      const [changed] = await pages(await download(/^Export$/));
+      assert.match(changed, /Line 9/);
+      assert.doesNotMatch(changed, /Line 0/);
       await field.fill('Line 0\nReplacement\nLine 2');
       await page.getByRole('link', { name: 'Convert', exact: true }).click();
       await page.waitForURL('**/convert');
@@ -411,7 +491,7 @@ async function run(suite) {
   }
 }
 
-const suites = ['theme', 'rebuild', 'controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
+const suites = ['text-fidelity', 'theme', 'rebuild', 'controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
 const selected = process.argv.slice(2);
 for (const name of selected.length ? selected : suites) {
   assert.ok(suites.includes(name), name);

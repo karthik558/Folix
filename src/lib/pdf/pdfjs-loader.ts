@@ -332,6 +332,7 @@ export async function extractTextFromPdf(
 }
 
 import { editorFace, pageGlyphs, pdfFontFamily, type EditorFace } from './editor-fonts';
+import { bindNativeLines } from './native-text';
 import { textSections } from './text-sections';
 import { DetectedTextItem } from '@/types/pdf';
 export type { DetectedTextItem };
@@ -402,7 +403,9 @@ export async function extractPageTextItems(
       });
     });
 
-    return textSections(rawItems);
+    const items = scale === 1 && !rotation
+      ? await bindNativeLines(pdfBytes, pageIndex, rawItems, viewport.width) : rawItems;
+    return textSections(items);
   } catch (err) {
     if (strict) throw err;
     return [];

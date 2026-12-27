@@ -85,6 +85,7 @@ export interface OriginalTextBox {
 }
 
 export interface DetectedTextItem {
+  native?: import('@/lib/pdf/native-text').NativeLine;
   breaks?: { index: number; x: number; gap: number }[];
   sourceFont?: import('@/lib/pdf/editor-fonts').EditorFace;
   lines?: DetectedTextItem[];

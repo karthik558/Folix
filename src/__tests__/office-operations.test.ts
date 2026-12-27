@@ -226,11 +226,12 @@ describe('Folix Office Suite Engines', () => {
 
     // Verifying right tab stop exists for the date
     expect(docXml).toContain('<w:tab w:val="right"');
-    // Verifying underline border exists for section header
-    expect(docXml).toContain('<w:bottom w:val="single"');
+    expect(docXml).not.toContain('<w:pBdr>');
+    expect(docXml).toContain('w:ascii="Arial"');
+    expect(docXml).toContain('w:lineRule="exact"');
   });
 
-  it('11. Converts complex tabular and form PDF into native Word tables with borders and shading', async () => {
+  it('11. Preserves aligned form fields without inventing table borders or shading', async () => {
     const pdfDoc = await PDFDocument.create();
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
@@ -257,14 +258,52 @@ describe('Folix Office Suite Engines', () => {
     const zip = await JSZip.loadAsync(docxBytes);
     const docXml = await zip.file('word/document.xml')!.async('text');
 
-    // Verifying native Word table grid was generated
-    expect(docXml).toContain('<w:tbl>');
-    expect(docXml).toContain('<w:tblGrid>');
-    expect(docXml).toContain('<w:gridCol');
+    expect(docXml).not.toMatch(/<w:(tbl|shd|pBdr)/);
+    expect(docXml).toContain('<w:tab w:val="left" w:pos="5000"/>');
+    expect(docXml).toContain('<w:tab w:val="left" w:pos="8000"/>');
     expect(docXml).toContain('SIM RECHARGE');
     expect(docXml).toContain('361');
     expect(docXml).toContain('KARTHIK');
     expect(docXml).toContain('02/12/2025');
+  });
+
+  it('keeps separate headings, bold inline labels, drawn rules and source page boundaries', async () => {
+    const pdf = await PDFDocument.create();
+    const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+    const regular = await pdf.embedFont(StandardFonts.Helvetica);
+    const italic = await pdf.embedFont(StandardFonts.TimesRomanBoldItalic);
+    const first = pdf.addPage([612, 792]);
+    first.drawText('Report', { x: 44, y: 720, size: 22, font: italic });
+    const page = pdf.addPage([800, 500]);
+    for (let i = 0; i < 6; i++) {
+      const y = 450 - i * 13.6;
+      page.drawText('Certificate ' + i, { x: 45, y, size: 9.2, font: regular });
+      page.drawText('2026', { x: 710, y, size: 9.2, font: regular });
+    }
+    page.drawText('EDUCATION', { x: 45, y: 340, size: 10.2, font: bold });
+    page.drawLine({ start: { x: 45, y: 337 }, end: { x: 730, y: 337 }, thickness: 0.55 });
+    page.drawText('Project', { x: 45, y: 320, size: 9.2, font: bold });
+    page.drawText('— Description', { x: 45 + bold.widthOfTextAtSize('Project ', 9.2), y: 320, size: 9.2, font: regular });
+    const zip = await JSZip.loadAsync(await convertPdfToDocx(await pdf.save()));
+    const xml = await zip.file('word/document.xml')!.async('text');
+    expect(xml.match(/<w:sectPr>/g)).toHaveLength(2);
+    expect(xml).toContain('w:orient="landscape"');
+    expect(xml).not.toMatch(/<w:(tbl|shd|pBdr|br )/);
+    expect(xml).toContain('behindDoc="1"');
+    expect(zip.file('word/media/art2.png')).toBeTruthy();
+    expect(xml).toContain('w:ascii="Times New Roman"');
+    expect(xml).toContain('<w:b/><w:i/>');
+    const paragraphs = xml.split('<w:p>').slice(1);
+    expect(paragraphs).toHaveLength(9);
+    expect(paragraphs[7]).toContain('EDUCATION');
+    expect(paragraphs[7]).toContain('<w:sz w:val="20"/>');
+    const runs = paragraphs[8].split('<w:r>').slice(1);
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toContain('<w:b/>');
+    expect(runs[0]).toContain('Project');
+    expect(runs[1]).not.toContain('<w:b/>');
+    expect(runs[1]).toContain('— Description');
+    expect(runs[1]).toContain('<w:sz w:val="18"/>');
   });
 
   it('12. Generates and parses sample Word, Excel, and PowerPoint documents', async () => {

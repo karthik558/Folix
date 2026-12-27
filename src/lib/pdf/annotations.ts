@@ -3,9 +3,10 @@ import {
   rgb,
   StandardFonts,
   degrees,
-  RGB, PDFString, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
+  RGB, PDFString, PDFName, PDFRef, PDFDict, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
 } from 'pdf-lib';
 import { activeFace, previewFamily, previewText } from './editor-fonts';
+import { nativeEdits, patchNativePage, type NativePatch } from './native-text';
 import { sourceMasks, replacement } from './text-sections';
 import { Annotation } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
@@ -151,6 +152,28 @@ export async function applyAnnotationsToPdf(
   annotations: Annotation[]
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.load(pdfBytes);
+  // Incremental updates can leave an obsolete catalog with the same object
+  // number as the active root. Serializing both corrupts pdf-lib's cross-reference
+  // table. Keep the catalog selected by the trailer, including its attachments.
+  const root = pdfDoc.context.trailerInfo.Root;
+  if (root instanceof PDFRef && root.generationNumber > 0) {
+    for (const [ref, object] of pdfDoc.context.enumerateIndirectObjects()) {
+      if (ref.objectNumber === root.objectNumber && ref.generationNumber < root.generationNumber &&
+          object instanceof PDFDict && object.get(PDFName.of('Type')) === PDFName.of('Catalog')) {
+        pdfDoc.context.delete(ref);
+      }
+    }
+  }
+  const patches = new Map<number, NativePatch[]>();
+  const overlays = annotations.filter(ann => {
+    const edits = nativeEdits(ann);
+    if (!edits) return true;
+    if (edits.length) patches.set(ann.pageIndex, [...(patches.get(ann.pageIndex) ?? []), ...edits]);
+    return false;
+  });
+  for (const [index, edits] of patches) patchNativePage(pdfDoc.getPage(index), edits);
+  if (!overlays.length) return patches.size ? pdfDoc.save() : pdfBytes;
+
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
@@ -168,7 +191,7 @@ export async function applyAnnotationsToPdf(
 
   const pages = pdfDoc.getPages();
 
-  for (const ann of annotations) {
+  for (const ann of overlays) {
     if (ann.pageIndex < 0 || ann.pageIndex >= pages.length) continue;
     const page = pages[ann.pageIndex];
     const { x, y, width, height } = page.getCropBox();

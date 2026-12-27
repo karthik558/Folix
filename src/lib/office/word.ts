@@ -92,658 +92,176 @@ export function wordRuns(text: string) {
   });
 }
 
-function fixSpacedText(s: string): string {
-  // Normalize tracked typography e.g. "B a n g a r a m" or "T R A V E L L I N G"
-  return s
-    .split(/\s{2,}/)
-    .map((chunk) => {
-      const words = chunk.split(' ');
-      if (
-        words.length >= 2 &&
-        words.every((w) => w.length === 1 || !/^[A-Za-z0-9]/.test(w))
-      ) {
-        return words.join('');
-      }
-      return chunk;
-    })
-    .join(' ');
-}
-
-function clusterCoordinates(coords: number[], threshold = 25): number[] {
-  if (coords.length === 0) return [];
-  const sorted = [...coords].sort((a, b) => a - b);
-  const clusters: number[][] = [[sorted[0]]];
-  for (let i = 1; i < sorted.length; i++) {
-    const val = sorted[i];
-    const lastCluster = clusters[clusters.length - 1];
-    const avg = lastCluster.reduce((a, b) => a + b, 0) / lastCluster.length;
-    if (Math.abs(val - avg) <= threshold) {
-      lastCluster.push(val);
-    } else {
-      clusters.push([val]);
-    }
-  }
-  return clusters.map((c) =>
-    Math.round(c.reduce((a, b) => a + b, 0) / c.length)
-  );
-}
-
-function rgbaToPngBytes(
-  width: number,
-  height: number,
-  data: Uint8Array | Uint8ClampedArray
-): Uint8Array | null {
-  if (typeof document === 'undefined') return null;
-  try {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
-
-    const imgData = ctx.createImageData(width, height);
-    if (data.length === width * height * 4) {
-      imgData.data.set(data);
-    } else if (data.length === width * height * 3) {
-      for (let i = 0, j = 0; i < data.length; i += 3, j += 4) {
-        imgData.data[j] = data[i];
-        imgData.data[j + 1] = data[i + 1];
-        imgData.data[j + 2] = data[i + 2];
-        imgData.data[j + 3] = 255;
-      }
-    } else {
-      return null;
-    }
-
-    ctx.putImageData(imgData, 0, 0);
-    const dataUrl = canvas.toDataURL('image/png');
-    const base64 = dataUrl.split(',')[1];
-    if (!base64) return null;
-
-    const binStr = atob(base64);
-    const bytes = new Uint8Array(binStr.length);
-    for (let i = 0; i < binStr.length; i++) {
-      bytes[i] = binStr.charCodeAt(i);
-    }
-    return bytes;
-  } catch (_) {
-    return null;
-  }
-}
-
-interface ExtractedImageObj {
-  id: string;
-  rId: string;
-  bytes: Uint8Array;
-  widthPt: number;
-  heightPt: number;
+interface WordRun {
+  text: string;
   x: number;
   y: number;
+  width: number;
+  size: number;
+  family: string;
+  bold: boolean;
+  italic: boolean;
+  color: string;
 }
 
-/**
- * Converts a PDF document into a high-fidelity Microsoft Word (.docx) file.
- * Preserves exact tables, form fields, borders, background shading, section headings,
- * right-aligned dates/roles, bullet lists, typography, and embedded signatures/images.
- */
+function wordFont(font: { name?: string; bold?: boolean; italic?: boolean }, fallback: string) {
+  const name = (font.name || fallback).replace(/^[A-Z]{6}\+/, '');
+  const family = name.replace(/(?:[-, ]?(?:BoldItalic|BoldOblique|Bold|Italic|Oblique|Regular|Medium|Roman|PSMT|MT|PS))+$/i, '');
+  const aliases: Record<string, string> = {
+    helvetica: 'Arial', arial: 'Arial', 'sans-serif': 'Arial', times: 'Times New Roman',
+    timesnew: 'Times New Roman', serif: 'Times New Roman', courier: 'Courier New', monospace: 'Courier New',
+  };
+  return {
+    family: aliases[family.toLowerCase()] || family || 'Arial',
+    bold: !!font.bold || /bold|black|heavy|demi/i.test(name),
+    italic: !!font.italic || /italic|oblique/i.test(name),
+  };
+}
+
+const twips = (pt: number) => Math.round(pt * 20);
+
+function runProperties(run: WordRun) {
+  const font = escapeXml(run.family);
+  const size = Math.max(2, Math.round(run.size * 2));
+  // Word sizes are in half points. Compensate for rounding in the horizontal advance.
+  const spacing = twips((1 - size / (2 * run.size)) * run.width / run.text.length);
+  return `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}"/>${run.bold ? '<w:b/>' : ''}${run.italic ? '<w:i/>' : ''}
+    <w:color w:val="${run.color}"/><w:spacing w:val="${spacing}"/><w:sz w:val="${size}"/>`;
+}
+
+// Keep a line editable as a paragraph. Large gaps are positional, not evidence
+// of a grid. A shared right edge is a right tab, even for variable-width dates.
+function wordLines(runs: WordRun[], background: string, top: number, section: string) {
+  const lines: WordRun[][] = [];
+  for (const run of runs.sort((a, b) => a.y - b.y)) {
+    const last = lines.at(-1);
+    if (last && run.y - last[0].y <= Math.min(2, run.size * 0.2)) last.push(run);
+    else lines.push([run]);
+  }
+  if (!lines.length) return `<w:p><w:pPr>${section}</w:pPr><w:r>${background}</w:r></w:p>`;
+  const edge = Math.max(...runs.map(r => r.x + r.width));
+  let bottom = top;
+  return lines.map((line, index) => {
+    line.sort((a, b) => a.x - b.x);
+    const largest = line.reduce((a, b) => a.size >= b.size ? a : b);
+    const next = twips(largest.y + largest.size * 0.23);
+    const advance = Math.max(1, next - bottom);
+    const height = Math.min(advance, twips(largest.size * 1.18));
+    const before = advance - height;
+    let content = !index && background ? `<w:r>${background}</w:r>` : '';
+    bottom = next;
+    let tabs = '';
+    for (const [i, run] of line.entries()) {
+      const prev = line[i - 1];
+      const gap = prev ? run.x - prev.x - prev.width : 0;
+      let prefix = '';
+      if (gap > run.size * 0.45) {
+        const right = i === line.length - 1 && gap > run.size * 2 && Math.abs(run.x + run.width - edge) < 2;
+        tabs += `<w:tab w:val="${right ? 'right' : 'left'}" w:pos="${twips(run.x + (right ? run.width : 0))}"/>`;
+        prefix = '<w:tab/>';
+      } else if (gap > run.size * 0.15 && !/\s$/.test(prev.text) && !/^\s/.test(run.text)) {
+        prefix = '<w:t xml:space="preserve"> </w:t>';
+      }
+      content += `<w:r><w:rPr>${runProperties(run)}</w:rPr>${prefix}<w:t xml:space="preserve">${escapeXml(run.text)}</w:t></w:r>`;
+    }
+    return `<w:p><w:pPr><w:widowControl w:val="0"/>${tabs ? '<w:tabs>' + tabs + '</w:tabs>' : ''}
+      <w:snapToGrid w:val="0"/><w:spacing w:before="${before}" w:after="0" w:line="${height}" w:lineRule="exact"/>
+      <w:ind w:left="${twips(line[0].x)}"/><w:rPr>${runProperties(largest)}</w:rPr>${index === lines.length - 1 ? section : ''}</w:pPr>${content}</w:p>`;
+  }).join('');
+}
+
+// Paint only the PDF artwork behind native Word text. This preserves rules,
+// logos and actual table lines without adding inline objects to the text flow.
+async function pageArtwork(page: import('pdfjs-dist').PDFPageProxy, factory: object,
+  ops: number[], id: number, images: { id: string; rId: string; bytes: Uint8Array }[]) {
+  const { OPS } = await getPdfjs();
+  const text = new Set([OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText]);
+  const paint = new Set([OPS.constructPath, OPS.paintImageXObject, OPS.paintInlineImageXObject,
+    OPS.paintImageMaskXObject, OPS.shadingFill, OPS.paintImageXObjectRepeat]);
+  if (!ops.some(op => paint.has(op))) return '';
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(3, Math.sqrt(12_000_000 / (width * height))) });
+  const canvasFactory = factory as {
+    create(w: number, h: number): { canvas: HTMLCanvasElement };
+    destroy(surface: { canvas: HTMLCanvasElement }): void;
+  };
+  const surface = canvasFactory.create(Math.ceil(viewport.width), Math.ceil(viewport.height));
+  try {
+    await page.render({ canvas: surface.canvas, viewport, operationsFilter: i => !text.has(ops[i]) }).promise;
+    const bytes = Uint8Array.from(atob(surface.canvas.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
+    images.push({ id: 'art' + id, rId: 'art' + id, bytes });
+  } finally {
+    canvasFactory.destroy(surface);
+  }
+  const extent = `cx="${Math.round(width * 12700)}" cy="${Math.round(height * 12700)}"`;
+  return `<w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1">
+    <wp:simplePos x="0" y="0"/>
+    <wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH>
+    <wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>
+    <wp:extent ${extent}/><wp:wrapNone/><wp:docPr id="${id}" name="Page artwork ${id}"/>
+    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
+    <pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="art${id}.png"/><pic:cNvPicPr/></pic:nvPicPr>
+    <pic:blipFill><a:blip r:embed="art${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+    <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${extent}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
+    </pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing>`;
+}
+
 export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array> {
-  const pdfjs = await getPdfjs();
-  if (!pdfjs) throw new Error('PDF.js is required for PDF to Word conversion');
-
-  const loadingTask = pdfjs.getDocument({ ...pdfSource(pdfBytes), isOffscreenCanvasSupported: false });
-
-  const pdfDoc = await loadingTask.promise;
+  const pdfjs: typeof import('pdfjs-dist') = await getPdfjs();
+  const task = pdfjs.getDocument({ ...pdfSource(pdfBytes), fontExtraProperties: true });
+  const embeddedImages: { id: string; rId: string; bytes: Uint8Array }[] = [];
   let bodyXml = '';
   let hasText = false;
-  const embeddedImages: ExtractedImageObj[] = [];
-  let imageCounter = 0;
-  let firstPageWidthTwips = 11909; // A4 default
-  let firstPageHeightTwips = 16834;
-
   try {
-    const pageCount = pdfDoc.numPages;
-
-    for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
-      const page = await pdfDoc.getPage(pageNum);
-      const textContent = await page.getTextContent();
-      const pageWidthPt = page.view[2] || 595.28;
-      const pageHeightPt = page.view[3] || 841.89;
-      const pageWidthTwips = Math.round(pageWidthPt * 20);
-      const pageHeightTwips = Math.round(pageHeightPt * 20);
-      if (pageNum === 1) {
-        firstPageWidthTwips = pageWidthTwips;
-        firstPageHeightTwips = pageHeightTwips;
-      }
-      const marginTwips = 720; // 0.5 inch margins
-      const contentWidthTwips = pageWidthTwips - marginTwips * 2;
-
-      // 1. Extract embedded images / signatures if available
-      try {
-        const ops = await page.getOperatorList();
-        let currentTransform = [1, 0, 0, 1, 0, 0];
-        for (let i = 0; i < ops.fnArray.length; i++) {
-          const fn = ops.fnArray[i];
-          if (fn === pdfjs.OPS.transform) {
-            currentTransform = ops.argsArray[i];
-          } else if (fn === pdfjs.OPS.paintImageXObject) {
-            const imgName = ops.argsArray[i][0];
-            const imgObj = await new Promise<any>((resolve) => {
-              try {
-                const objects = imgName.startsWith('g_') ? page.commonObjs : page.objs;
-                const timeout = setTimeout(() => resolve(null), 3000);
-                objects.get(imgName, (res: unknown) => {
-                  clearTimeout(timeout);
-                  resolve(res);
-                });
-              } catch (_) {
-                resolve(null);
-              }
-            });
-
-            if (imgObj && imgObj.data && imgObj.width > 20 && imgObj.height > 10) {
-              const pngBytes = rgbaToPngBytes(imgObj.width, imgObj.height, imgObj.data);
-              if (pngBytes) {
-                imageCounter++;
-                const imgW = Math.max(30, Math.min(220, Math.abs(currentTransform[0]) || 120));
-                const imgH = Math.max(15, Math.min(120, Math.abs(currentTransform[3]) || 50));
-                embeddedImages.push({
-                  id: `img_${pageNum}_${imageCounter}`,
-                  rId: `rIdImg${imageCounter}`,
-                  bytes: pngBytes,
-                  widthPt: imgW,
-                  heightPt: imgH,
-                  x: currentTransform[4] || 50,
-                  y: currentTransform[5] || 100,
-                });
-              }
-            }
-          }
-        }
-      } catch (_) {
-        // Image extraction gracefully bypassed if canvas unavailable
-      }
-
-      // 2. Extract and sanitize text items
-      interface RawTextItem {
-        str: string;
-        x: number;
-        y: number;
-        w: number;
-        fontSize: number;
-        fontName: string;
-        isBold: boolean;
-      }
-
-      const rawItems: RawTextItem[] = [];
-      for (const item of textContent.items) {
-        if ('str' in item && typeof (item as any).str === 'string') {
-          const str = (item as any).str;
-          if (str.trim().length === 0) continue;
-          const transform = (item as any).transform || [1, 0, 0, 1, 0, 0];
-          const x = transform[4];
-          const y = transform[5];
-          const fontSize = Math.abs(transform[0] || (item as any).height || 10);
-          const fontName = ((item as any).fontName || '').toLowerCase();
-          const isBold =
-            fontName.includes('bold') ||
-            fontName.includes('black') ||
-            fontName.includes('heavy') ||
-            fontName.includes('b');
-
-          rawItems.push({
-            str: fixSpacedText(str.trim()),
-            x,
-            y,
-            w: (item as any).width || 0,
-            fontSize,
-            fontName,
-            isBold,
-          });
+    const doc = await task.promise;
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const viewport = page.getViewport({ scale: 1 });
+      const content = await page.getTextContent();
+      // Operator loading resolves PDF.js's opaque font IDs to real font metadata.
+      const ops = await page.getOperatorList();
+      // Match paint operations in reading order, ignoring synthesized whitespace.
+      const colors: string[] = [];
+      let glyphs = '';
+      let fill = '000000';
+      let cursor = 0;
+      const stack: string[] = [];
+      for (const [i, op] of ops.fnArray.entries()) {
+        if (op === pdfjs.OPS.save) stack.push(fill);
+        if (op === pdfjs.OPS.restore) fill = stack.pop() || '000000';
+        if (op === pdfjs.OPS.setFillRGBColor) fill = ops.argsArray[i][0].slice(1);
+        if (op !== pdfjs.OPS.showText) continue;
+        for (const glyph of ops.argsArray[i][0]) {
+          const str = glyph?.unicode?.replace(/\s/g, '');
+          if (!str) continue;
+          glyphs += str;
+          for (let k = 0; k < str.length; k++) colors.push(fill);
         }
       }
-
-      if (rawItems.length === 0) {
-        if (pageNum < pageCount) {
-          bodyXml += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-        }
-        continue;
+      const runs: WordRun[] = [];
+      for (const item of content.items) {
+        if (!('str' in item) || !item.str.trim()) continue;
+        const font = page.commonObjs.has(item.fontName) ? page.commonObjs.get(item.fontName) : {};
+        const [, , c, d, x, y] = pdfjs.Util.transform(viewport.transform, item.transform);
+        const key = item.str.replace(/\s/g, '');
+        const pos = glyphs.indexOf(key, cursor);
+        if (pos >= 0) cursor = pos + key.length;
+        runs.push({ text: item.str, x, y, size: Math.hypot(c, d), width: item.width * viewport.scale,
+          color: colors[pos] || '000000',
+          ...wordFont(font, content.styles[item.fontName]?.fontFamily || 'sans-serif') });
       }
-
-      hasText = true;
-      // 3. Sort items top-to-bottom (Y descending), left-to-right (X ascending)
-      rawItems.sort((a, b) => {
-        const yDiff = b.y - a.y;
-        if (Math.abs(yDiff) > 4) return yDiff;
-        return a.x - b.x;
-      });
-
-      // 4. Group items into lines
-      interface LineObj {
-        y: number;
-        items: RawTextItem[];
-      }
-      const lines: LineObj[] = [];
-      for (const it of rawItems) {
-        let placed = false;
-        for (const l of lines) {
-          if (Math.abs(l.y - it.y) <= 4) {
-            l.items.push(it);
-            placed = true;
-            break;
-          }
-        }
-        if (!placed) {
-          lines.push({ y: it.y, items: [it] });
-        }
-      }
-      lines.sort((a, b) => b.y - a.y);
-
-      // 5. Segment each line into discrete cells based on horizontal gaps
-      interface CellObj {
-        x: number;
-        text: string;
-        isBold: boolean;
-        fontSize: number;
-        endX: number;
-      }
-      interface ProcessedLine {
-        y: number;
-        cells: CellObj[];
-      }
-
-      const processedLines: ProcessedLine[] = lines.map((line) => {
-        line.items.sort((a, b) => a.x - b.x);
-        const cells: CellObj[] = [];
-        let currentCell: CellObj | null = null;
-
-        for (const it of line.items) {
-          if (!currentCell) {
-            currentCell = {
-              x: it.x,
-              text: it.str,
-              isBold: it.isBold,
-              fontSize: it.fontSize,
-              endX: it.x + it.w,
-            };
-          } else {
-            const gap = it.x - currentCell.endX;
-            // Merge into same cell if items are adjacent
-            if (gap < 20) {
-              currentCell.text += ' ' + it.str;
-              currentCell.endX = it.x + it.w;
-              currentCell.isBold = currentCell.isBold || it.isBold;
-            } else {
-              cells.push(currentCell);
-              currentCell = {
-                x: it.x,
-                text: it.str,
-                isBold: it.isBold,
-                fontSize: it.fontSize,
-                endX: it.x + it.w,
-              };
-            }
-          }
-        }
-        if (currentCell) cells.push(currentCell);
-        return { y: line.y, cells };
-      });
-
-      // 6. Partition lines into semantic blocks (Table Grids vs. Paragraphs)
-      interface BlockObj {
-        type: 'table' | 'paragraph';
-        lines: ProcessedLine[];
-      }
-      const blocks: BlockObj[] = [];
-      let currentTableLines: ProcessedLine[] = [];
-
-      const isTableLine = (
-        l: ProcessedLine,
-        idx: number,
-        all: ProcessedLine[]
-      ): boolean => {
-        if (l.cells.length >= 2) {
-          // If line has exactly 2 cells, but cell 2 is far right (>350) and neither neighbor is multi-cell,
-          // treat as a 2-part resume line with right-aligned tab instead of a table
-          if (l.cells.length === 2 && l.cells[1].x > 350) {
-            const prev = all[idx - 1];
-            const next = all[idx + 1];
-            const prevMulti = prev && prev.cells.length >= 2;
-            const nextMulti = next && next.cells.length >= 2;
-            if (!prevMulti && !nextMulti) {
-              return false;
-            }
-          }
-          return true;
-        }
-
-        if (l.cells.length === 1) {
-          const text = l.cells[0].text.toUpperCase();
-          const tableKeywords = [
-            'TRAVEL',
-            'EXPENSE',
-            'INCIDENTAL EXPENSE',
-            'TOTAL AMOUNT',
-            'ADVANCE',
-            'BALANCE',
-            'CLAIM FORM',
-          ];
-          if (tableKeywords.some((k) => text.includes(k))) {
-            return true;
-          }
-          const prev = all[idx - 1];
-          const next = all[idx + 1];
-          if (prev && prev.cells.length >= 2 && next && next.cells.length >= 2) {
-            return true;
-          }
-        }
-        return false;
-      };
-
-      for (let li = 0; li < processedLines.length; li++) {
-        const line = processedLines[li];
-        if (isTableLine(line, li, processedLines)) {
-          currentTableLines.push(line);
-        } else {
-          if (currentTableLines.length > 0) {
-            blocks.push({ type: 'table', lines: currentTableLines });
-            currentTableLines = [];
-          }
-          blocks.push({ type: 'paragraph', lines: [line] });
-        }
-      }
-      if (currentTableLines.length > 0) {
-        blocks.push({ type: 'table', lines: currentTableLines });
-      }
-
-      // 7. Render blocks to OpenXML
-      for (const block of blocks) {
-        if (block.type === 'table') {
-          // Compute unified column anchors across all lines in this table block
-          const allX: number[] = [];
-          for (const l of block.lines) {
-            for (const c of l.cells) {
-              allX.push(c.x);
-            }
-          }
-          const colAnchors = clusterCoordinates(allX, 28);
-          const numCols = Math.max(1, colAnchors.length);
-
-          const colWidthsTwips: number[] = [];
-          for (let c = 0; c < numCols; c++) {
-            const nextX = colAnchors[c + 1] || pageWidthPt - 40;
-            const currX = colAnchors[c];
-            colWidthsTwips.push(Math.max(800, Math.round((nextX - currX) * 20)));
-          }
-          const sumColWidths = colWidthsTwips.reduce((a, b) => a + b, 0);
-          const finalColWidths = colWidthsTwips.map((w) =>
-            Math.round((w / sumColWidths) * contentWidthTwips)
-          );
-
-          bodyXml += `<w:tbl>
-            <w:tblPr>
-              <w:tblW w:w="${contentWidthTwips}" w:type="dxa"/>
-              <w:tblLayout w:type="fixed"/>
-              <w:tblBorders>
-                <w:top w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
-                <w:left w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
-                <w:bottom w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
-                <w:right w:val="single" w:sz="6" w:space="0" w:color="B0B0B0"/>
-                <w:insideH w:val="single" w:sz="4" w:space="0" w:color="D0D0D0"/>
-                <w:insideV w:val="single" w:sz="4" w:space="0" w:color="D0D0D0"/>
-              </w:tblBorders>
-              <w:tblCellMar>
-                <w:top w:w="80" w:type="dxa"/>
-                <w:left w:w="120" w:type="dxa"/>
-                <w:bottom w:w="80" w:type="dxa"/>
-                <w:right w:w="120" w:type="dxa"/>
-              </w:tblCellMar>
-            </w:tblPr>
-            <w:tblGrid>
-              ${finalColWidths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}
-            </w:tblGrid>`;
-
-          for (const l of block.lines) {
-            // Full-width shaded section header row
-            if (l.cells.length === 1 && numCols > 1) {
-              const cell = l.cells[0];
-              bodyXml += `<w:tr>
-                <w:trPr><w:cantSplit/></w:trPr>
-                <w:tc>
-                  <w:tcPr>
-                    <w:gridSpan w:val="${numCols}"/>
-                    <w:shd w:val="clear" w:color="auto" w:fill="E5E7EB"/>
-                    <w:tcBorders>
-                      <w:top w:val="single" w:sz="6" w:color="999999"/>
-                      <w:bottom w:val="single" w:sz="6" w:color="999999"/>
-                    </w:tcBorders>
-                  </w:tcPr>
-                  <w:p>
-                    <w:pPr>
-                      <w:spacing w:before="60" w:after="60"/>
-                      ${cell.text.includes('CLAIM FORM') ? '<w:jc w:val="center"/>' : ''}
-                    </w:pPr>
-                    <w:r>
-                      <w:rPr>
-                        <w:b/>
-                        <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
-                        <w:color w:val="111827"/>
-                      </w:rPr>
-                      <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
-                    </w:r>
-                  </w:p>
-                </w:tc>
-              </w:tr>`;
-              continue;
-            }
-
-            // Multi-column row: match cells to closest column anchor
-            const rowCells: (CellObj | null)[] = new Array(numCols).fill(null);
-            for (const c of l.cells) {
-              let closestCol = 0;
-              let minDist = Infinity;
-              for (let ci = 0; ci < numCols; ci++) {
-                const dist = Math.abs(c.x - colAnchors[ci]);
-                if (dist < minDist) {
-                  minDist = dist;
-                  closestCol = ci;
-                }
-              }
-              if (rowCells[closestCol]) {
-                rowCells[closestCol]!.text += ' ' + c.text;
-              } else {
-                rowCells[closestCol] = c;
-              }
-            }
-
-            bodyXml += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
-            for (let ci = 0; ci < numCols; ci++) {
-              const c = rowCells[ci];
-              const colWidth = finalColWidths[ci];
-              const isNumber = c && /^\$?\d+(\.\d+)?%?$/.test(c.text.trim());
-              const align = isNumber ? 'right' : 'left';
-
-              bodyXml += `<w:tc>
-                <w:tcPr>
-                  <w:tcW w:w="${colWidth}" w:type="dxa"/>
-                </w:tcPr>
-                <w:p>
-                  <w:pPr>
-                    <w:jc w:val="${align}"/>
-                    <w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/>
-                  </w:pPr>
-                  ${
-                    c
-                      ? `<w:r>
-                    <w:rPr>
-                      ${c.isBold ? '<w:b/>' : ''}
-                      <w:sz w:val="${Math.round(c.fontSize * 2)}"/>
-                      <w:color w:val="111827"/>
-                    </w:rPr>
-                    <w:t xml:space="preserve">${escapeXml(c.text)}</w:t>
-                  </w:r>`
-                      : ''
-                  }
-                </w:p>
-              </w:tc>`;
-            }
-            bodyXml += '</w:tr>';
-          }
-
-          bodyXml += '</w:tbl><w:p><w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr></w:p>';
-        } else {
-          // Standard Paragraph or Heading Block
-          const l = block.lines[0];
-
-          // 2-part resume line (Role on left, Date on right)
-          if (l.cells.length === 2 && l.cells[1].x > 350) {
-            const leftCell = l.cells[0];
-            const rightCell = l.cells[1];
-            bodyXml += `<w:p>
-              <w:pPr>
-                <w:tabs><w:tab w:val="right" w:pos="${contentWidthTwips}"/></w:tabs>
-                <w:spacing w:before="60" w:after="30" w:line="240" w:lineRule="auto"/>
-              </w:pPr>
-              <w:r>
-                <w:rPr>
-                  ${leftCell.isBold ? '<w:b/>' : ''}
-                  <w:sz w:val="${Math.round(leftCell.fontSize * 2)}"/>
-                  <w:color w:val="111827"/>
-                </w:rPr>
-                <w:t xml:space="preserve">${escapeXml(leftCell.text)}</w:t>
-              </w:r>
-              <w:r><w:tab/></w:r>
-              <w:r>
-                <w:rPr>
-                  ${rightCell.isBold ? '<w:b/>' : ''}
-                  <w:sz w:val="${Math.round(rightCell.fontSize * 2)}"/>
-                  <w:color w:val="4B5563"/>
-                </w:rPr>
-                <w:t xml:space="preserve">${escapeXml(rightCell.text)}</w:t>
-              </w:r>
-            </w:p>`;
-            continue;
-          }
-
-          const cell = l.cells[0];
-          if (!cell || !cell.text.trim()) continue;
-
-          const isHeading1 = cell.fontSize >= 15;
-          const isBullet = /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/.test(cell.text);
-          const isSectionHeader =
-            /^[A-Z0-9\s&|—–\-/]{4,}$/.test(cell.text) &&
-            cell.text.length < 50 &&
-            (cell.fontSize >= 10 || cell.isBold);
-
-          if (isHeading1) {
-            bodyXml += `<w:p>
-              <w:pPr>
-                <w:spacing w:before="120" w:after="60" w:line="260" w:lineRule="auto"/>
-                ${cell.text.includes('CLAIM FORM') ? '<w:jc w:val="center"/>' : ''}
-              </w:pPr>
-              <w:r>
-                <w:rPr>
-                  <w:b/>
-                  <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
-                  <w:color w:val="111827"/>
-                </w:rPr>
-                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
-              </w:r>
-            </w:p>`;
-          } else if (isSectionHeader) {
-            bodyXml += `<w:p>
-              <w:pPr>
-                <w:spacing w:before="140" w:after="60"/>
-                <w:pBdr>
-                  <w:bottom w:val="single" w:sz="6" w:space="1" w:color="333333"/>
-                </w:pBdr>
-              </w:pPr>
-              <w:r>
-                <w:rPr>
-                  <w:b/>
-                  <w:sz w:val="${Math.max(22, Math.round(cell.fontSize * 2))}"/>
-                  <w:color w:val="111827"/>
-                </w:rPr>
-                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
-              </w:r>
-            </w:p>`;
-          } else if (isBullet) {
-            const content = cell.text.replace(
-              /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/,
-              ''
-            );
-            bodyXml += `<w:p>
-              <w:pPr>
-                <w:ind w:left="360" w:hanging="240"/>
-                <w:spacing w:before="24" w:after="36" w:line="240" w:lineRule="auto"/>
-              </w:pPr>
-              <w:r><w:rPr><w:sz w:val="${Math.round(cell.fontSize * 2)}"/><w:color w:val="1F2937"/></w:rPr><w:t>•</w:t></w:r>
-              <w:r><w:tab/></w:r>
-              <w:r><w:rPr><w:sz w:val="${Math.round(cell.fontSize * 2)}"/><w:color w:val="1F2937"/></w:rPr><w:t xml:space="preserve">${escapeXml(content)}</w:t></w:r>
-            </w:p>`;
-          } else {
-            bodyXml += `<w:p>
-              <w:pPr>
-                <w:spacing w:before="30" w:after="30" w:line="240" w:lineRule="auto"/>
-              </w:pPr>
-              <w:r>
-                <w:rPr>
-                  ${cell.isBold ? '<w:b/>' : ''}
-                  <w:sz w:val="${Math.round(cell.fontSize * 2)}"/>
-                  <w:color w:val="1F2937"/>
-                </w:rPr>
-                <w:t xml:space="preserve">${escapeXml(cell.text)}</w:t>
-              </w:r>
-            </w:p>`;
-          }
-        }
-      }
-
-      // 8. Append page images / signatures if extracted
-      const pageImages = embeddedImages.filter((img) => img.id.startsWith(`img_${pageNum}_`));
-      if (pageImages.length > 0) {
-        bodyXml += '<w:p><w:pPr><w:spacing w:before="100" w:after="60"/></w:pPr>';
-        for (const img of pageImages) {
-          const cx = Math.round(img.widthPt * 12700);
-          const cy = Math.round(img.heightPt * 12700);
-          bodyXml += `<w:r>
-            <w:drawing>
-              <wp:inline distT="0" distB="0" distL="0" distR="0">
-                <wp:extent cx="${cx}" cy="${cy}"/>
-                <wp:docPr id="${img.rId.replace('rIdImg', '')}" name="Image"/>
-                <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-                  <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-                    <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-                      <pic:nvPicPr>
-                        <pic:cNvPr id="${img.rId.replace('rIdImg', '')}" name="Image"/>
-                        <pic:cNvPicPr/>
-                      </pic:nvPicPr>
-                      <pic:blipFill>
-                        <a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${img.rId}"/>
-                        <a:stretch><a:fillRect/></a:stretch>
-                      </pic:blipFill>
-                      <pic:spPr>
-                        <a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>
-                        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
-                      </pic:spPr>
-                    </pic:pic>
-                  </a:graphicData>
-                </a:graphic>
-              </wp:inline>
-            </w:drawing>
-          </w:r>`;
-        }
-        bodyXml += '</w:p>';
-      }
-
-      // Add page break if there are subsequent pages
-      if (pageNum < pageCount) {
-        bodyXml += '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-      }
+      hasText ||= runs.length > 0;
+      const art = await pageArtwork(page, doc.canvasFactory, ops.fnArray, n, embeddedImages);
+      const top = runs.length ? Math.max(0, twips(Math.min(...runs.map(r => r.y - r.size * 0.95)))) : 0;
+      const section = `<w:sectPr><w:type w:val="nextPage"/><w:pgSz w:w="${twips(viewport.width)}" w:h="${twips(viewport.height)}"${viewport.width > viewport.height ? ' w:orient="landscape"' : ''}/>
+        <w:pgMar w:top="${top}" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
+      // End sections on existing lines so a break never adds an extra paragraph.
+      bodyXml += wordLines(runs, art, top, n === doc.numPages ? '' : section);
+      if (n === doc.numPages) bodyXml += section;
+      page.cleanup();
     }
   } finally {
-    try {
-      await loadingTask.destroy();
-    } catch (_) {}
+    await task.destroy();
   }
 
   if (!hasText) throw new Error('No selectable text. Run OCR and convert the searchable PDF.');
@@ -760,6 +278,7 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   <Default Extension="jpeg" ContentType="image/jpeg"/>
   <Default Extension="jpg" ContentType="image/jpeg"/>
   <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>
   <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
 </Types>`
   );
@@ -786,6 +305,7 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+  <Relationship Id="settings" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>
   ${imageRels}
 </Relationships>`
   );
@@ -795,6 +315,10 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
     zip.file(`word/media/${img.id}.png`, img.bytes);
   }
 
+  zip.file('word/settings.xml', `<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+    <w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat>
+  </w:settings>`);
+
   // 4. word/styles.xml
   zip.file(
     'word/styles.xml',
@@ -803,9 +327,9 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   <w:docDefaults>
     <w:rPrDefault>
       <w:rPr>
-        <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
+        <w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>
         <w:sz w:val="20"/>
-        <w:color w:val="1F2937"/>
+        <w:color w:val="000000"/>
         <w:lang w:val="en-US"/>
       </w:rPr>
     </w:rPrDefault>
@@ -817,13 +341,13 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   zip.file(
     'word/document.xml',
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+ xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+ xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+ xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
   <w:body>
     ${bodyXml}
-    <w:sectPr>
-      <w:pgSz w:w="${firstPageWidthTwips}" w:h="${firstPageHeightTwips}"/>
-      <w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/>
-    </w:sectPr>
   </w:body>
 </w:document>`
   );

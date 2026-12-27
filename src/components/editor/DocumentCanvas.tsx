@@ -8,6 +8,7 @@ import { getPdfjs, pdfSource, renderPdfPageToCanvas, extractPageTextItems } from
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, RefreshCw } from 'lucide-react';
 import { measureEditedText, previewFamily, previewText, sourceBreaks } from '@/lib/pdf/editor-fonts';
+import { nativeEdits, previewPage, type NativePatch } from '@/lib/pdf/native-text';
 import { sourceMasks, replacement } from '@/lib/pdf/text-sections';
 import { openTextRecognizer } from '@/lib/pdf/ocr';
 import { hasRemainingInk, intersectsText, scanCache, scanSections } from '@/lib/pdf/scan-text';
@@ -29,6 +30,43 @@ interface DragState {
   origWidth: number;
   origHeight: number;
 }
+
+function editorPixelRatio() {
+  return readPreferences().highDpi ? Math.min(3, Math.max(2, window.devicePixelRatio * 1.5)) : 1;
+}
+
+// Keep the original canvas available for color sampling, OCR and undo. Only
+// swap a finished PDF.js render into view, never a partially painted page.
+const EditedPage = React.memo(function EditedPage({ bytes, index, patches }: {
+  bytes: Uint8Array; index: number; patches: NativePatch[];
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.dataset.rendered = 'false';
+    let stale = false;
+    const render = async () => {
+      const data = await previewPage(bytes, index, patches);
+      if (stale) return;
+      const frame = document.createElement('canvas');
+      await renderPdfPageToCanvas(data, 0, frame, { scale: 1, pixelRatio: editorPixelRatio() });
+      const target = ref.current;
+      if (!target || stale) return;
+      target.width = frame.width;
+      target.height = frame.height;
+      target.getContext('2d')!.drawImage(frame, 0, 0);
+      target.dataset.rendered = 'true';
+    };
+    const timer = setTimeout(() => {
+      void render().catch(() => {
+        if (!stale) showNotice('Could not preview the edited PDF page. Undo the edit and try again.');
+      });
+    }, 35);
+    return () => { stale = true; clearTimeout(timer); };
+  }, [bytes, index, patches]);
+  return <canvas ref={ref} aria-hidden className="absolute inset-0 w-full h-full pointer-events-none" />;
+}, (prev, next) => prev.bytes === next.bytes && prev.index === next.index &&
+  prev.patches.length === next.patches.length && prev.patches.every((edit, i) =>
+    edit.run === next.patches[i].run && edit.command === next.patches[i].command));
 
 export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   const {
@@ -85,9 +123,24 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   // Page dimensions and detected text items per page
   const [pageSizes, setPageSizes] = useState<{ [pageIndex: number]: { width: number; height: number } }>({});
   const [detectedTextsByPage, setDetectedTextsByPage] = useState<{ [pageIndex: number]: DetectedTextItem[] }>({});
+  const native = React.useMemo(() => {
+    const pages = new Map<number, NativePatch[]>();
+    const ids = new Set<string>();
+    for (const ann of committed) {
+      const patches = nativeEdits(ann);
+      if (!patches) continue;
+      ids.add(ann.id);
+      if (!patches.length) continue;
+      const page = pages.get(ann.pageIndex) ?? [];
+      page.push(...patches);
+      pages.set(ann.pageIndex, page);
+    }
+    return { pages, ids };
+  }, [committed]);
+
   // Use the undoable annotation list as the single source of replacement masks.
   const getErasedBoxesForPage = (page: number) =>
-    committed.flatMap(a => a.pageIndex === page ? sourceMasks(a) : []);
+    committed.flatMap(a => a.pageIndex === page && !native.ids.has(a.id) ? sourceMasks(a) : []);
 
   // Interactive Drawing & Creation State
   const [drawingPage, setDrawingPage] = useState<number | null>(null);
@@ -131,7 +184,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       try {
         const doc = await task.promise;
         const cached = scanCache.get(pdfBytes)?.get(rotation);
-        const pixelRatio = readPreferences().highDpi ? Math.min(3, Math.max(2, window.devicePixelRatio * 1.5)) : 1;
+        const pixelRatio = editorPixelRatio();
         for (let p = 0; p < totalPages; p++) {
           if (!isMounted || currentSeq !== renderSeqRef.current) break;
 
@@ -504,7 +557,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
     const scan = document.createElement('canvas');
     const updates: Record<number, DetectedTextItem[]> = {};
     const recognized: Record<number, DetectedTextItem[]> = {};
-    let count = 0, estimated = 0;
+    let count = 0, estimated = 0, direct = 0;
     try {
       const pdfjs = await getPdfjs();
       signal.throwIfAborted();
@@ -520,6 +573,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
             ? await extractPageTextItems(pdfBytes, index, 1, rotation, doc, true)
             : (detectedTextsByPage[index] ?? []).filter(item => !item.id.startsWith('ocr_'));
           signal.throwIfAborted();
+          direct += native.flatMap(section => section.lines ?? [section]).filter(line => line.native).length;
           // Hide native ink on the OCR input only. Never let OCR cover a PDF
           // font, including when the page also contains a scanned image.
           const ctx = scan.getContext('2d')!;
@@ -560,6 +614,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       const nativeCount = count - estimated;
       const detected = [
         nativeCount && nativeCount + ' PDF section' + (nativeCount === 1 ? '' : 's'),
+        direct && direct + ' editable PDF text run' + (direct === 1 ? '' : 's'),
         estimated && estimated + ' scanned section' + (estimated === 1 ? '' : 's') + ' (estimated fonts)',
       ].filter(Boolean).join(' · ');
       setAnalysisMessage(summary + ' · ' + (detected || 'No text detected'));
@@ -1009,6 +1064,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
         {Array.from({ length: totalPages }, (_, p) => {
           const pageNum = p + 1;
           const pSize = pageSizes[p] || { width: 595, height: 842 };
+          const patches = native.pages.get(p);
           const pAnnotations = annotations.filter((a) => a.pageIndex === p);
           const pRedactions = redactions.filter((r) => r.pageIndex === p);
           const pSignatures = signatures.filter((s) => s.pageIndex === p);
@@ -1056,6 +1112,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                   }}
                   className="absolute inset-0 pointer-events-none"
                 />
+
+                {pdfBytes && patches && <EditedPage bytes={pdfBytes} index={p} patches={patches} />}
 
                 {/* 1.5. Original Text Erasure Mask Layer (Permanently covers original text at original coordinates) */}
                 <div
@@ -1163,6 +1221,9 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                   {pAnnotations.map((ann) => {
                     if (ann.type === 'draw' || ann.hidden) return null;
                     const isSelected = selectedItemId === ann.id;
+                    const marginTools = ann.originalBox && ann.x >= 40;
+                    const single = ann.originalBox?.lines?.length === 1 ? ann.originalBox.lines[0] : undefined;
+                    const metrics = single && (nativeEdits(ann)?.[0] ?? single.native);
 
                     return (
                       <div
@@ -1185,25 +1246,29 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                           borderWidth: ann.type === 'text' ? 0 : isSelected ? 1.5 : (ann.type === 'rectangle' ? ann.strokeWidth || 2 : 0),
                         }}
                         className={`absolute group ${activeTool === 'redact' ? 'pointer-events-none' : 'pointer-events-auto'} rounded-xs transition-shadow ${
-                          isSelected ? 'ring-2 ring-primary/80 ring-offset-1 shadow-xs z-35' : 'hover:ring-1 hover:ring-primary/50'
+                          isSelected
+                            ? ann.originalBox ? 'outline outline-1 outline-primary/70 outline-offset-1 z-35'
+                              : 'ring-2 ring-primary/80 ring-offset-1 shadow-xs z-35'
+                            : 'hover:ring-1 hover:ring-primary/50'
                         }`}
                       >
-                        {/* Drag Handle Bar when Selected */}
+                        {/* Keep controls out of the lines above and below existing text. */}
                         {isSelected && (
                           <div
                             onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'move', ann, p)}
-                            className="absolute -top-6 left-0 flex items-center gap-1 bg-card border border-border px-1.5 py-0.5 rounded shadow-sm cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground text-[10px] z-40 select-none"
+                            style={marginTools ? { left: 2 - ann.x, top: 0 } : undefined}
+                            className={`absolute flex items-center gap-1 bg-card border border-border rounded cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground text-[10px] z-40 select-none ${marginTools ? 'p-0.5' : '-top-6 left-0 px-1.5 py-0.5 shadow-sm'}`}
                             title="Drag to reposition"
                           >
                             <Move className="w-2.5 h-2.5" />
-                            <span>Move</span>
+                            {!marginTools && <span>Move</span>}
                           </div>
                         )}
 
                         {/* Text Editing Box (Proper padding, vertical alignment, and auto-growing width) */}
                         {ann.type === 'text' && (
                           <div className="w-full h-full">
-                            {(ann.originalBox || ann.sourceFont) && ann !== draft && (
+                            {(ann.originalBox || ann.sourceFont) && ann !== draft && !native.ids.has(ann.id) && (
                               <svg aria-hidden className="absolute inset-0 pointer-events-none overflow-visible" width="100%" height="100%">
                                 {ann.text?.split('\n').map((value, index) => {
                                   const { text: line, offset } = replacement(ann, index, value);
@@ -1238,7 +1303,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                                 const ctx = document.createElement('canvas').getContext('2d');
                                 if (ctx) ctx.font = `${ann.fontStyle || 'normal'} ${ann.fontWeight || 'normal'} ${fontSize}px ${previewFamily(ann)}`;
                                 const box = ann.originalBox;
-                                const measured = Math.max(...lines.map((line, index) => {
+                                const edits = nativeEdits({ ...ann, text: newText });
+                                const measured = edits ? Math.max(0, ...edits.map(edit => edit.width)) : Math.max(...lines.map((line, index) => {
                                   const edit = replacement(ann, index, line);
                                   return edit.offset + (ctx?.measureText(previewText(ann, edit.text)).width ?? 0);
                                 }));
@@ -1276,6 +1342,10 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                               style={{
                                 fontSize: ann.fontSize || 14,
                                 fontFamily: previewFamily({ ...ann, sourceFont: undefined }),
+                                letterSpacing: metrics && metrics.spacing + 'px',
+                                transformOrigin: 'left center',
+                                transform: metrics && metrics.scale !== 100 ? 'scaleX(' + metrics.scale / 100 + ')' : undefined,
+                                width: metrics && metrics.scale !== 100 ? 10000 / metrics.scale + '%' : undefined,
                                 fontWeight: ann.fontWeight || 'normal',
                                 fontStyle: ann.fontStyle || 'normal',
                                 textDecoration: ann.textDecoration || 'none',
@@ -1326,7 +1396,10 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                               deleteAnnotation(ann.id);
                               setSelectedItemId(null);
                             }}
-                            className="absolute -top-6 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40"
+                            style={marginTools ? { left: 19 - ann.x, top: 0 } : undefined}
+                            className={marginTools
+                              ? 'absolute p-0.5 rounded bg-card text-destructive hover:bg-secondary z-40'
+                              : 'absolute -top-6 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40'}
                             title="Delete item"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -1337,6 +1410,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                         {isSelected && (
                           <div
                             onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'resize', ann, p)}
+                            style={marginTools ? { left: pSize.width - ann.x - 15, top: 0 } : undefined}
                             className="absolute -bottom-2 -right-2 w-3 h-3 bg-primary rounded-sm border-2 border-white shadow-sm cursor-se-resize z-40"
                             title="Drag to resize"
                           ></div>
