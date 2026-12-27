@@ -506,9 +506,9 @@ export default function PowerPointStudioPage() {
       </header>
 
       {/* Main Studio Body */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="slide-workspace flex-1 flex overflow-hidden">
         {/* Left Slide Thumbnail Navigator */}
-        <aside className="w-60 border-r border-border bg-sidebar flex flex-col shrink-0 select-none">
+        <aside className="w-60 border-r border-border bg-card flex flex-col shrink-0 select-none">
           <div className="p-3 border-b border-border flex items-center justify-between">
             <span className="text-xs font-semibold text-muted-foreground">
               Slides ({slides.length})
@@ -760,22 +760,23 @@ export default function PowerPointStudioPage() {
                           : 'bg-primary'
                       }`}
                     />
-                    <input
-                      type="text"
+                    <textarea
+                      rows={1}
+                      aria-label={`Bullet ${bIdx + 1}`}
                       value={bullet}
                       onChange={(e) => {
                         const updated = [...activeSlide.content];
                         updated[bIdx] = e.target.value;
                         handleUpdateSlide({ content: updated });
                       }}
-                      className="w-full bg-transparent border-b border-transparent focus:border-current/30 outline-none text-xs sm:text-sm font-medium"
+                      className="w-full resize-none [field-sizing:content] bg-transparent border-b border-transparent focus:border-current/30 outline-none text-xs sm:text-sm font-medium"
                     />
                     <button
                       onClick={() => {
                         const updated = activeSlide.content.filter((_, i) => i !== bIdx);
                         handleUpdateSlide({ content: updated });
                       }}
-                      className="opacity-0 hover:opacity-100 text-xs text-red-400 p-1 cursor-pointer"
+                      className="opacity-80 hover:opacity-100 text-xs text-red-400 p-1 cursor-pointer"
                       title="Remove Point"
                     >
                       ×

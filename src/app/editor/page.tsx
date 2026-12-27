@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { usePdfStore } from '@/store/pdfStore';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
@@ -16,6 +17,19 @@ import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { duplicatePages, deletePages, insertBlankPages } from '@/lib/pdf/organize';
 import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
+
+function EditorMode() {
+  const tool = useSearchParams().get('tool');
+  useEffect(() => {
+    const state = usePdfStore.getState();
+    state.setSelectedItemId(null);
+    state.setActiveTool(
+      tool === 'redact' || tool === 'highlight' || tool === 'rectangle' || tool === 'text' ||
+      tool === 'comment' || tool === 'link' || tool === 'stamp' ? tool : 'select'
+    );
+  }, [tool]);
+  return null;
+}
 
 export default function EditorPage() {
   const {
@@ -36,16 +50,6 @@ export default function EditorPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [isPropertiesOpen, setIsPropertiesOpen] = useState(false);
-
-  useEffect(() => {
-    document.title = 'Folix | PDF Editor';
-    const tool = new URLSearchParams(window.location.search).get('tool');
-    usePdfStore.getState().setActiveTool(
-      tool === 'redact' || tool === 'highlight' || tool === 'rectangle' || tool === 'text' ||
-      tool === 'comment' || tool === 'link' || tool === 'stamp' ? tool : 'select'
-    );
-
-  }, [loadDocument, addFile]);
 
   const handleFilesSelected = async (files: File[]) => {
     if (files.length === 0) return;
@@ -165,24 +169,24 @@ export default function EditorPage() {
 
         <DropZone
           onFilesSelected={handleFilesSelected}
-          title="Drop PDF file to open in editor"
-          subtitle="Runs locally in browser with zero server uploads"
+          title="Drop a PDF here"
+          subtitle="Or choose a file from your device"
         />
 
         <div className="p-4 rounded-md bg-secondary/40 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>Or start with a clean document:</span>
+          <span>Start with a blank page</span>
           <div className="flex items-center gap-2">
             <button
               onClick={() => handleCreateBlankDoc('A4')}
               className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary border border-border text-foreground font-medium transition-colors shadow-2xs cursor-pointer"
             >
-              Create Blank Document (A4)
+              A4
             </button>
             <button
               onClick={() => handleCreateBlankDoc('Letter')}
               className="px-3 py-1.5 rounded-md bg-card hover:bg-secondary border border-border text-foreground font-medium transition-colors shadow-2xs cursor-pointer"
             >
-              Create Blank Document (Letter)
+              US Letter
             </button>
           </div>
         </div>
@@ -192,6 +196,7 @@ export default function EditorPage() {
 
   return (
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">
+      <Suspense fallback={null}><EditorMode /></Suspense>
       {/* Top Document Bar & Editing Toolbar */}
       <EditorToolbar
         exporting={isExporting}
@@ -199,7 +204,15 @@ export default function EditorPage() {
         onOpenSignatureModal={() => setIsSigModalOpen(true)}
         onOpenCertModal={() => setIsCertModalOpen(true)}
         onAddBlankPage={handleAddBlankPage}
-        onCloseDocument={() => loadDocument(new Uint8Array(0), '')}
+        onCloseDocument={() => {
+          if ((annotations.length || signatures.length || redactions.length) &&
+            !window.confirm('Close this PDF? Changes you have not exported will be lost.')) return;
+          usePdfStore.getState().reset();
+          setPagesOpen(false);
+          setIsPropertiesOpen(false);
+          setIsSigModalOpen(false);
+          setIsCertModalOpen(false);
+        }}
         isPropertiesOpen={isPropertiesOpen}
         onToggleProperties={() => { setPagesOpen(false); setIsPropertiesOpen(!isPropertiesOpen); }}
       />

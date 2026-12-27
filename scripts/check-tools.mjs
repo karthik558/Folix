@@ -41,7 +41,7 @@ async function run(suite) {
     }
     async function open(path) {
       await page?.close();
-      page = await browser.newPage({ baseURL });
+      page = suite === 'install' ? await (await browser.newContext({ baseURL })).newPage() : await browser.newPage({ baseURL });
       listen();
       const response = await page.goto(path, { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200, path);
@@ -88,12 +88,12 @@ async function run(suite) {
       await open('/editor');
       await upload();
       await page.locator('[title="Click to edit text"]').first().click();
-      await page.locator('.document-sheet input').first().fill('Revised sample');
+      await page.locator('.document-sheet textarea').first().fill('Revised sample');
       assert.match((await pages(await download(/^Export$/)))[0], /Revised sample/);
       await open('/editor?tool=redact');
       await upload();
       const sheet = page.locator('.document-sheet').first();
-      await page.getByText(/text items detected/).first().waitFor();
+      await page.getByText(/text sections? detected/).first().waitFor();
       await sheet.hover({ trial: true, position: { x: 55, y: 115 } });
       const box = await sheet.boundingBox();
       await page.mouse.move(box.x + box.width * .07, box.y + box.height * .13);
@@ -118,6 +118,88 @@ async function run(suite) {
       const recognized = await pages(await download(/Download Searchable/));
       assert.equal(recognized.length, 2);
       for (const text of recognized) assert.match(text, /sample/i);
+    }
+    if (suite === 'install') {
+      await open('/');
+      const button = page.locator('header.app-topbar').getByRole('button', { name: 'Install Folix' });
+      const offer = async (installed = false, standalone = false) => page.evaluate(([installed, standalone]) => {
+        Object.defineProperty(navigator, 'standalone', { configurable: true, value: standalone });
+        Object.defineProperty(navigator, 'getInstalledRelatedApps', {
+          configurable: true, value: async () => installed ? [{ platform: 'webapp' }] : [],
+        });
+        const event = Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+          prompt: async () => { document.body.dataset.prompted = 'yes'; },
+          userChoice: Promise.resolve({ outcome: 'dismissed' }),
+        });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, [installed, standalone]);
+      assert.equal(await page.getByText('Install Folix Desktop App').count(), 0);
+      assert.ok(await offer());
+      await button.waitFor();
+      assert.equal(await page.evaluate(() => document.body.dataset.prompted), undefined);
+      await page.setViewportSize({ width: 375, height: 812 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await button.click();
+      assert.equal(await page.evaluate(() => document.body.dataset.prompted), 'yes');
+      await button.waitFor({ state: 'hidden' });
+      await offer();
+      await button.waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+      await button.waitFor({ state: 'hidden' });
+      await offer();
+      await button.waitFor();
+      await offer(true);
+      await button.waitFor({ state: 'hidden' });
+      await offer();
+      await button.waitFor();
+      await offer(false, true);
+      await button.waitFor({ state: 'hidden' });
+      await offer();
+      await button.waitFor();
+      const other = await page.context().newPage();
+      await other.goto(baseURL, { waitUntil: 'networkidle' });
+      await other.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+      await button.waitFor({ state: 'hidden' });
+      await other.close();
+    }
+    if (suite === 'workspace') {
+      await open('/editor');
+      const example = await PDFDocument.create();
+      const paper = example.addPage([500, 620]);
+      const font = await example.embedFont('Times-BoldItalic');
+      paper.drawText('Heading', { font, x: 42, y: 555, size: 26 });
+      for (let n = 0; n < 3; n++) paper.drawText('Line ' + n, { font, x: 42, y: 495 - n * 19, size: 15 });
+      const bytes = Buffer.from(await example.save());
+      await upload(bytes);
+      const sections = page.locator('[title="Click to edit text"]');
+      await sections.first().waitFor();
+      assert.equal(await sections.count(), 2);
+      assert.equal(await page.getByText('sample.pdf', { exact: true }).count(), 1);
+      await sections.last().click();
+      const field = page.getByLabel('Edit text section');
+      assert.equal(await field.inputValue(), 'Line 0\nLine 1\nLine 2');
+      assert.deepEqual(await field.evaluate(el => [el.style.fontWeight, el.style.fontStyle, el.style.lineHeight]), ['bold', 'italic', '19px']);
+      assert.ok(bytes.equals(await download(/^Export$/)), 'selection alone changed exported bytes');
+      await field.fill('Line 0\nReplacement\nLine 2');
+      await page.getByRole('link', { name: 'Convert', exact: true }).click();
+      await page.waitForURL('**/convert');
+      assert.equal(await page.getByText('sample.pdf', { exact: true }).count(), 0);
+      await page.getByRole('link', { name: 'Edit PDF', exact: true }).click();
+      await field.waitFor();
+      assert.match(await field.inputValue(), /Replacement/);
+      const [result] = await pages(await download(/^Export$/));
+      assert.match(result, /Replacement/);
+      assert.equal(result.match(/Line 2/g)?.length, 1);
+      page.removeAllListeners('dialog');
+      page.on('dialog', dialog => dialog.accept());
+      await page.getByRole('button', { name: 'Close PDF' }).click();
+      await page.locator('[data-drop-zone]').waitFor();
+      await upload();
+      await sections.first().waitFor();
+      assert.equal(await field.count(), 0);
+      await page.getByRole('button', { name: 'Close PDF' }).click();
+      await page.locator('[data-drop-zone]').waitFor();
     }
     if (suite === 'utilities') {
       await open('/convert?mode=text-to-pdf');
@@ -173,7 +255,7 @@ async function run(suite) {
   }
 }
 
-const suites = ['word', 'office', 'editor', 'utilities', 'routes'];
+const suites = ['word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
 const selected = process.argv.slice(2);
 for (const name of selected.length ? selected : suites) {
   assert.ok(suites.includes(name), name);

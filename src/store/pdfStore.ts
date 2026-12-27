@@ -40,6 +40,7 @@ interface PdfStoreState {
   isLoading: boolean;
   isSaving: boolean;
   selectedItemId: string | null;
+  draft: Annotation | null;
   history: EditorHistorySnapshot[];
   historyIndex: number;
 
@@ -91,7 +92,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   zoom: 1.0,
   rotation: 0,
   activeTool: 'select',
-  selectedItemId: null,
+  selectedItemId: null, draft: null,
   annotations: [],
   formFields: [],
   redactions: [],
@@ -102,7 +103,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   history: [{ annotations: [], redactions: [], signatures: [] }],
   historyIndex: 0,
 
-  setSelectedItemId: (id: string | null) => set({ selectedItemId: id }),
+  setSelectedItemId: (id: string | null) => set(state => ({ selectedItemId: id, draft: state.draft?.id === id ? state.draft : null })),
 
   remapPages: (order) => {
     const remap = <T extends { id: string; pageIndex: number }>(items: T[]) =>
@@ -112,7 +113,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
       })));
     const state = get();
     const snapshot = { annotations: remap(state.annotations), signatures: remap(state.signatures), redactions: remap(state.redactions) };
-    set({ ...snapshot, selectedItemId: null, history: [snapshot], historyIndex: 0 });
+    set({ ...snapshot, selectedItemId: null, draft: null, history: [snapshot], historyIndex: 0 });
   },
 
   loadDocument: async (bytes: Uint8Array, fileName: string, preserveState = false) => {
@@ -123,7 +124,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         fileSize: 0,
         pageCount: 0,
         currentPage: 1,
-        selectedItemId: null,
+        selectedItemId: null, draft: null,
         annotations: [],
         redactions: [],
         signatures: [],
@@ -144,6 +145,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
       const prevPage = get().currentPage || 1;
       set({
         pdfBytes: safeBytes,
+        selectedItemId: null, draft: null,
         fileName,
         fileSize: safeBytes.byteLength,
         pageCount: meta.pageCount,
@@ -216,12 +218,19 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
 
   updateAnnotation: (id: string, updates: Partial<Annotation>) => {
     set((state) => ({
-      annotations: state.annotations.map((a) => (a.id === id ? { ...a, ...updates } : a)),
+      draft: null,
+      annotations: state.draft?.id === id
+        ? [...state.annotations, { ...state.draft, ...updates }]
+        : state.annotations.map((a) => (a.id === id ? { ...a, ...updates } : a)),
     }));
     get().pushHistory();
   },
 
   deleteAnnotation: (id: string) => {
+    if (get().draft?.id === id) {
+      get().updateAnnotation(id, { hidden: true, text: '' });
+      return;
+    }
     set((state) => ({
       annotations: state.annotations.flatMap(a => a.id !== id ? [a]
         : a.originalBox ? [{ ...a, hidden: true, text: '' }] : []),
@@ -315,6 +324,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   reset: () => {
     set({
       pdfBytes: null,
+      selectedItemId: null, draft: null,
       fileName: 'Untitled.pdf',
       fileSize: 0,
       pageCount: 0,

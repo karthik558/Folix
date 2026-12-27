@@ -66,12 +66,8 @@ export function EditorToolbar({
   const [isEditingName, setIsEditingName] = useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
-    if (fileName) setDocName(fileName);
-  }, [fileName]);
-
   const tools: { id: EditorTool; label: string; icon: React.ElementType; shortcut?: string }[] = [
-    { id: 'select', label: 'Select / Edit Text', icon: MousePointer, shortcut: 'V' },
+    { id: 'select', label: 'Edit text', icon: MousePointer, shortcut: 'V' },
     { id: 'hand', label: 'Hand', icon: Hand, shortcut: 'H' },
     { id: 'text', label: 'Add Text', icon: Type, shortcut: 'T' },
     { id: 'highlight', label: 'Highlight', icon: Highlighter, shortcut: 'U' },
@@ -117,6 +113,7 @@ export function EditorToolbar({
         imageInputRef.current?.click();
       }
     } else {
+      usePdfStore.getState().setSelectedItemId(null);
       setActiveTool(id);
     }
   };
@@ -134,11 +131,11 @@ export function EditorToolbar({
       />
 
       {/* 1. Top Document Tab Bar: Clean Document Tab & Controls (No macOS Dots or Extra Brand Text) */}
-      <div className="h-11 px-3 sm:px-4 flex items-center justify-between overflow-x-auto border-b border-border/70 bg-secondary/30">
+      <div className="editor-meta">
         {/* Left: Document Tab & Add Page */}
         <div className="flex items-center gap-2">
           {/* Document Tab */}
-          <div className="flex items-center gap-2 bg-card border border-border px-3 py-1 rounded-md shadow-2xs">
+          <div className="editor-name">
             <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Loaded locally" />
             {isEditingName ? (
               <input
@@ -156,11 +153,11 @@ export function EditorToolbar({
               />
             ) : (
               <span
-                onClick={() => setIsEditingName(true)}
-                className="text-xs font-semibold text-foreground hover:underline cursor-pointer truncate max-w-48 sm:max-w-xs"
+                onClick={() => { setDocName(fileName); setIsEditingName(true); }}
+                className="text-xs font-semibold text-foreground hover:underline cursor-pointer truncate max-w-36 sm:max-w-xs"
                 title="Click to rename"
               >
-                {docName}
+                {fileName}
               </span>
             )}
 
@@ -168,7 +165,7 @@ export function EditorToolbar({
               <button
                 onClick={onCloseDocument}
                 className="p-0.5 text-muted-foreground hover:text-foreground rounded transition-colors ml-1 cursor-pointer"
-                title="Close document tab"
+                title="Close PDF" aria-label="Close PDF"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -212,7 +209,7 @@ export function EditorToolbar({
           {/* Zoom Controller */}
           <div className="flex items-center bg-secondary/80 rounded-md px-1 py-0.5 border border-border/80 text-xs text-foreground font-medium">
             <button
-              onClick={() => setZoom(Math.max(0.5, zoom - 0.1))}
+              onClick={() => setZoom(Math.max(0.25, zoom - 0.1))}
               className="p-1 text-muted-foreground hover:text-foreground rounded cursor-pointer"
               title="Zoom out"
             >
@@ -259,7 +256,7 @@ export function EditorToolbar({
       </div>
 
       {/* 2. Secondary Sub-Toolbar: Editing Tools & Export Action */}
-      <div className="h-11 px-3 sm:px-4 flex items-center justify-between gap-3 overflow-x-auto">
+      <div className="editor-tools">
         {/* Left Tools Row */}
         <div className="flex items-center gap-1 overflow-x-auto py-1">
           {tools.map((t, idx) => {
@@ -283,7 +280,7 @@ export function EditorToolbar({
                 <span>{t.label}</span>
                 {t.shortcut && (
                   <span className={cn(
-                    'hidden lg:inline text-[9px] px-1 py-0.2 rounded font-mono',
+                    'hidden text-[9px] px-1 py-0.2 rounded font-mono',
                     isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground/50'
                   )}>
                     {t.shortcut}

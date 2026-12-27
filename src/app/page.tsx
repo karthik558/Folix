@@ -308,88 +308,58 @@ export default function HomePage() {
         className="hidden"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
-            handleFilesSelected(Array.from(e.target.files));
+            void handleFilesSelected(Array.from(e.target.files)).catch(error => alert(error.message));
+            e.target.value = '';
           }
         }}
       />
 
-      {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
-        {/* Ambient Warm Glow Backdrop */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
-
-        {/* 3D Glass Artwork with smooth mask feathering */}
-        <div className="absolute inset-y-0 right-0 w-full md:w-3/5 lg:w-[54%] h-full pointer-events-none select-none">
-          <img
-            src="/hero-suite-light.webp"
-            alt="Folix Document Studio"
-            className="w-full h-full object-cover object-center md:object-right dark:hidden mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
-          />
-          <img
-            src="/hero-suite.webp"
-            alt="Folix Document Studio"
-            className="w-full h-full object-cover object-center md:object-right hidden dark:block mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
-          />
-        </div>
-
-        {/* Seamless Linear Gradient Overlays matching website card color */}
-        <div className="absolute inset-0 bg-linear-to-r from-card via-card/95 sm:via-card/85 via-40% to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-linear-to-t from-card/90 via-transparent to-transparent pointer-events-none md:hidden" />
-
-        {/* Banner Content Container */}
-        <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
-          {/* Left Text & Call to Actions */}
-          <div className="max-w-xl space-y-3.5 sm:space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.2em] text-primary uppercase select-none">
-              FOLIX DOCUMENT SUITE
-            </div>
-
-            <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-foreground leading-[1.12]">
-                Your documents.<br />
-                Your <span className="text-primary">control.</span>
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground max-w-md leading-relaxed font-normal">
-                Edit, convert, organize, sign and create documents with native Word, Excel, PowerPoint, and complete PDF tools — running entirely on your device.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground font-semibold text-xs sm:text-sm shadow-md flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
-              >
-                <FileText className="w-4 h-4" />
-                <span>Open Document</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                onClick={handleCreateNewDoc}
-                className="px-4 py-2.5 rounded-lg bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs sm:text-sm shadow-2xs flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
-              >
-                <Plus className="w-4 h-4 text-muted-foreground" />
-                <span>Create PDF</span>
-              </button>
-            </div>
+      <section className="desk-intro">
+        <div>
+          <h1>My workspace</h1>
+          <p>Open a file to continue, or start a new document.</p>
+          <div className="flex flex-wrap gap-3 mt-6">
+            <button className="desk-open" onClick={() => fileInputRef.current?.click()}>
+              <Files size={17}/>Open file
+            </button>
+            <button className="desk-new" onClick={handleCreateNewDoc}><Plus size={17}/>New PDF</button>
           </div>
         </div>
-      </div>
+        <svg className="desk-art" aria-hidden viewBox="0 0 360 200" fill="none">
+          <circle cx="190" cy="104" r="95" fill="#b6e9da"/>
+          <path d="M58 152h246" stroke="#599d94" strokeDasharray="3 5"/>
+          <g transform="rotate(-14 158 108)">
+            <rect x="91" y="42" width="112" height="137" rx="10" fill="#245453"/>
+            <rect x="99" y="50" width="97" height="120" rx="6" fill="#63caaa"/>
+          </g>
+          <g transform="rotate(10 214 100)">
+            <path d="M149 26q0-9 9-9h83l30 29v116q0 9-9 9H158q-9 0-9-9Z" fill="white" stroke="#285755" strokeWidth="2"/>
+            <path d="M241 18v21q0 7 7 7h22" fill="#b6e9da" stroke="#285755" strokeWidth="2"/>
+            <path d="M169 48h45" stroke="#132f36" strokeWidth="7"/>
+            <path d="M169 70h80m-80 12h70m-70 12h76" stroke="#bad5cf" strokeWidth="4"/>
+            <path d="M168 137l16-17 13 8 22-19 12 8 19-12" stroke="#008069" strokeWidth="4"/>
+          </g>
+          <path d="M100 151l16-25 103-69q6-4 11 2l6 9q4 6-2 10l-103 69Z" fill="#ffbd72" stroke="#285755" strokeWidth="2"/>
+          <path d="M116 126l15 21-31 4Z" fill="#fff5dc" stroke="#285755" strokeWidth="2"/>
+          <path d="M100 151l7-12 7 10Z" fill="#285755"/>
+          <path d="M209 64l15 21" stroke="#285755" strokeWidth="6"/>
+        </svg>
+      </section>
 
       {/* 2. Quick Tools Grid: 6 Rectangular Cards with Chevron on top-right */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Quick Tools</h2>
+          <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Quick actions</h2>
           <Link
             href="/tools"
             className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 transition-colors"
           >
-            <span>See All Tools</span>
+            <span>All tools</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="quick-grid grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
           {quickTools.map((tool) => {
             const Icon = tool.icon;
             return (
@@ -423,9 +393,9 @@ export default function HomePage() {
 
       {/* 3. Office & Creative Studio Applications */}
       <div className="space-y-3">
-        <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Office & Creative Studios</h2>
+        <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight">Editors</h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="studio-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {officeApps.map((app) => (
             <Link
               key={app.title}
@@ -458,7 +428,7 @@ export default function HomePage() {
       <div id="recent-files" className="space-y-3 pt-1">
         <div className="flex items-center justify-between gap-4 pb-1 border-b border-border/60">
           <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight shrink-0">Recent Files</h2>
+            <h2 className="text-sm sm:text-base font-bold text-foreground tracking-tight shrink-0">Recent files</h2>
 
             {/* Filter Tabs with scrollbars hidden to eliminate scrollbar dot/thumb artifact */}
             <div className="flex items-center gap-2 sm:gap-3 text-xs overflow-x-auto scrollbar-none [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">

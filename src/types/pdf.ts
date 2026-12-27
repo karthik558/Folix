@@ -67,9 +67,13 @@ export interface Annotation {
   href?: string;
   hidden?: boolean;
   originalBox?: OriginalTextBox;
+  lineHeight?: number;
+  baseline?: number;
 }
 
 export interface OriginalTextBox {
+  sourceColor?: string;
+  lines?: DetectedTextItem[];
   id?: string;
   x: number;
   y: number;
@@ -80,6 +84,9 @@ export interface OriginalTextBox {
 }
 
 export interface DetectedTextItem {
+  lines?: DetectedTextItem[];
+  lineHeight?: number;
+  baseline?: number;
   id: string;
   text: string;
   x: number;

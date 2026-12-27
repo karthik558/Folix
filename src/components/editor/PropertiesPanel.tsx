@@ -79,11 +79,13 @@ export function PropertiesPanel({
   const {
     activeTool,
     setActiveTool,
-    annotations,
+    annotations: committed,
+    draft,
     updateAnnotation,
     deleteAnnotation,
     selectedItemId,
   } = usePdfStore();
+  const annotations = React.useMemo(() => draft ? [...committed, draft] : committed, [committed, draft]);
 
   const selectedAnnotation = annotations.find((a) => a.id === selectedItemId);
   const isImageSelected =
@@ -141,7 +143,7 @@ export function PropertiesPanel({
       setIsItalic(selected.fontStyle === 'italic');
       setIsUnderline(selected.textDecoration === 'underline');
       setIsStrikethrough(selected.textDecoration === 'line-through');
-      if (selected.textAlign) setTextAlign(selected.textAlign);
+      setTextAlign(selected.textAlign || 'left');
 
       if (selected.backgroundColor === '#FFFFFF') {
         setIsBgTransparent(false);
@@ -161,7 +163,10 @@ export function PropertiesPanel({
   const handleFontSizeChange = (newSize: number) => {
     setFontSize(newSize);
     if (selectedItemId) {
-      updateAnnotation(selectedItemId, { fontSize: newSize });
+      updateAnnotation(selectedItemId, {
+        fontSize: newSize, baseline: newSize * .9, lineHeight: newSize * 1.2,
+        height: newSize * 1.2 * (selectedAnnotation?.text?.split('\n').length || 1),
+      });
     }
   };
 
@@ -223,28 +228,7 @@ export function PropertiesPanel({
     }
   };
 
-  // Keyboard Shortcuts: Ctrl+B / Cmd+B (Bold), Ctrl+I / Cmd+I (Italic), Ctrl+U / Cmd+U (Underline)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!selectedItemId) return;
-      const isCmdOrCtrl = e.metaKey || e.ctrlKey;
-      if (!isCmdOrCtrl) return;
-
-      if (e.key === 'b' || e.key === 'B') {
-        e.preventDefault();
-        handleToggleBold();
-      } else if (e.key === 'i' || e.key === 'I') {
-        e.preventDefault();
-        handleToggleItalic();
-      } else if (e.key === 'u' || e.key === 'U') {
-        e.preventDefault();
-        handleToggleUnderline();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedItemId, handleToggleBold, handleToggleItalic, handleToggleUnderline]);
+  // DocumentCanvas owns text shortcuts even when this panel is open.
 
   // Replace Image file selection
   const handleReplaceImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -522,7 +506,7 @@ export function PropertiesPanel({
       {/* 2. System Installed Font Family Selector */}
       <div className="space-y-1.5">
         <label className="text-[11px] font-semibold text-muted-foreground block">
-          Font Family ({availableFonts.length} Available)
+          Font family
         </label>
         {(() => {
           const displayFonts = availableFonts.includes(fontFamily)
@@ -544,6 +528,9 @@ export function PropertiesPanel({
         })()}
       </div>
 
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Missing fonts use a substitute. Custom fonts and unsupported characters export as images on edited lines.
+      </p>
       {/* 3. Weight & Font Size Counter */}
       <div className="grid grid-cols-2 gap-2.5">
         <div className="space-y-1.5">
@@ -570,7 +557,7 @@ export function PropertiesPanel({
 
         <div className="space-y-1.5">
           <label className="text-[11px] font-semibold text-muted-foreground block">
-            Size (px)
+            Size (pt)
           </label>
           <div className="flex items-center border border-border rounded-lg bg-secondary/40 px-1 py-0.5">
             <button
@@ -581,7 +568,7 @@ export function PropertiesPanel({
               <Minus className="w-3 h-3" />
             </button>
             <span className="flex-1 text-center font-mono text-xs font-bold text-foreground">
-              {fontSize}
+              {Number(fontSize.toFixed(2))}
             </span>
             <button
               onClick={() => handleFontSizeChange(Math.min(96, fontSize + 2))}

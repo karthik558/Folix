@@ -10,6 +10,8 @@ import {
   Menu,
   LayoutGrid,
 } from 'lucide-react';
+import { InstallButton } from '@/components/common/InstallButton';
+import { CloseStudio } from '@/components/workspace/CloseStudio';
 import { CommandPalette } from '@/components/common/CommandPalette';
 
 interface AppHeaderProps {
@@ -168,7 +170,7 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
 
   return (
     <>
-      <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
+      <header className="app-topbar h-16 shrink-0 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
         {/* Left Side: Mobile Menu + Search Input */}
         <div className="flex items-center gap-3 flex-1 min-w-0 max-w-2xl">
           {onToggleMobileNav && (
@@ -181,23 +183,25 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             </button>
           )}
 
-          <div
+          <button type="button"
             onClick={() => {
               setPaletteTab('all');
               setIsPaletteOpen(true);
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
+            className="w-full max-w-md text-left flex items-center gap-2.5 px-3 py-2 rounded-xl bg-secondary/60 border border-transparent text-sm text-muted-foreground cursor-pointer hover:bg-secondary hover:text-foreground transition-colors min-w-0"
           >
             <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-            <span className="flex-1 truncate">Search tools, features or anything...</span>
+            <span className="flex-1 truncate">Find a tool or file</span>
             <kbd className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] bg-card border border-border rounded font-mono font-medium text-muted-foreground shrink-0">
               ⌘ K
             </kbd>
-          </div>
+          </button>
         </div>
 
         {/* Right Side Actions: Theme Toggle + App Menu Grid */}
         <div className="flex items-center gap-2 shrink-0">
+          <InstallButton />
+          <CloseStudio />
           <button
             onClick={toggleTheme}
             className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"

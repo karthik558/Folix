@@ -52,6 +52,7 @@ interface CategorySection {
 }
 
 export default function AllToolsPage() {
+  const [query, setQuery] = React.useState('');
   const toolCategories: CategorySection[] = [
     {
       title: 'Edit and Annotate',
@@ -441,56 +442,22 @@ export default function AllToolsPage() {
       ],
     },
   ];
+  const categories = toolCategories.map(category => ({
+    ...category,
+    tools: category.tools.filter(tool => (tool.title + ' ' + tool.description).toLowerCase().includes(query.trim().toLowerCase())),
+  })).filter(category => category.tools.length);
 
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-6 sm:space-y-7 text-foreground">
-      {/* 1. Hero Banner: Matching website card theme in both light and dark mode */}
-      <div className="relative overflow-hidden rounded-xl border border-border bg-card min-h-62.5 sm:min-h-70 lg:min-h-75 w-full flex items-center shadow-2xs transition-colors">
-        {/* Ambient Glow Backdrop */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none z-0" />
-
-        {/* 3D Glass Artwork with smooth mask feathering */}
-        <div className="absolute inset-y-0 right-0 w-full md:w-3/5 lg:w-[54%] h-full pointer-events-none select-none">
-          <img
-            src="/hero-tools-light.webp"
-            alt="Folix Document Tools"
-            className="w-full h-full object-cover object-center md:object-right dark:hidden mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
-          />
-          <img
-            src="/hero-tools.webp"
-            alt="Folix Document Tools"
-            className="w-full h-full object-cover object-center md:object-right hidden dark:block mask-[linear-gradient(to_right,transparent_0%,black_30%)] opacity-95"
-          />
-        </div>
-
-        {/* Seamless Linear Gradient Overlays */}
-        <div className="absolute inset-0 bg-linear-to-r from-card via-card/95 sm:via-card/85 via-40% to-transparent pointer-events-none" />
-        <div className="absolute inset-0 bg-linear-to-t from-card/90 via-transparent to-transparent pointer-events-none md:hidden" />
-
-        {/* Banner Content Container */}
-        <div className="relative z-10 w-full p-6 sm:p-8 lg:p-10 flex items-center justify-between">
-          {/* Left Text */}
-          <div className="max-w-xl space-y-3.5 sm:space-y-4">
-            <div className="text-[11px] font-bold tracking-[0.2em] text-primary uppercase select-none">
-              ALL TOOLS & UTILITIES
-            </div>
-
-            <div className="space-y-2">
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-[42px] font-extrabold tracking-tight text-foreground leading-[1.12]">
-                Everything you need.<br />
-                In one private <span className="text-primary">toolkit.</span>
-              </h1>
-              <p className="text-xs sm:text-sm text-muted-foreground max-w-md leading-relaxed font-normal">
-                High-performance document utilities to convert, merge, split, sign, organize, compare and edit PDFs and Office documents without uploading files to any server.
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="catalog-title">
+        <h1>All tools</h1>
+        <input type="search" aria-label="Filter tools" value={query} onChange={event => setQuery(event.target.value)} placeholder="Filter tools by name or task" />
       </div>
+      {!categories.length && <p role="status">No matching tools. <button className="text-primary" onClick={() => setQuery('')}>Clear search</button></p>}
 
       {/* 2. Categorized Tool Sections matching Home Page design */}
       <div className="space-y-6 sm:space-y-7">
-        {toolCategories.map((cat) => {
+        {categories.map((cat) => {
           const sectionId = cat.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
           return (
             <div key={cat.title} id={sectionId} className="space-y-3 scroll-mt-20">
@@ -511,7 +478,7 @@ export default function AllToolsPage() {
               </div>
 
               {/* 4 Columns Tool Grid matching Home Page Card styling */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="catalog-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
                 {cat.tools.map((tool) => {
                   const Icon = tool.icon;
                   return (

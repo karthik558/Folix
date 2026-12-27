@@ -7,7 +7,6 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { Footer } from '@/components/layout/Footer';
 import { MobileNav } from '@/components/layout/MobileNav';
 import { usePdfStore } from '@/store/pdfStore';
-import { WorkspaceTabBar } from '@/components/workspace/WorkspaceTabBar';
 import { UniversalDropOverlay } from '@/components/common/UniversalDropOverlay';
 
 interface AppShellProps {
@@ -53,17 +52,16 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main Content Area */}
       <div
         className={`flex-1 flex flex-col min-w-0 ${
-          isEditorWithDoc ? 'h-screen overflow-hidden' : 'pb-20 md:pb-0'
+          isEditorWithDoc ? 'h-dvh overflow-hidden' : 'pb-20 md:pb-0'
         }`}
       >
         <AppHeader onToggleMobileNav={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)} />
-        <WorkspaceTabBar />
 
-        <main className={`flex-1 ${isEditorWithDoc ? 'overflow-hidden flex flex-col min-h-0' : ''}`}>
+        <main data-route={pathname} className={`flex-1 ${isEditorWithDoc ? 'overflow-hidden flex flex-col min-h-0' : ''}`}>
           {children}
         </main>
 
-        {!isEditorWithDoc && <Footer />}
+        {!isEditorWithDoc && !['/word', '/excel', '/powerpoint', '/forms'].includes(pathname) && <Footer />}
       </div>
 
       {/* Mobile Bottom Navigation */}

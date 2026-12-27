@@ -127,7 +127,7 @@ function ConvertContent() {
     }
   };
 
-  // 2. PDF to Word (.docx)
+  // 2. PDF to Word
   const handlePdfSelectedForWord = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
@@ -157,7 +157,7 @@ function ConvertContent() {
     }
   };
 
-  // 3. PDF to Excel (.xlsx)
+  // 3. PDF to Excel
   const handlePdfSelectedForExcel = async (files: File[]) => {
     if (files.length === 0) return;
     const file = files[0];
@@ -371,14 +371,14 @@ function ConvertContent() {
         : null;
 
   const navModes: { id: ConvertMode; label: string; icon: React.ElementType }[] = [
-    { id: 'pdf-to-word', label: 'PDF to Word (.docx)', icon: FileText },
+    { id: 'pdf-to-word', label: 'PDF to Word', icon: FileText },
     { id: 'word-to-pdf', label: 'Word to PDF', icon: FileText },
-    { id: 'pdf-to-excel', label: 'PDF to Excel (.xlsx)', icon: Table },
+    { id: 'pdf-to-excel', label: 'PDF to Excel', icon: Table },
     { id: 'excel-to-pdf', label: 'Excel to PDF', icon: FileSpreadsheet },
     { id: 'pdf-to-pptx', label: 'PDF to PowerPoint', icon: Presentation },
     { id: 'slides-to-pdf', label: 'PowerPoint to PDF', icon: Presentation },
     { id: 'images-to-pdf', label: 'Images to PDF', icon: ImageIcon },
-    { id: 'pdf-to-images', label: 'PDF to Images (ZIP)', icon: FileImage },
+    { id: 'pdf-to-images', label: 'PDF to images', icon: FileImage },
     { id: 'pdf-to-text', label: 'PDF to Text', icon: FileText },
     { id: 'text-to-pdf', label: 'Text to PDF', icon: FileText },
   ];
@@ -389,7 +389,7 @@ function ConvertContent() {
       {/* Header */}
       <div className="pb-4 border-b border-border">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">
-          Universal Office & PDF Converter
+          Convert files
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
           Convert documents, spreadsheets, slides and images on this device. Complex layouts and fonts may change.
@@ -397,7 +397,7 @@ function ConvertContent() {
       </div>
 
       {/* Mode Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+      <div className="conversion-modes">
         {navModes.map((m) => {
           const Icon = m.icon;
           const isActive = mode === m.id;

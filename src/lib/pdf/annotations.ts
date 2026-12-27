@@ -5,6 +5,7 @@ import {
   degrees,
   RGB, PDFString, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
 } from 'pdf-lib';
+import { keepsSourceLine } from './text-sections';
 import { Annotation } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
 
@@ -183,16 +184,16 @@ export async function applyAnnotationsToPdf(
     const pdfY = pageHeight - ann.y - ann.height;
 
     // If this annotation was created from an existing PDF text item, erase the original text location in the PDF stream
+    const textLines = ann.text?.split('\n') ?? [];
     if (ann.originalBox) {
-      const origPdfY = pageHeight - ann.originalBox.y - ann.originalBox.height;
-      page.drawRectangle({
-        x: ann.originalBox.x - 1,
-        y: origPdfY - 1,
-        width: ann.originalBox.width + 3,
-        height: ann.originalBox.height + 2,
-        color: hexToRgb(ann.originalBox.backgroundColor || '#ffffff'),
-        opacity: 1,
-      });
+      for (const [index, box] of (ann.originalBox.lines ?? [ann.originalBox]).entries()) {
+        if (keepsSourceLine(ann, index, textLines[index])) continue;
+        page.drawRectangle({
+          x: box.x - 1, y: pageHeight - box.y - box.height - .65,
+          width: box.width + 2, height: box.height + 1.3,
+          color: hexToRgb(ann.originalBox.backgroundColor || '#ffffff'),
+        });
+      }
     }
 
     if (ann.href) {
@@ -245,46 +246,81 @@ export async function applyAnnotationsToPdf(
         });
       }
 
-      const cleanText = sanitizeTextForPdf(ann.text, font);
-      const textWidth = font.widthOfTextAtSize(cleanText, fontSize);
-      let textX = ann.x + 2;
-      if (ann.textAlign === 'center') {
-        textX = ann.x + Math.max(0, (ann.width - textWidth) / 2);
-      } else if (ann.textAlign === 'right') {
-        textX = ann.x + Math.max(0, ann.width - textWidth - 4);
-      }
+      for (const [index, line] of textLines.entries()) {
+        if (!line || keepsSourceLine(ann, index, line)) continue;
+        const textY = pageHeight - ann.y - (ann.baseline ?? fontSize * .9) - index * (ann.lineHeight || fontSize * 1.15);
+        const standard = ['', 'arial', 'helvetica', 'times new roman', 'courier new', 'bold'].includes(fam);
+        const supported = new Set(font.getCharacterSet());
+        const canEncode = Array.from(line).every(char => supported.has(char.codePointAt(0)!));
+        // Preserve browser-rendered faces and non-WinAnsi characters on the
+        // changed line only. Never silently replace unsupported glyphs with spaces.
+        if (typeof document !== 'undefined' && (!standard || !canEncode)) {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Cannot render text with the chosen font.');
+          const cssFont = `${isI ? 'italic' : 'normal'} ${isB ? 'bold' : 'normal'} ${fontSize}px "${ann.fontFamily || 'Arial'}", sans-serif`;
+          ctx.font = cssFont;
+          const measured = ctx.measureText(line);
+          const width = measured.width + fontSize;
+          const height = 2 * fontSize;
+          const scale = Math.min(4, 8192 / Math.max(width, height));
+          canvas.width = Math.ceil(width * scale);
+          canvas.height = Math.ceil(height * scale);
+          ctx.scale(scale, scale);
+          ctx.font = cssFont;
+          ctx.fillStyle = ann.color || '#000000';
+          ctx.fillText(line, fontSize / 2, fontSize * 1.4);
+          if (ann.textDecoration === 'underline' || ann.textDecoration === 'line-through') {
+            ctx.fillRect(fontSize / 2, fontSize * (ann.textDecoration === 'underline' ? 1.5 : 1.1), measured.width, fontSize * .06);
+          }
+          const image = await pdfDoc.embedPng(canvas.toDataURL());
+          const offset = ann.textAlign === 'center' ? .5 : ann.textAlign === 'right' ? 1 : 0;
+          page.drawImage(image, {
+            x: ann.x - fontSize / 2 + (ann.width - measured.width) * offset,
+            y: textY + 1.4 * fontSize - canvas.height / scale,
+            width: canvas.width / scale, height: canvas.height / scale, opacity: ann.opacity ?? 1,
+          });
+          continue;
+        }
+        const cleanText = canEncode ? line : sanitizeTextForPdf(line, font);
+        const textWidth = font.widthOfTextAtSize(cleanText, fontSize);
+        let textX = ann.x;
+        if (ann.textAlign === 'center') {
+          textX = ann.x + Math.max(0, (ann.width - textWidth) / 2);
+        } else if (ann.textAlign === 'right') {
+          textX = ann.x + Math.max(0, ann.width - textWidth - 4);
+        }
 
-      const textY = pdfY + ann.height - fontSize - 2;
-
-      page.drawText(cleanText, {
-        x: textX,
-        y: textY,
-        size: fontSize,
-        font,
-        color,
-        opacity: ann.opacity ?? 1,
-      });
-
-      // Render Underline
-      if (ann.textDecoration === 'underline') {
-        page.drawLine({
-          start: { x: textX, y: textY - 2 },
-          end: { x: textX + textWidth, y: textY - 2 },
-          thickness: Math.max(1, fontSize * 0.07),
+        page.drawText(cleanText, {
+          x: textX,
+          y: textY,
+          size: fontSize,
+          font,
           color,
           opacity: ann.opacity ?? 1,
         });
-      }
 
-      // Render Strikethrough
-      if (ann.textDecoration === 'line-through') {
-        page.drawLine({
-          start: { x: textX, y: textY + fontSize * 0.35 },
-          end: { x: textX + textWidth, y: textY + fontSize * 0.35 },
-          thickness: Math.max(1, fontSize * 0.07),
-          color,
-          opacity: ann.opacity ?? 1,
-        });
+        // Render Underline
+        if (ann.textDecoration === 'underline') {
+          page.drawLine({
+            start: { x: textX, y: textY - 2 },
+            end: { x: textX + textWidth, y: textY - 2 },
+            thickness: Math.max(1, fontSize * 0.07),
+            color,
+            opacity: ann.opacity ?? 1,
+          });
+        }
+
+        // Render Strikethrough
+        if (ann.textDecoration === 'line-through') {
+          page.drawLine({
+            start: { x: textX, y: textY + fontSize * 0.35 },
+            end: { x: textX + textWidth, y: textY + fontSize * 0.35 },
+            thickness: Math.max(1, fontSize * 0.07),
+            color,
+            opacity: ann.opacity ?? 1,
+          });
+        }
       }
     } else if (ann.type === 'draw' && ann.points && ann.points.length > 1) {
       const strokeColor = hexToRgb(ann.color || '#F05724');

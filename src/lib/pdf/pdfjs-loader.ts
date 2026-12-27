@@ -329,6 +329,7 @@ export async function extractTextFromPdf(
   }
 }
 
+import { textSections } from './text-sections';
 import { DetectedTextItem } from '@/types/pdf';
 export type { DetectedTextItem };
 
@@ -358,94 +359,41 @@ export async function extractPageTextItems(
       if (!item.str || !item.str.trim()) return;
       const tx = item.transform;
       const [vx, vy] = viewport.convertToViewportPoint(tx[4], tx[5]);
-      const fontSize = Math.max(9, Math.hypot(tx[0], tx[1]) * scale);
-      const itemWidth = Math.max(14, (item.width || 10) * scale);
-      const itemHeight = Math.max(12, fontSize * 1.15);
-
-      const fontName = (item.fontName || '').toLowerCase();
+      const fontSize = Math.hypot(tx[2], tx[3]) * scale || Math.hypot(tx[0], tx[1]) * scale;
+      const itemWidth = item.width * scale;
+      if (!fontSize || !itemWidth) return;
       const style = textContent.styles?.[item.fontName];
-      const isBold =
-        fontName.includes('bold') ||
-        fontName.includes('black') ||
-        fontName.includes('heavy') ||
-        fontName.includes('b-') ||
-        fontName.includes('-b') ||
-        Boolean(style && style.fontFamily && style.fontFamily.toLowerCase().includes('bold'));
-
-      const isItalic =
-        fontName.includes('italic') ||
-        fontName.includes('oblique') ||
-        fontName.includes('ital') ||
-        Boolean(style && style.fontFamily && (style.fontFamily.toLowerCase().includes('italic') || style.fontFamily.toLowerCase().includes('oblique')));
-
-      let detectedFamily = 'Arial';
-      if (fontName.includes('times') || fontName.includes('serif')) {
-        detectedFamily = 'Times New Roman';
-      } else if (fontName.includes('courier') || fontName.includes('mono')) {
-        detectedFamily = 'Courier New';
-      } else if (fontName.includes('georgia')) {
-        detectedFamily = 'Georgia';
-      } else if (fontName.includes('helvetica') || fontName.includes('arial')) {
-        detectedFamily = 'Arial';
-      } else if (fontName.includes('inter')) {
-        detectedFamily = 'Inter';
-      }
-
-      // Exact baseline alignment: vy is baseline on canvas.
-      // Top of HTML input box at Math.round(vy - fontSize * 0.88), height Math.round(fontSize * 1.25)
-      const boxY = Math.round(vy - fontSize * 0.88);
-      const boxHeight = Math.max(14, Math.round(fontSize * 1.25));
+      // PDF.js assigns synthetic IDs such as g_d0_f1. Read the actual font
+      // descriptor populated by rendering before using generic family hints.
+      const font = page.commonObjs?.has(item.fontName) ? page.commonObjs.get(item.fontName) : null;
+      const name = (font?.name || '').replace(/^[A-Z]{6}\+/, '');
+      const family = style?.fontFamily || '';
+      const matchedFamily = ['Georgia', 'Verdana', 'Garamond', 'Baskerville', 'Calibri', 'Cambria',
+        'Tahoma', 'Palatino', 'Roboto', 'Inter', 'Avenir', 'Futura'].find(f => name.toLowerCase().startsWith(f.toLowerCase()));
+      const detectedFamily = matchedFamily ?? (/Courier|mono/i.test(name + family) ? 'Courier New'
+        : /Times/i.test(name) || family === 'serif' ? 'Times New Roman' : 'Arial');
+      const isBold = font?.bold || /bold|black|heavy|demi/i.test(name);
+      const isItalic = font?.italic || /italic|oblique/i.test(name);
+      const baseline = fontSize * (style?.ascent || .8);
+      const boxY = vy - baseline;
+      const boxHeight = baseline + fontSize * Math.abs(style?.descent || -.2);
 
       rawItems.push({
         id: `txt_${pageIndex}_${idx}`,
         text: item.str,
-        x: Math.round(vx),
+        x: vx,
+        baseline,
         y: boxY,
-        width: Math.round(itemWidth),
+        width: itemWidth,
         height: boxHeight,
-        fontSize: Math.round(fontSize),
+        fontSize,
         fontFamily: detectedFamily,
         fontWeight: isBold ? 'bold' : 'normal',
         fontStyle: isItalic ? 'italic' : 'normal',
       });
     });
 
-    // Sort top-to-bottom, left-to-right
-    rawItems.sort((a, b) => {
-      const yDiff = a.y - b.y;
-      if (Math.abs(yDiff) > 3) return yDiff;
-      return a.x - b.x;
-    });
-
-    // Group adjacent items on the exact same line into coherent phrases without inserting spurious spaces
-    const groupedLines: DetectedTextItem[] = [];
-    for (const item of rawItems) {
-      const prev = groupedLines[groupedLines.length - 1];
-      const gap = prev ? item.x - (prev.x + prev.width) : 0;
-      if (
-        prev &&
-        Math.abs(prev.y - item.y) <= 3 &&
-        item.x >= prev.x &&
-        gap >= -2 &&
-        gap <= item.fontSize * 1.4 &&
-        prev.fontWeight === item.fontWeight &&
-        prev.fontStyle === item.fontStyle
-      ) {
-        let sep = '';
-        if (!prev.text.endsWith(' ') && !item.text.startsWith(' ')) {
-          if (gap >= Math.max(1.5, item.fontSize * 0.16)) {
-            sep = ' ';
-          }
-        }
-        prev.text += sep + item.text;
-        prev.width = Math.max(prev.width, item.x + item.width - prev.x);
-        prev.height = Math.max(prev.height, item.height);
-      } else {
-        groupedLines.push({ ...item });
-      }
-    }
-
-    return groupedLines;
+    return textSections(rawItems);
   } catch (err) {
     console.warn('Failed to extract text items for editing:', err);
     return [];

@@ -428,7 +428,7 @@ export default function ExcelSpreadsheetPage() {
           </div>
 
           {/* Grid Size adjustments & Chart */}
-          <div className="flex items-center gap-2 pr-2 border-r border-border text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 pr-2 border-r border-border text-[11px] text-muted-foreground">
             <button
               onClick={() =>
                 setSheets((prev) =>
@@ -465,11 +465,11 @@ export default function ExcelSpreadsheetPage() {
           </div>
 
           {/* Formula Bar */}
-          <div className="flex-1 flex items-center gap-2">
+          <div className="flex-auto min-w-0 basis-64 flex items-center gap-2">
             <div className="px-2.5 py-1 rounded bg-secondary font-mono text-[11px] font-semibold text-primary border border-border shrink-0 min-w-14 text-center">
               {activeCellRef}
             </div>
-            <div className="flex-1 flex items-center bg-card rounded border border-border px-2 py-1">
+            <div className="flex-1 min-w-0 flex items-center bg-card rounded border border-border px-2 py-1">
               <span className="text-muted-foreground text-xs font-mono mr-1.5 select-none font-bold">
                 fx
               </span>
@@ -621,7 +621,7 @@ export default function ExcelSpreadsheetPage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px]">
+        <div className="hidden lg:flex items-center gap-2 text-[11px]">
           <span>Folix Spreadsheet Studio • Multi-Sheet & Charts</span>
         </div>
       </footer>

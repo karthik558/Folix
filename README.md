@@ -6,7 +6,7 @@ Folix runs PDF editing, OCR and file conversion in the browser. Use `/tools` to 
 
 - Word, Excel and PowerPoint conversion to PDF uses LibreOffice WebAssembly. Serve over HTTPS or localhost. Preserve the COOP and COEP headers in `next.config.ts` and serve `public/engines` from the same origin. The Office runtime is about 236 MiB before transfer compression and loads on demand. Conversions may need significant memory, especially on phones.
 - PDF to Word reconstructs text and layout. DOCX is the default, with a legacy DOC option. Complex layouts and tables may change. Run OCR on scans first. PDF to PowerPoint produces one image per slide.
-- In the PDF editor, ordinary text replacement covers existing text and adds a new layer. The original may still be extracted. Use Redact for sensitive content. Export rasterizes marked pages, removing their selectable text and interactive fields. Inspect the result before sharing.
+- In the PDF editor, ordinary text replacement covers existing text and adds a new layer. Clicking a text section leaves the underlying file unchanged until you edit. Compatible lines are grouped by position and style. Edited lines may use fallback fonts, and custom fonts and unsupported characters are rendered as images on export. The original may still be extracted. Use Redact for sensitive content. Export rasterizes marked pages, removing their selectable text and interactive fields. Inspect the result before sharing.
 - Extreme compression may flatten pages to JPEG images. The original is returned if compression gives no size improvement.
 - Signatures generated with a self-signed certificate can establish file integrity. Identity requires separate verification. Inspection results are heuristic and do not certify accessibility or PDF/A conformance.
 
@@ -44,7 +44,7 @@ npm test
 # With the app running and Chrome installed
 npm run test:browser
 # To run specific checks against a different local server
-FOLIX_URL=http://127.0.0.1:3193 npm run test:browser -- word office editor routes
+FOLIX_URL=http://127.0.0.1:3193 npm run test:browser -- word office editor workspace utilities routes
 ```
 
 The development and build commands prepare version-matched PDF.js, OCR and Office assets automatically. Run `node scripts/prepare-assets.mjs` after changing packages if the development server is already running. Restart the server when changing Next.js or its headers.

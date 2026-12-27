@@ -2,11 +2,13 @@
   "name": "Folix",
   "short_name": "Folix",
   "description": "Desktop-class document studio with Word processor (.docx), PowerPoint presentation creator (.pptx), Excel spreadsheet engine (.xlsx), and complete PDF editor.",
+  "id": "/",
   "start_url": "/",
+  "related_applications": [{ "platform": "webapp", "url": "/manifest.json" }],
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#181816",
-  "theme_color": "#FA5E29",
+  "background_color": "#F5F7F8",
+  "theme_color": "#122c32",
   "icons": [
     {
       "src": "/favicon.ico",

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'folix-v2.0.0';
+const CACHE_NAME = 'folix-v2.1.0';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -14,10 +14,6 @@ const PRECACHE_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
   '/icon.png',
-  '/hero-suite.webp',
-  '/hero-suite-light.webp',
-  '/hero-tools.webp',
-  '/hero-tools-light.webp',
   '/engines/pdf.worker.min.mjs',
 ];
 

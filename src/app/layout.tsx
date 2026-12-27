@@ -3,7 +3,6 @@ import { GeistSans as geistSans } from 'geist/font/sans';
 import { GeistMono as geistMono } from 'geist/font/mono';
 import './globals.css';
 import { AppShell } from '@/components/layout/AppShell';
-import { Preloader } from '@/components/common/Preloader';
 import { PwaRegistrar } from '@/components/common/PwaRegistrar';
 import { ThemeInitializer } from '@/components/common/ThemeInitializer';
 
@@ -44,7 +43,7 @@ export const metadata: Metadata = {
       {
         rel: 'mask-icon',
         url: '/safari-pinned-tab.svg',
-        color: '#FA5E29',
+        color: '#122c32',
       },
     ],
   },
@@ -59,7 +58,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
-  themeColor: '#FA5E29',
+  themeColor: '#122c32',
 };
 
 export default function RootLayout({
@@ -75,7 +74,6 @@ export default function RootLayout({
     >
       <body className="min-h-full bg-background text-foreground">
         <ThemeInitializer />
-        <Preloader />
         <PwaRegistrar />
         <AppShell>{children}</AppShell>
       </body>
