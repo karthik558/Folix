@@ -1,4 +1,5 @@
-import type { DetectedTextItem } from '@/types/pdf';
+import { measureEditedText } from './editor-fonts';
+import type { Annotation, DetectedTextItem, OriginalTextBox } from '@/types/pdf';
 
 function sameStyle(a: DetectedTextItem, b: DetectedTextItem) {
   return a.sourceFont === b.sourceFont && a.fontFamily === b.fontFamily && a.fontStyle === b.fontStyle &&
@@ -44,23 +45,76 @@ export function textSections(items: DetectedTextItem[]) {
   return sections;
 }
 
-// Keep untouched lines as the original PDF glyphs, including embedded fonts.
-export function keepsSourceLine(ann: import('@/types/pdf').Annotation, index: number, text: string | undefined) {
+function sameLayout(ann: Annotation, original: DetectedTextItem) {
   const box = ann.originalBox;
-  const original = box?.lines?.[index];
-  return !!original && !!box && !ann.hidden && !!text?.startsWith(original.text) &&
-    ann.x === box.x && ann.y === box.y && ann.fontSize === original.fontSize &&
-    ann.fontFamily === original.fontFamily && ann.fontWeight === original.fontWeight &&
-    ann.fontStyle === original.fontStyle && (!ann.textAlign || ann.textAlign === 'left') &&
+  return box && !ann.hidden && ann.x === box.x && ann.y === box.y &&
+    ann.fontSize === original.fontSize && ann.fontFamily === original.fontFamily &&
+    ann.fontWeight === original.fontWeight && ann.fontStyle === original.fontStyle &&
+    (!ann.textAlign || ann.textAlign === 'left') &&
     (!ann.textDecoration || ann.textDecoration === 'none') && ann.color === box.sourceColor &&
     (!ann.backgroundColor || ann.backgroundColor === 'transparent');
 }
 
-// Appending text should leave the original prefix exactly where it was.
-export function replacement(ann: import('@/types/pdf').Annotation, index: number, text: string) {
+export function keepsSourceLine(ann: Annotation, index: number, text: string | undefined) {
+  const original = ann.originalBox?.lines?.[index];
+  return !!original && !!text?.startsWith(original.text) && !!sameLayout(ann, original);
+}
+
+// Both the canvas and the exported PDF must cover exactly the same source span.
+// Split in whitespace, never through the middle of a glyph or a ligature.
+export function lineEdit(ann: Annotation, index: number, text: string | undefined) {
   const source = ann.originalBox?.lines?.[index];
-  if (source && keepsSourceLine(ann, index, text)) {
-    return { text: text.slice(source.text.length), offset: source.x - ann.x + source.width };
+  const full = { text: text ?? '', offset: 0, mask: source };
+  if (!source || text === undefined || !sameLayout(ann, source)) return full;
+  const origin = source.x - ann.x;
+  if (text.startsWith(source.text)) {
+    return { text: text.slice(source.text.length), offset: origin + source.width, mask: undefined };
   }
-  return { text, offset: 0 };
+  let start = 0, left = 0, maskStart = 0;
+  let end = text.length, right = source.width;
+  const breaks = source.breaks ?? [];
+  for (const stop of breaks) {
+    if (!text.startsWith(source.text.slice(0, stop.index))) break;
+    start = stop.index;
+    left = stop.x;
+    maskStart = stop.gap;
+  }
+  // Keep the trailing words in the PDF when the edit fits their original
+  // spacing. Longer or shorter replacements must let the following words move.
+  for (const stop of breaks) {
+    if (stop.index <= start) continue;
+    const suffix = source.text.slice(stop.index);
+    if (text.length - suffix.length <= start || !text.endsWith(suffix)) continue;
+    const candidate = text.slice(start, text.length - suffix.length);
+    const width = measureEditedText(ann, candidate);
+    if (width !== undefined && Math.abs(width - (stop.x - left)) < source.fontSize * .08) {
+      end = text.length - suffix.length;
+      right = stop.gap;
+      break;
+    }
+  }
+  return {
+    text: text.slice(start, end), offset: origin + left,
+    mask: { ...source, x: source.x + maskStart, width: right - maskStart },
+  };
+}
+
+export function replacement(ann: Annotation, index: number, text: string) {
+  const { text: value, offset } = lineEdit(ann, index, text);
+  return { text: value, offset };
+}
+
+export function sourceMasks(ann: Annotation): OriginalTextBox[] {
+  const box = ann.originalBox;
+  if (!box) return [];
+  if (!box.lines) return [box];
+  const lines = ann.text?.split('\n') ?? [];
+  return box.lines.flatMap((source, i) => {
+    const { mask } = lineEdit(ann, i, lines[i]);
+    if (!mask) return [];
+    const left = mask.x === source.x ? 1 : 0;
+    const right = mask.x + mask.width >= source.x + source.width - .01 ? 1 : 0;
+    return [{ ...mask, x: mask.x - left, width: mask.width + left + right,
+      pageIndex: box.pageIndex, backgroundColor: box.backgroundColor }];
+  });
 }

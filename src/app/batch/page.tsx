@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -126,7 +128,7 @@ export default function BatchPage() {
       } catch (cause) {
         const err = cause instanceof Error ? cause : new Error(String(cause));
         console.error(err);
-        alert('Failed to batch merge: ' + (err?.message || 'unknown error'));
+        showNotice('Failed to batch merge: ' + (err?.message || 'unknown error'));
       } finally {
         setIsProcessing(false);
       }
@@ -349,15 +351,17 @@ export default function BatchPage() {
       {operation === 'rotate' && (
         <div className="p-3.5 rounded-lg bg-card border border-border flex items-center gap-3">
           <label className="text-xs font-medium text-foreground">Rotation Degree:</label>
-          <select
+          <Dropdown
+            label="Rotation angle"
             value={rotationAngle}
-            onChange={(e) => setRotationAngle(Number(e.target.value))}
+            onValueChange={(value) => setRotationAngle(Number(value))}
             className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary cursor-pointer"
-          >
-            <option value={90}>90° Clockwise</option>
-            <option value={180}>180° Flip</option>
-            <option value={270}>270° (90° Counter-Clockwise)</option>
-          </select>
+            options={[
+              { value: "90", label: "90° Clockwise" },
+              { value: "180", label: "180° Flip" },
+              { value: "270", label: "270° (90° Counter-Clockwise)" },
+            ]}
+          />
         </div>
       )}
 

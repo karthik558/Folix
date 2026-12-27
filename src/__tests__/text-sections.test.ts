@@ -49,3 +49,24 @@ it('preserves the exact source prefix when more text is typed on a line', async 
   expect(replacement({ ...edited, fontWeight: 'bold' }, 0, edited.text!))
     .toEqual({ text: 'Invoice 123', offset: 0 });
 });
+
+it('covers only the changed surname and keeps the original first name in place', async () => {
+  const { replacement, sourceMasks } = await import('../lib/pdf/text-sections');
+  const [block] = textSections([line('FIRST LAST', 30, 25)]);
+  block.lines![0].breaks = [{ index: 6, x: 70, gap: 67 }];
+  const edited: Annotation = {
+    ...block, type: 'text', pageIndex: 0, text: 'FIRST NEW',
+    originalBox: { ...block, pageIndex: 0 },
+  };
+  expect(replacement(edited, 0, edited.text!)).toEqual({ text: 'NEW', offset: 70 });
+  expect(sourceMasks(edited)).toMatchObject([{ x: 97, width: 54 }]);
+  expect(sourceMasks({ ...edited, text: block.text })).toEqual([]);
+  expect(sourceMasks({ ...edited, fontFamily: 'Georgia' })).toMatchObject([{ x: 29, width: 122 }]);
+});
+
+it('recognizes subset and PostScript family names without substituting Arial', async () => {
+  const { pdfFontFamily } = await import('../lib/pdf/editor-fonts');
+  expect(pdfFontFamily('ABCDEF+Montserrat-Bold', 'sans-serif')).toBe('Montserrat');
+  expect(pdfFontFamily('TimesNewRomanPS-BoldItalicMT', 'serif')).toBe('Times New Roman');
+  expect(pdfFontFamily('ABCDEF+LiberationSerif-Regular', 'serif')).toBe('Liberation Serif');
+});

@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice, confirmAction, requestText } from '@/components/common/AppDialog';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -113,7 +114,7 @@ export default function ExcelSpreadsheetPage() {
         }
 
         if (!bytes) {
-          alert('The local copy is unavailable. Open the original file again.');
+          showNotice('The local copy is unavailable. Open the original file again.');
           return;
         }
         if (bytes) {
@@ -184,9 +185,9 @@ export default function ExcelSpreadsheetPage() {
     setActiveSheetIndex(sheets.length);
   };
 
-  const handleRenameSheet = (index: number) => {
+  const handleRenameSheet = async (index: number) => {
     const currentName = sheets[index].name;
-    const newName = prompt('Enter new sheet name:', currentName);
+    const newName = await requestText('New sheet name', currentName);
     if (newName && newName.trim()) {
       setSheets((prev) =>
         prev.map((s, idx) => (idx === index ? { ...s, name: newName.trim() } : s))
@@ -194,12 +195,12 @@ export default function ExcelSpreadsheetPage() {
     }
   };
 
-  const handleDeleteSheet = (index: number) => {
+  const handleDeleteSheet = async (index: number) => {
     if (sheets.length <= 1) {
-      alert('Cannot delete the only sheet in the workbook.');
+      showNotice('Cannot delete the only sheet in the workbook.');
       return;
     }
-    if (confirm(`Delete "${sheets[index].name}"?`)) {
+    if (await confirmAction(`Delete "${sheets[index].name}"?`, 'Delete sheet')) {
       setSheets((prev) => prev.filter((_, idx) => idx !== index));
       setActiveSheetIndex((prev) => Math.max(0, prev - 1));
     }
@@ -212,7 +213,7 @@ export default function ExcelSpreadsheetPage() {
       downloadUint8Array(bytes, `${sheetTitle}.xlsx`);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error exporting Excel file: ' + err.message);
+      showNotice('Error exporting Excel file: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -241,7 +242,7 @@ export default function ExcelSpreadsheetPage() {
       downloadUint8Array(pdfBytes, `${sheetTitle}_Report.pdf`);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error exporting PDF report: ' + err.message);
+      showNotice('Error exporting PDF report: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -274,7 +275,7 @@ export default function ExcelSpreadsheetPage() {
       setActiveSheetIndex(0);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error reading spreadsheet file: ' + err.message);
+      showNotice('Error reading spreadsheet file: ' + err.message);
     }
   };
 

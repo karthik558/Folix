@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -76,7 +77,7 @@ export default function SignPage() {
 
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Could not sign this file.');
+      showNotice(err instanceof Error ? err.message : 'Could not sign this file.');
     } finally {
       setIsProcessing(false);
     }
@@ -122,7 +123,7 @@ export default function SignPage() {
       downloadUint8Array(updated, fileName);
     } catch (err) {
       console.error(err);
-      alert('Failed to place electronic signature');
+      showNotice('Failed to place electronic signature');
     } finally {
       setIsProcessing(false);
     }

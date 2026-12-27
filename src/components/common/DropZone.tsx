@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmAction } from '@/components/common/AppDialog';
 import { readPreferences } from '@/lib/preferences';
 import { consumeFile } from '@/lib/route-file';
 import React, { useEffect, useState, useRef } from 'react';
@@ -83,7 +84,7 @@ export function DropZone({
 
     const { maxMemoryMb } = readPreferences();
     if (files.reduce((sum, file) => sum + file.size, 0) > maxMemoryMb * 1024 * 1024 &&
-        !window.confirm('This upload exceeds your large file threshold. Continue?')) return;
+        !(await confirmAction('This upload exceeds your large file threshold. Continue?', 'Continue'))) return;
     const patterns = accept.toLowerCase().split(',').map(p => p.trim());
     for (const file of files) {
       const name = file.name.toLowerCase();

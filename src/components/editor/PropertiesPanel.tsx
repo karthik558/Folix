@@ -1,5 +1,6 @@
 'use client';
 
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
@@ -108,21 +109,15 @@ export function PropertiesPanel({
   const [textColor, setTextColor] = useState('#000000');
   const [isBgTransparent, setIsBgTransparent] = useState(false);
 
-  // Discover local system fonts using Web Font Access API if available
+  // Opening the inspector should never trigger a system permission prompt.
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'queryLocalFonts' in window) {
-      try {
-        (window as any)
-          .queryLocalFonts()
-          .then((fonts: any[]) => {
-            const fontNames = Array.from(new Set(fonts.map((f: any) => f.family))).sort();
-            if (fontNames.length > 0) {
-              setAvailableFonts(Array.from(new Set([...DEFAULT_SYSTEM_FONTS, ...fontNames])));
-            }
-          })
-          .catch(() => {});
-      } catch (_) {}
-    }
+    const browser = window as Window & { queryLocalFonts?: () => Promise<{ family: string }[]> };
+    if (!browser.queryLocalFonts || !navigator.permissions) return;
+    void navigator.permissions.query({ name: 'local-fonts' as PermissionName }).then(async permission => {
+      if (permission.state !== 'granted') return;
+      const fonts = await browser.queryLocalFonts?.();
+      if (fonts) setAvailableFonts([...new Set([...DEFAULT_SYSTEM_FONTS, ...fonts.map(f => f.family).sort()])]);
+    }).catch(() => { /* Font access is optional. */ });
   }, []);
 
   // Sync state when selected annotation changes
@@ -513,17 +508,13 @@ export function PropertiesPanel({
             ? availableFonts
             : [fontFamily, ...availableFonts];
           return (
-            <select
+            <Dropdown
+              label="Font family"
               value={fontFamily}
-              onChange={(e) => handleFontChange(e.target.value)}
+              onValueChange={(value) => handleFontChange(value)}
               className="w-full px-3 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs font-semibold text-foreground outline-none focus:border-primary transition-colors cursor-pointer"
-            >
-              {displayFonts.map((f) => (
-                <option key={f} value={f} style={{ fontFamily: f }}>
-                  {f}
-                </option>
-              ))}
-            </select>
+              options={displayFonts.map(font => ({ value: font, label: font, fontFamily: font }))}
+            />
           );
         })()}
       </div>
@@ -537,22 +528,23 @@ export function PropertiesPanel({
           <label className="text-[11px] font-semibold text-muted-foreground block">
             Weight
           </label>
-          <select
+          <Dropdown
+            label="Font weight"
             value={fontWeight}
-            onChange={(e) => {
-              const val = e.target.value;
-              setFontWeight(val);
-              const nextBold = val === 'Bold';
+            onValueChange={(value) => {
+              setFontWeight(value);
+              const nextBold = value === 'Bold';
               setIsBold(nextBold);
               if (selectedItemId) {
                 updateAnnotation(selectedItemId, { fontWeight: nextBold ? 'bold' : 'normal' });
               }
             }}
             className="w-full px-2.5 py-1.5 rounded-lg border border-border bg-secondary/40 text-xs font-semibold text-foreground outline-none focus:border-primary transition-colors cursor-pointer"
-          >
-            <option value="Regular">Regular</option>
-            <option value="Bold">Bold</option>
-          </select>
+            options={[
+              { value: "Regular", label: "Regular" },
+              { value: "Bold", label: "Bold" },
+            ]}
+          />
         </div>
 
         <div className="space-y-1.5">

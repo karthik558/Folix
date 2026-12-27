@@ -1,5 +1,6 @@
 'use client';
 
+import { AppDialog } from '@/components/common/AppDialog';
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { AppSidebar } from '@/components/layout/AppSidebar';
@@ -69,6 +70,7 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Global Universal Action Drag & Drop Overlay */}
       <UniversalDropOverlay />
+      <AppDialog />
     </div>
   );
 }

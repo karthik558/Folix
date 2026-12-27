@@ -1,5 +1,6 @@
 'use client';
 
+import { confirmAction } from '@/components/common/AppDialog';
 import { usePathname, useRouter } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useOfficeStore } from '@/store/officeStore';
@@ -19,8 +20,8 @@ export function CloseStudio() {
   });
   if (!reset) return null;
   return <button className="studio-close" aria-label="Close document" title="Close document"
-    onClick={() => {
-      if (!window.confirm('Close this document? Changes you have not exported will be lost.')) return;
+    onClick={async () => {
+      if (!(await confirmAction('Close this document? Changes you have not exported will be lost.', 'Close document'))) return;
       reset();
       router.replace('/');
     }}>

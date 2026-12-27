@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
@@ -120,7 +122,7 @@ function ConvertContent() {
       const result = await convertOffice(bytes, officeFile.name, 'pdf', setProgressText);
       downloadUint8Array(result, officeFile.name.replace(/\.[^.]+$/, '') + '.pdf');
     } catch (error) {
-      alert(error instanceof Error ? error.message : 'Could not convert this document.');
+      showNotice(error instanceof Error ? error.message : 'Could not convert this document.');
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -150,7 +152,7 @@ function ConvertContent() {
       }
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error converting PDF to Word: ' + err.message);
+      showNotice('Error converting PDF to Word: ' + err.message);
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -201,7 +203,7 @@ function ConvertContent() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Error converting PDF to Excel spreadsheet: ' + err.message);
+      showNotice('Error converting PDF to Excel spreadsheet: ' + err.message);
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -247,7 +249,7 @@ function ConvertContent() {
       downloadUint8Array(pdfBytes, 'converted_images.pdf');
     } catch (err) {
       console.error(err);
-      alert('Error generating PDF from images');
+      showNotice('Error generating PDF from images');
     } finally {
       setIsProcessing(false);
     }
@@ -290,7 +292,7 @@ function ConvertContent() {
       downloadBlob(zipBlob, `${pdfForImages.name.replace(/\.pdf$/i, '')}_images.zip`);
     } catch (err) {
       console.error(err);
-      alert('Error rendering PDF pages to images');
+      showNotice('Error rendering PDF pages to images');
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -315,7 +317,7 @@ function ConvertContent() {
       downloadUint8Array(pdfBytes, `${cleanDocTitle.toLowerCase().replace(/\s+/g, '_')}.pdf`);
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Error generating PDF from text');
+      showNotice(err instanceof Error ? err.message : 'Error generating PDF from text');
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -334,7 +336,7 @@ function ConvertContent() {
       router.push('/editor');
     } catch (err) {
       console.error(err);
-      alert('Error opening PDF in editor');
+      showNotice('Error opening PDF in editor');
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -355,7 +357,7 @@ function ConvertContent() {
       setExtractedText(text);
     } catch (err) {
       console.error(err);
-      alert(err instanceof Error ? err.message : 'Could not extract text from PDF');
+      showNotice(err instanceof Error ? err.message : 'Could not extract text from PDF');
     } finally {
       setIsProcessing(false);
       setProgressText('');
@@ -614,15 +616,17 @@ function ConvertContent() {
                     <label className="text-muted-foreground font-medium text-[11px]">
                       Page Size:
                     </label>
-                    <select
+                    <Dropdown
+                      label="Page size"
                       value={pageSize}
-                      onChange={(e) => setPageSize(e.target.value as any)}
+                      onValueChange={(value) => setPageSize(value as typeof pageSize)}
                       className="px-2 py-1 rounded-md border border-border bg-secondary text-foreground text-xs"
-                    >
-                      <option value="A4">A4 Standard</option>
-                      <option value="Letter">US Letter</option>
-                      <option value="Fit">Fit to Image Size</option>
-                    </select>
+                      options={[
+                        { value: "A4", label: "A4 Standard" },
+                        { value: "Letter", label: "US Letter" },
+                        { value: "Fit", label: "Fit to Image Size" },
+                      ]}
+                    />
                   </div>
                 </div>
 
@@ -778,7 +782,7 @@ function ConvertContent() {
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(extractedText);
-                      alert('Copied extracted text to clipboard!');
+                      showNotice('Copied extracted text to clipboard!');
                     }}
                     className="text-primary hover:underline text-xs"
                   >

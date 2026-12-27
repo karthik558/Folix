@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -90,7 +91,7 @@ export default function ComparePage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Comparison error:', err);
-      alert('Failed to compare documents: ' + (err?.message || 'unknown error'));
+      showNotice('Failed to compare documents: ' + (err?.message || 'unknown error'));
     } finally {
       setIsComparing(false);
     }

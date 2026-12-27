@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState } from 'react';
 import { preferenceKey, readPreferences } from '@/lib/preferences';
 import {
@@ -25,14 +27,14 @@ export default function SettingsPage() {
 
   const handleClearSession = () => {
     reset();
-    alert('Active document session and temporary in-memory buffers cleared.');
+    showNotice('Active document session and temporary in-memory buffers cleared.');
   };
 
   const handleSavePreferences = () => {
     try {
       localStorage.setItem(preferenceKey, JSON.stringify({ highDpi, maxMemoryMb }));
     } catch {
-      alert('Browser storage is unavailable. Settings could not be saved.');
+      showNotice('Browser storage is unavailable. Settings could not be saved.');
       return;
     }
     setSavedSuccess(true);
@@ -78,22 +80,24 @@ export default function SettingsPage() {
               />
             </div>
 
-            <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 rounded-md bg-secondary/40 border border-border">
               <div>
                 <div className="font-medium text-xs text-foreground">Large upload warning</div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
                   Ask before loading more than {maxMemoryMb} MB through a drop zone.
                 </div>
               </div>
-              <select
+              <Dropdown
+                label="Large upload warning"
                 value={maxMemoryMb}
-                onChange={(e) => setMaxMemoryMb(Number(e.target.value))}
+                onValueChange={(value) => setMaxMemoryMb(Number(value))}
                 className="px-3 py-1.5 rounded-md border border-border bg-background text-xs font-medium text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-              >
-                <option value={100}>100 MB (Low Memory)</option>
-                <option value={250}>250 MB (Balanced)</option>
-                <option value={500}>500 MB (High Performance)</option>
-              </select>
+                options={[
+                  { value: "100", label: "100 MB (Low Memory)" },
+                  { value: "250", label: "250 MB (Balanced)" },
+                  { value: "500", label: "500 MB (High Performance)" },
+                ]}
+              />
             </div>
           </div>
         </div>

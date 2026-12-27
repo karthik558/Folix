@@ -163,6 +163,37 @@ async function run(suite) {
       await button.waitFor({ state: 'hidden' });
       await other.close();
     }
+    if (suite === 'controls') {
+      await open('/tools');
+      assert.equal(await page.title(), 'Folix | All Tools');
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      const size = page.getByRole('combobox', { name: 'Large upload warning' });
+      await size.click();
+      await page.getByRole('option', { name: /500 MB/ }).click();
+      assert.match(await size.innerText(), /500 MB/);
+      assert.equal(await page.title(), 'Folix | Settings');
+      await size.press('ArrowDown');
+      await page.getByRole('listbox').waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('listbox').waitFor({ state: 'hidden' });
+      await page.getByRole('link', { name: 'Merge files' }).click();
+      await page.waitForFunction(() => document.title === 'Folix | Merge PDF & Images', null, { timeout: 5000 });
+      await page.goBack();
+      await size.waitFor();
+      await page.waitForFunction(() => document.title === 'Folix | Settings', null, { timeout: 5000 });
+      await open('/editor');
+      await upload();
+      await page.locator('[title="Click to edit text"]').first().click();
+      assert.equal(await page.locator('[title="Loaded locally"]').count(), 0);
+      await page.locator('[title^="Toggle Text"]').click();
+      const family = page.getByRole('combobox', { name: 'Font family' });
+      await family.click();
+      await page.getByRole('option', { name: 'Georgia', exact: true }).click();
+      assert.equal(await family.innerText(), 'Georgia');
+      await page.getByRole('button', { name: 'Close PDF' }).click();
+      await page.getByRole('dialog').getByText('Cancel').click();
+      await page.getByLabel('Edit text section').waitFor();
+    }
     if (suite === 'workspace') {
       await open('/editor');
       const example = await PDFDocument.create();
@@ -190,6 +221,9 @@ async function run(suite) {
       assert.equal(await overlay.textContent(), ' added');
       assert.ok(Number(await overlay.getAttribute('x')) > 0);
       assert.equal(await page.locator('[style*="z-index: 12"] > div').count(), 0);
+      await field.fill('Line 9\nLine 1\nLine 2');
+      assert.equal(await overlay.textContent(), '9');
+      assert.ok(Number(await overlay.getAttribute('x')) > 0);
       await field.fill('Line 0\nReplacement\nLine 2');
       await page.getByRole('link', { name: 'Convert', exact: true }).click();
       await page.waitForURL('**/convert');
@@ -200,9 +234,8 @@ async function run(suite) {
       const [result] = await pages(await download(/^Export$/));
       assert.match(result, /Replacement/);
       assert.equal(result.match(/Line 2/g)?.length, 1);
-      page.removeAllListeners('dialog');
-      page.on('dialog', dialog => dialog.accept());
       await page.getByRole('button', { name: 'Close PDF' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Close PDF' }).click();
       await page.locator('[data-drop-zone]').waitFor();
       await upload();
       await sections.first().waitFor();
@@ -264,7 +297,7 @@ async function run(suite) {
   }
 }
 
-const suites = ['word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
+const suites = ['controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
 const selected = process.argv.slice(2);
 for (const name of selected.length ? selected : suites) {
   assert.ok(suites.includes(name), name);

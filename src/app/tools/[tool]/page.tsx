@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState, useRef, useEffect, use } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -147,12 +149,6 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
   if (!toolDef) {
     notFound();
   }
-
-  useEffect(() => {
-    if (toolDef?.title) {
-      document.title = `Folix | ${toolDef.title}`;
-    }
-  }, [toolDef]);
 
   // If this tool belongs to the universal converter or another dedicated studio, redirect
   useEffect(() => {
@@ -307,7 +303,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Error combining files: ' + (err?.message || 'unknown error'));
+      showNotice('Error combining files: ' + (err?.message || 'unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -455,12 +451,12 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         setResultMsg('Document metadata stripped and sanitized!');
       } else if (toolId === 'protect-pdf') {
         if (!passwordInput || passwordInput.trim() === '') {
-          alert('Please enter a password to protect the document');
+          showNotice('Please enter a password to protect the document');
           setIsProcessing(false);
           return;
         }
         if (passwordInput !== confirmPassword) {
-          alert('Passwords do not match. Please verify your password.');
+          showNotice('Passwords do not match. Please verify your password.');
           setIsProcessing(false);
           return;
         }
@@ -477,7 +473,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Error executing operation: ' + (err?.message || 'unknown error'));
+      showNotice('Error executing operation: ' + (err?.message || 'unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -715,15 +711,17 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   <label className="text-xs font-semibold text-foreground block">
                     Image Page Layout:
                   </label>
-                  <select
+                  <Dropdown
+                    label="Image page size"
                     value={imagePageSize}
-                    onChange={(e) => setImagePageSize(e.target.value as any)}
+                    onValueChange={(value) => setImagePageSize(value as typeof imagePageSize)}
                     className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/50 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                  >
-                    <option value="A4">A4 Standard (210 × 297 mm)</option>
-                    <option value="Letter">US Letter (8.5 × 11 in)</option>
-                    <option value="Fit">Fit to Image Size</option>
-                  </select>
+                    options={[
+                      { value: "A4", label: "A4 Standard (210 × 297 mm)" },
+                      { value: "Letter", label: "US Letter (8.5 × 11 in)" },
+                      { value: "Fit", label: "Fit to Image Size" },
+                    ]}
+                  />
                 </div>
 
                 {/* Image Margin */}
@@ -731,16 +729,18 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                   <label className="text-xs font-semibold text-foreground block">
                     Image Margins:
                   </label>
-                  <select
+                  <Dropdown
+                    label="Image margin"
                     value={imageMargin}
-                    onChange={(e) => setImageMargin(Number(e.target.value))}
+                    onValueChange={(value) => setImageMargin(Number(value))}
                     className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/50 text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-                  >
-                    <option value="20">Standard Margins (20pt)</option>
-                    <option value="10">Compact Margins (10pt)</option>
-                    <option value="0">Full Bleed (0pt)</option>
-                    <option value="40">Wide Margins (40pt)</option>
-                  </select>
+                    options={[
+                      { value: "20", label: "Standard Margins (20pt)" },
+                      { value: "10", label: "Compact Margins (10pt)" },
+                      { value: "0", label: "Full Bleed (0pt)" },
+                      { value: "40", label: "Wide Margins (40pt)" },
+                    ]}
+                  />
                 </div>
               </div>
             </div>

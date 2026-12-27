@@ -34,6 +34,7 @@ export async function getPdfjs(): Promise<any> {
 export function pdfSource(bytes: Uint8Array) {
   return {
     data: new Uint8Array(bytes),
+    verbosity: 0, // PDF.js errors only. Recoverable font warnings can repeat per glyph.
     ...(typeof window === 'undefined' ? { useSystemFonts: true } : {
       cMapUrl: '/engines/cmaps/',
       cMapPacked: true,
@@ -113,7 +114,7 @@ export async function renderPdfPageToCanvas(
     }
 
     // Transfer rendered pixels to visible canvas (internal resolution = 2x, display style = 100%)
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: !!documentProxy });
     if (ctx) {
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
@@ -329,7 +330,7 @@ export async function extractTextFromPdf(
   }
 }
 
-import { editorFace, pageGlyphs, type EditorFace } from './editor-fonts';
+import { editorFace, pageGlyphs, pdfFontFamily, type EditorFace } from './editor-fonts';
 import { textSections } from './text-sections';
 import { DetectedTextItem } from '@/types/pdf';
 export type { DetectedTextItem };
@@ -371,10 +372,7 @@ export async function extractPageTextItems(
       const font = page.commonObjs?.has(item.fontName) ? page.commonObjs.get(item.fontName) : null;
       const name = (font?.name || '').replace(/^[A-Z]{6}\+/, '');
       const family = style?.fontFamily || '';
-      const matchedFamily = ['Georgia', 'Verdana', 'Garamond', 'Baskerville', 'Calibri', 'Cambria',
-        'Tahoma', 'Palatino', 'Roboto', 'Inter', 'Avenir', 'Futura'].find(f => name.toLowerCase().startsWith(f.toLowerCase()));
-      const detectedFamily = matchedFamily ?? (/Courier|mono/i.test(name + family) ? 'Courier New'
-        : /Times/i.test(name) || family === 'serif' ? 'Times New Roman' : 'Arial');
+      const detectedFamily = pdfFontFamily(name, family);
       const isBold = font?.bold || /bold|black|heavy|demi/i.test(name);
       const isItalic = font?.italic || /italic|oblique/i.test(name);
       const baseline = fontSize * (style?.ascent || .8);

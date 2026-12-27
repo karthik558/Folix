@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import {
   Search,
   Sun,
@@ -19,75 +19,11 @@ interface AppHeaderProps {
   onToggleMobileNav?: () => void;
 }
 
-function formatToolTitle(slug: string): string {
-  const acronyms: Record<string, string> = {
-    pdf: 'PDF',
-    ocr: 'OCR',
-    docx: 'DOCX',
-    xlsx: 'XLSX',
-    pptx: 'PPTX',
-  };
-  return slug
-    .split('-')
-    .map((word) => acronyms[word.toLowerCase()] || word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-function getHeaderTitle(pathname: string): string | null {
-  if (!pathname || pathname === '/') return null;
-  if (pathname === '/editor') return 'PDF Editor';
-  if (pathname === '/word') return 'Word Processor';
-  if (pathname === '/powerpoint') return 'PowerPoint Slides';
-  if (pathname === '/excel') return 'Excel Sheets';
-  if (pathname === '/organize') return 'Organize Pages';
-  if (pathname === '/convert') return 'Convert PDF';
-  if (pathname === '/ocr') return 'Scan & OCR';
-  if (pathname === '/sign') return 'Sign & Fill';
-  if (pathname === '/image') {
-    if (typeof window !== 'undefined') {
-      const tool = new URLSearchParams(window.location.search).get('tool');
-      if (tool === 'compress') return 'Compress Image';
-      if (tool === 'resize') return 'Resize Image';
-      if (tool === 'crop') return 'Crop Image';
-      if (tool === 'convert') return 'Convert Image';
-      if (tool === 'rotate') return 'Rotate Image';
-      if (tool === 'watermark') return 'Watermark Image';
-    }
-    return 'Image Studio';
-  }
-  if (pathname === '/compare') return 'Visual Diff Compare';
-  if (pathname === '/batch') return 'Batch Processing';
-  if (pathname === '/forms') return 'AcroForms Builder';
-  if (pathname === '/settings') return 'Settings';
-  if (pathname === '/tools') return 'All Tools';
-  if (pathname.startsWith('/tools/')) {
-    const slug = pathname.replace('/tools/', '');
-    return formatToolTitle(slug);
-  }
-  if (pathname === '/about') return 'About';
-  if (pathname === '/privacy') return 'Privacy Policy';
-  if (pathname === '/terms') return 'Terms';
-  if (pathname === '/cookies') return 'Cookies';
-  return null;
-}
-
 export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
-  const pathname = usePathname();
   const router = useRouter();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [paletteTab, setPaletteTab] = useState<'all' | 'shortcuts'>('all');
   const [isDark, setIsDark] = useState(false);
-
-  const currentTitle = getHeaderTitle(pathname);
-
-  useEffect(() => {
-    // Dynamically update document title on route change
-    if (currentTitle) {
-      document.title = `Folix | ${currentTitle}`;
-    } else {
-      document.title = 'Folix';
-    }
-  }, [currentTitle, pathname]);
 
   useEffect(() => {
     // Theme is initialized in layout.tsx head script

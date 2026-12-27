@@ -1,12 +1,13 @@
 'use client';
 
+import { showNotice, requestText } from '@/components/common/AppDialog';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { usePdfStore } from '@/store/pdfStore';
 import { getPdfjs, pdfSource, renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
-import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature, OriginalTextBox } from '@/types/pdf';
+import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
-import { previewFamily, previewText } from '@/lib/pdf/editor-fonts';
-import { keepsSourceLine, textSections, replacement } from '@/lib/pdf/text-sections';
+import { previewFamily, previewText, sourceBreaks } from '@/lib/pdf/editor-fonts';
+import { sourceMasks, textSections, replacement } from '@/lib/pdf/text-sections';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
@@ -84,9 +85,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   const [detectedTextsByPage, setDetectedTextsByPage] = useState<{ [pageIndex: number]: DetectedTextItem[] }>({});
   // Use the undoable annotation list as the single source of replacement masks.
   const getErasedBoxesForPage = (page: number) =>
-    committed.flatMap<OriginalTextBox>(a => a.pageIndex === page && a.originalBox
-      ? a.originalBox.lines?.filter((_, index) => !keepsSourceLine(a, index, a.text?.split('\n')[index])).map(line => ({ ...line, pageIndex: page, backgroundColor: a.originalBox?.backgroundColor })) ?? [a.originalBox]
-      : []);
+    committed.flatMap(a => a.pageIndex === page ? sourceMasks(a) : []);
 
   // Interactive Drawing & Creation State
   const [drawingPage, setDrawingPage] = useState<number | null>(null);
@@ -149,11 +148,11 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
               thumb.getContext('2d')?.drawImage(canvas, 0, 0, thumb.width, thumb.height);
               setThumbnailForPage(p, thumb.toDataURL('image/jpeg', 0.7));
               const items = await extractPageTextItems(pdfBytes, p, 1, rotation, doc);
-              if (isMounted) setDetectedTextsByPage(prev => ({ ...prev, [p]: items }));
+              if (isMounted && currentSeq === renderSeqRef.current) setDetectedTextsByPage(prev => ({ ...prev, [p]: items }));
             }
           } catch (cause) {
             const pageErr = cause instanceof Error ? cause : new Error(String(cause));
-            if (pageErr?.name !== 'RenderingCancelledException') {
+            if (isMounted && currentSeq === renderSeqRef.current && pageErr.name !== 'RenderingCancelledException') {
               console.warn(`Error rendering page ${p + 1}:`, pageErr);
             }
           }
@@ -234,6 +233,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   // 4. Complete Canvas Keyboard Shortcuts: Undo/Redo, Zoom, Tools, Nudge, Duplicate, Delete, Print
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (document.activeElement?.closest('[role="combobox"],[role="listbox"]')) return;
       const isCmdOrCtrl = e.metaKey || e.ctrlKey;
       const tag = (document.activeElement?.tagName || '').toUpperCase();
       const isEditingText =
@@ -543,6 +543,13 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       Math.abs(row.y + row.height / 2 - point.y) <
       Math.abs(rows[best].y + rows[best].height / 2 - point.y) ? i : best, 0);
     const row = rows[rowIndex];
+    if (item.sourceFont && !registered.current.has(item.sourceFont.face)) {
+      document.fonts.add(item.sourceFont.face);
+      registered.current.add(item.sourceFont.face);
+    }
+    const measuredLines = lines && ctx && canvas && pageSizes[pageIndex]
+      ? lines.map(line => ({ ...line, breaks: sourceBreaks(line, ctx, canvas.width / pageSizes[pageIndex].width) }))
+      : lines;
     const measure = document.createElement('canvas').getContext('2d');
     let offset = row.text.length;
     if (measure) {
@@ -563,7 +570,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       draft: {
         ...section, pageIndex, type: 'text', color,
         backgroundColor: 'transparent',
-        originalBox: { ...section, lines, pageIndex, sourceColor: color, backgroundColor: background },
+        originalBox: { ...section, lines: measuredLines, pageIndex, sourceColor: color, backgroundColor: background },
       },
     });
   };
@@ -605,7 +612,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   };
 
   const pan = useRef<{ x: number; y: number } | null>(null);
-  const handleMouseDownOnPage = (e: React.MouseEvent<HTMLDivElement>, pageIdx: number) => {
+  const handleMouseDownOnPage = async (e: React.MouseEvent<HTMLDivElement>, pageIdx: number) => {
     setSelectedItemId(null);
 
     if (activeTool === 'select') return;
@@ -619,10 +626,10 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
     }
     if (activeTool === 'comment' || activeTool === 'link') {
       const link = activeTool === 'link';
-      const text = window.prompt(link ? 'Web address (https://…)' : 'Note text')?.trim();
+      const text = (await requestText(link ? 'Web address (https://…)' : 'Note text'))?.trim();
       if (!text) return;
-      if (link && !URL.canParse(text)) return alert('Enter a full https:// or http:// address.');
-      if (link && !/^https?:\/\//i.test(text)) return alert('Use a web address.');
+      if (link && !URL.canParse(text)) return showNotice('Enter a full https:// or http:// address.');
+      if (link && !/^https?:\/\//i.test(text)) return showNotice('Use a web address.');
       const id = crypto.randomUUID();
       addAnnotation({ id, type: 'text', pageIndex: pageIdx, ...getCoordinatesForPage(e, pageIdx),
         width: Math.max(120, text.length * 8), height: 22, text, fontSize: 12,
@@ -852,7 +859,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       return { pageIndex: Number(index), x: (rect.left - bounds.left) * ratio,
         y: (rect.top - bounds.top) * ratio, width: rect.width * ratio, height: rect.height * ratio };
     }
-    alert('Select text within one page.');
+    showNotice('Select text within one page.');
     return null;
   }, []);
 
@@ -983,9 +990,9 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                       key={`erase_${box.id || bIdx}_${Math.round(box.x)}_${Math.round(box.y)}`}
                       style={{
                         position: 'absolute',
-                        left: `${box.x - 1}px`,
+                        left: `${box.x}px`,
                         top: `${box.y - .65}px`,
-                        width: `${box.width + 2}px`,
+                        width: `${box.width}px`,
                         height: `${box.height + 1.3}px`,
                         backgroundColor: box.backgroundColor || '#FFFFFF',
                         zIndex: 12,
@@ -1182,7 +1189,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                               }}
                               style={{
                                 fontSize: ann.fontSize || 14,
-                                fontFamily: ann.fontFamily ? `${ann.fontFamily}, sans-serif` : 'Arial, sans-serif',
+                                fontFamily: previewFamily({ ...ann, sourceFont: undefined }),
                                 fontWeight: ann.fontWeight || 'normal',
                                 fontStyle: ann.fontStyle || 'normal',
                                 textDecoration: ann.textDecoration || 'none',
@@ -1233,7 +1240,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                               deleteAnnotation(ann.id);
                               setSelectedItemId(null);
                             }}
-                            className="absolute -top-3 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40"
+                            className="absolute -top-6 -right-3 p-1 rounded-full bg-red-600 text-white shadow-md hover:bg-red-700 cursor-pointer z-40"
                             title="Delete item"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -1244,7 +1251,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                         {isSelected && (
                           <div
                             onMouseDown={(e) => handleItemDragStart(e, 'annotation', ann.id, 'resize', ann, p)}
-                            className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-primary rounded-full border-2 border-white shadow-sm cursor-se-resize z-40"
+                            className="absolute -bottom-2 -right-2 w-3 h-3 bg-primary rounded-sm border-2 border-white shadow-sm cursor-se-resize z-40"
                             title="Drag to resize"
                           ></div>
                         )}

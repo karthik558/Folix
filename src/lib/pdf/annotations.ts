@@ -6,7 +6,7 @@ import {
   RGB, PDFString, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
 } from 'pdf-lib';
 import { activeFace, previewFamily, previewText } from './editor-fonts';
-import { keepsSourceLine, replacement } from './text-sections';
+import { sourceMasks, replacement } from './text-sections';
 import { Annotation } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
 
@@ -184,17 +184,14 @@ export async function applyAnnotationsToPdf(
     // Convert screen coordinates (top-left origin) to PDF coordinates (bottom-left origin)
     const pdfY = pageHeight - ann.y - ann.height;
 
-    // If this annotation was created from an existing PDF text item, erase the original text location in the PDF stream
+    // Cover only the changed source spans. This is a visual edit, not redaction.
     const textLines = ann.text?.split('\n') ?? [];
-    if (ann.originalBox) {
-      for (const [index, box] of (ann.originalBox.lines ?? [ann.originalBox]).entries()) {
-        if (keepsSourceLine(ann, index, textLines[index])) continue;
-        page.drawRectangle({
-          x: box.x - 1, y: pageHeight - box.y - box.height - .65,
-          width: box.width + 2, height: box.height + 1.3,
-          color: hexToRgb(ann.originalBox.backgroundColor || '#ffffff'),
-        });
-      }
+    for (const box of sourceMasks(ann)) {
+      page.drawRectangle({
+        x: box.x, y: pageHeight - box.y - box.height - .65,
+        width: box.width, height: box.height + 1.3,
+        color: hexToRgb(box.backgroundColor || '#ffffff'),
+      });
     }
 
     if (ann.href) {

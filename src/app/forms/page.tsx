@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
@@ -151,7 +153,7 @@ export default function FormsPage() {
       await inspectAndLoadForm(samplePdf);
     } catch (err) {
       console.error(err);
-      alert('Could not generate sample form');
+      showNotice('Could not generate sample form');
     } finally {
       setIsProcessing(false);
     }
@@ -379,7 +381,7 @@ export default function FormsPage() {
       downloadUint8Array(filledBytes, `filled_${fileName}`);
     } catch (err) {
       console.error(err);
-      alert('Could not save form');
+      showNotice('Could not save form');
     } finally {
       setIsProcessing(false);
     }
@@ -395,7 +397,7 @@ export default function FormsPage() {
       downloadUint8Array(flattened, `flattened_${fileName}`);
     } catch (err) {
       console.error(err);
-      alert('Could not flatten form');
+      showNotice('Could not flatten form');
     } finally {
       setIsProcessing(false);
     }
@@ -436,7 +438,7 @@ export default function FormsPage() {
         setFormValues((prev) => ({ ...prev, ...nextVals }));
       }
     } catch (err) {
-      alert('Could not parse data file: ' + err);
+      showNotice('Could not parse data file: ' + err);
     }
     e.target.value = '';
   };
@@ -932,17 +934,13 @@ export default function FormsPage() {
                             </label>
                           )}
                           {field.type === 'dropdown' && (
-                            <select
+                            <Dropdown
+                              label={field.name}
                               value={String(currentValue || '')}
-                              onChange={(e) => handleValueChange(field.name, e.target.value)}
+                              onValueChange={(value) => handleValueChange(field.name, value)}
                               className="w-full px-2 py-1 rounded border border-border bg-background text-xs text-foreground"
-                            >
-                              {field.options?.map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
+                              options={(field.options ?? []).map(option => ({ value: option, label: option }))}
+                            />
                           )}
                         </div>
                       );

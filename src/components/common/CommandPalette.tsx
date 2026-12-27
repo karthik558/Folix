@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -204,7 +205,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       await saveFileBytes(item.id, bytes);
     }
     if (!bytes) {
-      alert('The local copy is unavailable. Open the original file again.');
+      showNotice('The local copy is unavailable. Open the original file again.');
       return;
     }
     if (type !== 'PDF') {

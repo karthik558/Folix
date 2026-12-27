@@ -1,5 +1,6 @@
 'use client';
 
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
@@ -664,15 +665,17 @@ function ImageStudioContent() {
                   <label className="text-xs font-semibold text-muted-foreground block">
                     Output Format
                   </label>
-                  <select
+                  <Dropdown
+                    label="Output format"
                     value={compressFormat}
-                    onChange={(e) => setCompressFormat(e.target.value as any)}
+                    onValueChange={(value) => setCompressFormat(value as typeof compressFormat)}
                     className="w-full px-3 py-1.5 rounded-md border border-border bg-secondary/30 text-xs font-semibold text-foreground outline-none focus:border-primary cursor-pointer"
-                  >
-                    <option value="image/jpeg">JPEG (Universal Smallest)</option>
-                    <option value="image/webp">WebP (Modern Maximum Efficiency)</option>
-                    <option value="image/png">PNG (Preserve Transparency)</option>
-                  </select>
+                    options={[
+                      { value: "image/jpeg", label: "JPEG (Universal Smallest)" },
+                      { value: "image/webp", label: "WebP (Modern Maximum Efficiency)" },
+                      { value: "image/png", label: "PNG (Preserve Transparency)" },
+                    ]}
+                  />
                 </div>
               </div>
             )}

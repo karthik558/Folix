@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -174,7 +175,7 @@ export default function HomePage() {
       await saveFileBytes(item.id, bytes);
     }
     if (!bytes) {
-      alert('The local copy is unavailable. Open the original file again.');
+      showNotice('The local copy is unavailable. Open the original file again.');
       return;
     }
     if (type !== 'PDF') {
@@ -265,7 +266,7 @@ export default function HomePage() {
         className="hidden"
         onChange={(e) => {
           if (e.target.files && e.target.files.length > 0) {
-            void handleFilesSelected(Array.from(e.target.files)).catch(error => alert(error.message));
+            void handleFilesSelected(Array.from(e.target.files)).catch(error => showNotice(error.message));
             e.target.value = '';
           }
         }}

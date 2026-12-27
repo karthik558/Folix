@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice, confirmAction } from '@/components/common/AppDialog';
 import React, { Suspense, useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { usePdfStore } from '@/store/pdfStore';
@@ -147,7 +148,7 @@ export default function EditorPage() {
       downloadUint8Array(resultBytes, outName);
     } catch (err) {
       console.error('Failed to export PDF:', err);
-      alert('Error during document export. Please review your modifications.');
+      showNotice('Error during document export. Please review your modifications.');
     } finally {
       setIsExporting(false);
     }
@@ -204,9 +205,9 @@ export default function EditorPage() {
         onOpenSignatureModal={() => setIsSigModalOpen(true)}
         onOpenCertModal={() => setIsCertModalOpen(true)}
         onAddBlankPage={handleAddBlankPage}
-        onCloseDocument={() => {
+        onCloseDocument={async () => {
           if ((annotations.length || signatures.length || redactions.length) &&
-            !window.confirm('Close this PDF? Changes you have not exported will be lost.')) return;
+            !(await confirmAction('Close this PDF? Changes you have not exported will be lost.', 'Close PDF'))) return;
           usePdfStore.getState().reset();
           setPagesOpen(false);
           setIsPropertiesOpen(false);

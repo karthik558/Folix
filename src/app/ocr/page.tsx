@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
@@ -110,7 +112,7 @@ export default function OcrPage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Error during OCR recognition: ' + (err?.message || 'unknown'));
+      showNotice('Error during OCR recognition: ' + (err?.message || 'unknown'));
     } finally {
       setIsProcessing(false);
       setProgressStatus('');
@@ -207,20 +209,22 @@ export default function OcrPage() {
               <label className="text-xs font-semibold text-foreground block mb-1">
                 OCR Recognition Language
               </label>
-              <select
+              <Dropdown
+                label="OCR language"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onValueChange={(value) => setLanguage(value)}
                 className="w-full px-3 py-2 rounded-md border border-border bg-secondary text-xs text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
-              >
-                <option value="eng">English (eng)</option>
-                <option value="spa">Spanish (Español)</option>
-                <option value="fra">French (Français)</option>
-                <option value="deu">German (Deutsch)</option>
-                <option value="ita">Italian (Italiano)</option>
-                <option value="por">Portuguese (Português)</option>
-                <option value="chi_sim">Chinese Simplified (简体中文)</option>
-                <option value="jpn">Japanese (日本語)</option>
-              </select>
+                options={[
+                  { value: "eng", label: "English (eng)" },
+                  { value: "spa", label: "Spanish (Español)" },
+                  { value: "fra", label: "French (Français)" },
+                  { value: "deu", label: "German (Deutsch)" },
+                  { value: "ita", label: "Italian (Italiano)" },
+                  { value: "por", label: "Portuguese (Português)" },
+                  { value: "chi_sim", label: "Chinese Simplified (简体中文)" },
+                  { value: "jpn", label: "Japanese (日本語)" },
+                ]}
+              />
             </div>
 
             <div className="flex items-end">

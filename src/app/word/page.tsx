@@ -1,5 +1,7 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
+import { Dropdown } from '@/components/common/Dropdown';
 import { convertOffice } from '@/lib/office/convert';
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -100,7 +102,7 @@ export default function WordProcessorPage() {
         }
 
         if (!bytes) {
-          alert('The local copy is unavailable. Open the original file again.');
+          showNotice('The local copy is unavailable. Open the original file again.');
           return;
         }
         if (bytes) {
@@ -173,7 +175,7 @@ export default function WordProcessorPage() {
       setTimeout(() => setStatusNotice(null), 3000);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error generating Word document: ' + err.message);
+      showNotice('Error generating Word document: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -190,7 +192,7 @@ export default function WordProcessorPage() {
       setTimeout(() => setStatusNotice(null), 3000);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error generating PDF: ' + err.message);
+      showNotice('Error generating PDF: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -588,16 +590,18 @@ Location: Headquarters Room A
           {/* Zoom Controls */}
           <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
             <span>Zoom:</span>
-            <select
+            <Dropdown
+              label="Zoom"
               value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
+              onValueChange={(value) => setZoom(Number(value))}
               className="bg-transparent border border-border rounded px-1.5 py-0.5 cursor-pointer"
-            >
-              <option value={75}>75%</option>
-              <option value={100}>100%</option>
-              <option value={125}>125%</option>
-              <option value={150}>150%</option>
-            </select>
+              options={[
+                { value: "75", label: "75%" },
+                { value: "100", label: "100%" },
+                { value: "125", label: "125%" },
+                { value: "150", label: "150%" },
+              ]}
+            />
           </div>
         </div>
       </header>

@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import { convertOffice } from '@/lib/office/convert';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -106,7 +107,7 @@ export default function PowerPointStudioPage() {
       }
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Could not parse presentation file: ' + err.message);
+      showNotice('Could not parse presentation file: ' + err.message);
     }
   };
 
@@ -131,7 +132,7 @@ export default function PowerPointStudioPage() {
         }
 
         if (!bytes) {
-          alert('The local copy is unavailable. Open the original file again.');
+          showNotice('The local copy is unavailable. Open the original file again.');
           return;
         }
         if (bytes) {
@@ -165,7 +166,7 @@ export default function PowerPointStudioPage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Error importing presentation:', err);
-      alert('Could not parse presentation file: ' + err.message);
+      showNotice('Could not parse presentation file: ' + err.message);
     }
   };
 
@@ -218,7 +219,7 @@ export default function PowerPointStudioPage() {
 
   const handleDeleteSlide = (idx: number) => {
     if (slides.length <= 1) {
-      alert('Presentation must have at least one slide.');
+      showNotice('Presentation must have at least one slide.');
       return;
     }
     const updated = slides.filter((_, i) => i !== idx);
@@ -288,7 +289,7 @@ export default function PowerPointStudioPage() {
       downloadUint8Array(bytes, `${deckTitle}.pptx`);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error exporting PowerPoint presentation: ' + err.message);
+      showNotice('Error exporting PowerPoint presentation: ' + err.message);
     } finally {
       setIsExporting(false);
     }
@@ -304,7 +305,7 @@ export default function PowerPointStudioPage() {
       downloadUint8Array(bytes, `${deckTitle}_Presentation.pdf`);
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
-      alert('Error exporting PDF presentation: ' + err.message);
+      showNotice('Error exporting PDF presentation: ' + err.message);
     } finally {
       setIsExporting(false);
     }

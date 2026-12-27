@@ -16,6 +16,7 @@
     "@cantoo/pdf-lib": "^2.11.1",
     "@matbee/libreoffice-converter": "^2.7.2",
     "@pdfsmaller/pdf-encrypt": "^1.2.0",
+    "@radix-ui/react-select": "^2.5.3",
     "@tesseract.js-data/chi_sim": "^1.0.0",
     "@tesseract.js-data/deu": "^1.0.0",
     "@tesseract.js-data/eng": "^1.0.0",

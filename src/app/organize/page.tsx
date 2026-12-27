@@ -1,5 +1,6 @@
 'use client';
 
+import { showNotice } from '@/components/common/AppDialog';
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import {
@@ -142,7 +143,7 @@ export default function OrganizePage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Could not render document pages: ' + (err?.message || 'unknown error'));
+      showNotice('Could not render document pages: ' + (err?.message || 'unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -202,13 +203,13 @@ export default function OrganizePage() {
 
   const handleDeleteSelected = () => {
     if (pages.length <= 1) {
-      alert('A document must contain at least 1 page.');
+      showNotice('A document must contain at least 1 page.');
       return;
     }
     const targetSet =
       selectedPages.size > 0 ? selectedPages : new Set([pages.length - 1]);
     if (targetSet.size >= pages.length) {
-      alert('Cannot delete all pages.');
+      showNotice('Cannot delete all pages.');
       return;
     }
     setPages((prev) => prev.filter((_, i) => !targetSet.has(i)));
@@ -217,7 +218,7 @@ export default function OrganizePage() {
 
   const handleDeleteSinglePage = (index: number) => {
     if (pages.length <= 1) {
-      alert('A document must contain at least 1 page.');
+      showNotice('A document must contain at least 1 page.');
       return;
     }
     setPages((prev) => prev.filter((_, i) => i !== index));
@@ -279,7 +280,7 @@ export default function OrganizePage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Failed to export organized PDF: ' + (err?.message || 'unknown error'));
+      showNotice('Failed to export organized PDF: ' + (err?.message || 'unknown error'));
     } finally {
       setIsProcessing(false);
     }
@@ -287,7 +288,7 @@ export default function OrganizePage() {
 
   const handleExtractSelected = async () => {
     if (sourceDocs.length === 0 || selectedPages.size === 0) {
-      alert('Please select at least one page to extract.');
+      showNotice('Please select at least one page to extract.');
       return;
     }
     setIsProcessing(true);
@@ -307,7 +308,7 @@ export default function OrganizePage() {
     } catch (cause) {
       const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
-      alert('Failed to extract pages: ' + (err?.message || 'unknown error'));
+      showNotice('Failed to extract pages: ' + (err?.message || 'unknown error'));
     } finally {
       setIsProcessing(false);
     }

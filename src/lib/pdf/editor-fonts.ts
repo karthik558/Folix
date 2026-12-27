@@ -1,5 +1,20 @@
-import type { Annotation } from '@/types/pdf';
+import type { Annotation, DetectedTextItem } from '@/types/pdf';
 import type { PDFPageProxy } from 'pdfjs-dist';
+
+// PDF font names often use a six-letter subset tag and a PostScript style
+// suffix. Keep the family available for new glyphs absent from that subset.
+export function pdfFontFamily(raw: string, generic: string) {
+  const name = raw.replace(/^[A-Z]{6}\+/, '').replace(/MT$/, '')
+    .replace(/[-, ]?(?:regular|bolditalic|boldoblique|italic|oblique|bold|roman|medium|semibold)$/i, '')
+    .replace(/PS$/, '');
+  if (/^Times(?:New(?:Roman)?)?$/i.test(name)) return 'Times New Roman';
+  if (/^Courier(?:New)?$/i.test(name)) return 'Courier New';
+  if (/^Arial$/i.test(name)) return 'Arial';
+  if (/^HelveticaNeue$/i.test(name)) return 'Helvetica Neue';
+  if (/^Liberation(Sans|Serif|Mono)$/i.test(name)) return name.replace('Liberation', 'Liberation ');
+  if (name && !/^g_d\d+_f\d+$/.test(name)) return name;
+  return generic === 'serif' ? 'Times New Roman' : /mono/i.test(generic) ? 'Courier New' : 'Arial';
+}
 
 export interface EditorFace {
   face: FontFace;
@@ -51,19 +66,57 @@ export function editorFace(id: string, data: Uint8Array, glyphs: Map<string, str
   }
 }
 
-export function activeFace(ann: Annotation) {
+export function activeFace(ann: Annotation | DetectedTextItem) {
   const source = ann.sourceFont;
   if (source && source.family === ann.fontFamily && source.weight === ann.fontWeight &&
       source.style === ann.fontStyle && source.face.status === 'loaded') return source;
 }
 
-export function previewText(ann: Annotation, text: string) {
+export function previewText(ann: Annotation | DetectedTextItem, text: string) {
   const face = activeFace(ann);
   return face ? Array.from(text, char => face.glyphs.get(char) ?? char).join('') : text;
 }
 
-export function previewFamily(ann: Annotation) {
+export function previewFamily(ann: Annotation | DetectedTextItem) {
   const source = activeFace(ann);
   const family = JSON.stringify(ann.fontFamily || 'Arial');
-  return (source ? source.face.family + ', ' : '') + family + ', sans-serif';
+  const fallback = /Serif|Times|Garamond|Cambria|Georgia/i.test(family) ? '"Times New Roman", serif'
+    : /Mono|Courier/i.test(family) ? '"Courier New", monospace' : 'Arial, sans-serif';
+  return (source ? source.face.family + ', ' : '') + family + ', ' + fallback;
+}
+
+let measurement: CanvasRenderingContext2D | null;
+export function measureEditedText(item: Annotation | DetectedTextItem, text: string) {
+  if (typeof document === 'undefined') return;
+  measurement ??= document.createElement('canvas').getContext('2d');
+  if (!measurement) return;
+  measurement.font = `${item.fontStyle || 'normal'} ${item.fontWeight || 'normal'} ${item.fontSize}px ${previewFamily(item)}`;
+  return measurement.measureText(previewText(item, text)).width;
+}
+
+// Calibrate the browser's advances to the actual width of the PDF run.
+// Only split where the rendered source has a clear gap.
+export function sourceBreaks(row: DetectedTextItem, ctx: CanvasRenderingContext2D, ratio: number) {
+  const width = measureEditedText(row, row.text);
+  if (!width || row.text.length > 2048 || !/\S\s+\S/.test(row.text) || /[\u0590-\u08ff]/.test(row.text)) return;
+  const start = Math.floor(row.x * ratio);
+  const count = Math.ceil(row.width * ratio);
+  if (count < 1 || count > ctx.canvas.width) return;
+  const pixels = ctx.getImageData(start, Math.floor(row.y * ratio), count, Math.max(1, Math.floor(row.height * ratio)));
+  const stops = [];
+  for (const match of row.text.matchAll(/\s+(?=\S)/g)) {
+    const index = match.index + match[0].length;
+    const x = (measureEditedText(row, row.text.slice(0, index)) ?? 0) * row.width / width;
+    const space = (measureEditedText(row, match[0]) ?? 0) * row.width / width;
+    const mid = Math.round((row.x + x - space / 2) * ratio) - start;
+    if (mid <= 0 || mid >= count) continue;
+    let clear = true;
+    for (let y = 1; y < pixels.height && clear; y++) {
+      for (let c = 0; c < 3; c++) {
+        if (Math.abs(pixels.data[(y * count + mid) * 4 + c] - pixels.data[mid * 4 + c]) > 24) clear = false;
+      }
+    }
+    if (clear) stops.push({ index, x, gap: (start + mid) / ratio - row.x });
+  }
+  return stops;
 }
