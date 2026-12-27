@@ -520,7 +520,10 @@ export function PropertiesPanel({
       </div>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Missing fonts use a substitute. Custom fonts and unsupported characters export as images on edited lines.
+        {selectedAnnotation?.id.startsWith('ocr_') ? 'Estimated from the scan. Adjust the font or size if needed.'
+          : selectedAnnotation?.sourceFont && selectedAnnotation.sourceFont.family === fontFamily
+            ? 'Embedded PDF font. Missing characters may use a substitute.'
+            : 'Missing fonts use a substitute. Custom fonts and unsupported characters export as images on edited lines.'}
       </p>
       {/* 3. Weight & Font Size Counter */}
       <div className="grid grid-cols-2 gap-2.5">

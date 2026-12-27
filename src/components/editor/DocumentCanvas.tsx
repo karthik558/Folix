@@ -2,13 +2,15 @@
 
 import { showNotice, requestText } from '@/components/common/AppDialog';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { readPreferences } from '@/lib/preferences';
 import { usePdfStore } from '@/store/pdfStore';
 import { getPdfjs, pdfSource, renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature } from '@/types/pdf';
-import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
-import { previewFamily, previewText, sourceBreaks } from '@/lib/pdf/editor-fonts';
-import { sourceMasks, textSections, replacement } from '@/lib/pdf/text-sections';
-import { recognizeImageText } from '@/lib/pdf/ocr';
+import { Trash2, Move, AlertTriangle, ScanText, Loader2, RefreshCw } from 'lucide-react';
+import { measureEditedText, previewFamily, previewText, sourceBreaks } from '@/lib/pdf/editor-fonts';
+import { sourceMasks, replacement } from '@/lib/pdf/text-sections';
+import { openTextRecognizer } from '@/lib/pdf/ocr';
+import { hasRemainingInk, intersectsText, scanCache, scanSections } from '@/lib/pdf/scan-text';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
 interface DocumentCanvasProps {
@@ -98,7 +100,11 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   const [dragState, setDragState] = useState<DragState | null>(null);
 
   // OCR & Batch operations
-  const [isDetectingOcr, setIsDetectingOcr] = useState(false);
+  const [analysis, setAnalysis] = useState<'page' | 'all' | null>(null);
+  const [analysisPage, setAnalysisPage] = useState(0);
+  const [analysisMessage, setAnalysisMessage] = useState('');
+  const [ready, setReady] = useState(false);
+  const job = useRef<AbortController | null>(null);
   const [ocrProgress, setOcrProgress] = useState(0);
   const [showSections, setShowSections] = useState(false);
 
@@ -113,6 +119,10 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
 
     let isMounted = true;
     const currentSeq = ++renderSeqRef.current;
+    setReady(false);
+    setDetectedTextsByPage({});
+    setAnalysis(null);
+    setAnalysisMessage('');
 
     const renderAllPages = async () => {
       const pdfjs = await getPdfjs();
@@ -120,6 +130,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       const task = pdfjs.getDocument({ ...pdfSource(pdfBytes), fontExtraProperties: true });
       try {
         const doc = await task.promise;
+        const cached = scanCache.get(pdfBytes)?.get(rotation);
+        const pixelRatio = readPreferences().highDpi ? Math.min(3, Math.max(2, window.devicePixelRatio * 1.5)) : 1;
         for (let p = 0; p < totalPages; p++) {
           if (!isMounted || currentSeq !== renderSeqRef.current) break;
 
@@ -130,6 +142,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
             const dims = await renderPdfPageToCanvas(pdfBytes, p, canvas, {
               scale: 1,
               rotation,
+              pixelRatio,
             }, doc);
 
             if (isMounted && currentSeq === renderSeqRef.current) {
@@ -148,7 +161,10 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
               thumb.getContext('2d')?.drawImage(canvas, 0, 0, thumb.width, thumb.height);
               setThumbnailForPage(p, thumb.toDataURL('image/jpeg', 0.7));
               const items = await extractPageTextItems(pdfBytes, p, 1, rotation, doc);
-              if (isMounted && currentSeq === renderSeqRef.current) setDetectedTextsByPage(prev => ({ ...prev, [p]: items }));
+              if (isMounted && currentSeq === renderSeqRef.current) {
+                const scanned = cached?.[p] ?? [];
+                setDetectedTextsByPage(prev => ({ ...prev, [p]: [...items, ...scanned] }));
+              }
             }
           } catch (cause) {
             const pageErr = cause instanceof Error ? cause : new Error(String(cause));
@@ -158,8 +174,9 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
           }
         }
 
-        if (isMounted && currentSeq === renderSeqRef.current && onCanvasReady) {
-          onCanvasReady();
+        if (isMounted && currentSeq === renderSeqRef.current) {
+          setReady(true);
+          onCanvasReady?.();
         }
 
       } catch (error) {
@@ -173,6 +190,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
 
     return () => {
       isMounted = false;
+      job.current?.abort();
+      job.current = null;
     };
   }, [pdfBytes, totalPages, rotation, setThumbnailForPage, onCanvasReady, setZoom]);
 
@@ -469,42 +488,90 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
     addAnnotation,
   ]);
 
-  // Handle OCR detection for the current page
-  const handleRunOcr = async () => {
-    const pageIdx = currentPage - 1;
-    const canvas = canvasRefs.current[pageIdx];
-    if (!canvas || isDetectingOcr) return;
-
-    setIsDetectingOcr(true);
+  // Keep the visible document intact. Publish a complete set of edit targets
+  // only after analysis succeeds, so cancel and failure leave prior work intact.
+  const analyze = async (scope: 'page' | 'all') => {
+    if (!pdfBytes || !ready || job.current) return;
+    const controller = new AbortController();
+    job.current = controller;
+    const { signal } = controller;
+    const targets = scope === 'all' ? Array.from({ length: totalPages }, (_, i) => i) : [currentPage - 1];
+    setAnalysis(scope);
+    setAnalysisPage(targets[0] + 1);
     setOcrProgress(0);
+    setAnalysisMessage('');
+    let engine: Awaited<ReturnType<typeof openTextRecognizer>> | undefined;
+    const scan = document.createElement('canvas');
+    const updates: Record<number, DetectedTextItem[]> = {};
+    const recognized: Record<number, DetectedTextItem[]> = {};
+    let count = 0, estimated = 0;
     try {
-      const res = await recognizeImageText(canvas, 'eng', (progress) => {
-        setOcrProgress(progress);
-      });
-
-      if (res.words && res.words.length > 0) {
-        const ratio = (pageSizes[pageIdx]?.width || canvas.width) / canvas.width;
-        const ocrItems: DetectedTextItem[] = res.words.map((w, idx) => ({
-          id: `ocr_${pageIdx}_${Date.now()}_${idx}`,
-          text: w.text,
-          x: Math.round(w.bbox.x0 * ratio),
-          y: Math.round(w.bbox.y0 * ratio),
-          width: Math.max(Math.round((w.bbox.x1 - w.bbox.x0) * ratio), 20),
-          height: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * ratio), 14),
-          fontSize: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * ratio * 0.85), 11),
-          fontFamily: 'Arial',
-          fontWeight: 'normal',
-          fontStyle: 'normal',
-        }));
-        setDetectedTextsByPage((prev) => ({
-          ...prev,
-          [pageIdx]: [...(prev[pageIdx] || []), ...textSections(ocrItems)],
-        }));
+      const pdfjs = await getPdfjs();
+      signal.throwIfAborted();
+      const task = pdfjs.getDocument({ ...pdfSource(pdfBytes), fontExtraProperties: true });
+      try {
+        const doc = await task.promise;
+        for (const index of targets) {
+          signal.throwIfAborted();
+          setAnalysisPage(index + 1);
+          setOcrProgress(0);
+          const size = await renderPdfPageToCanvas(pdfBytes, index, scan, { scale: 1, rotation, pixelRatio: 3 }, doc);
+          const native = scope === 'all'
+            ? await extractPageTextItems(pdfBytes, index, 1, rotation, doc, true)
+            : (detectedTextsByPage[index] ?? []).filter(item => !item.id.startsWith('ocr_'));
+          signal.throwIfAborted();
+          // Hide native ink on the OCR input only. Never let OCR cover a PDF
+          // font, including when the page also contains a scanned image.
+          const ctx = scan.getContext('2d')!;
+          const sx = scan.width / size.width, sy = scan.height / size.height;
+          ctx.fillStyle = '#fff';
+          for (const block of native) {
+            for (const line of block.lines ?? [block]) {
+              ctx.fillRect(line.x * sx - 2, line.y * sy - 2, line.width * sx + 4, line.height * sy + 4);
+            }
+          }
+          if (!hasRemainingInk(ctx)) {
+            updates[index] = native;
+            recognized[index] = [];
+            count += native.length;
+            continue;
+          }
+          engine ??= await openTextRecognizer('eng', percent => {
+            if (!signal.aborted) setOcrProgress(percent);
+          });
+          signal.throwIfAborted();
+          const result = await engine.read(scan);
+          signal.throwIfAborted();
+          const scanned = scanSections(scan, index, size, result.lines, native);
+          recognized[index] = scanned;
+          updates[index] = [...native, ...scanned];
+          count += native.length + scanned.length;
+          estimated += scanned.length;
+        }
+      } finally {
+        await task.destroy();
       }
-    } catch (ocrErr) {
-      console.warn('OCR detection notice:', ocrErr);
+      signal.throwIfAborted();
+      const cache = scanCache.get(pdfBytes) ?? new Map();
+      cache.set(rotation, { ...cache.get(rotation), ...recognized });
+      scanCache.set(pdfBytes, cache);
+      setDetectedTextsByPage(prev => ({ ...prev, ...updates }));
+      const summary = scope === 'all' ? 'Rebuilt ' + totalPages + (totalPages === 1 ? ' page' : ' pages') : 'Page ' + (targets[0] + 1) + ' analyzed';
+      const nativeCount = count - estimated;
+      const detected = [
+        nativeCount && nativeCount + ' PDF section' + (nativeCount === 1 ? '' : 's'),
+        estimated && estimated + ' scanned section' + (estimated === 1 ? '' : 's') + ' (estimated fonts)',
+      ].filter(Boolean).join(' · ');
+      setAnalysisMessage(summary + ' · ' + (detected || 'No text detected'));
+    } catch {
+      if (!signal.aborted) setAnalysisMessage('Analysis failed. Your text and edits are unchanged. Try again.');
     } finally {
-      setIsDetectingOcr(false);
+      scan.width = scan.height = 0;
+      await engine?.close().catch(() => {});
+      if (job.current === controller) {
+        job.current = null;
+        setAnalysis(null);
+      }
     }
   };
 
@@ -550,15 +617,14 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
     const measuredLines = lines && ctx && canvas && pageSizes[pageIndex]
       ? lines.map(line => ({ ...line, breaks: sourceBreaks(line, ctx, canvas.width / pageSizes[pageIndex].width) }))
       : lines;
-    const measure = document.createElement('canvas').getContext('2d');
+    const advance = measureEditedText(row, row.text);
     let offset = row.text.length;
-    if (measure) {
-      measure.font = `${row.fontStyle || 'normal'} ${row.fontWeight || 'normal'} ${row.fontSize}px "${row.fontFamily || 'Arial'}"`;
-      const target = (point.x - row.x) * measure.measureText(row.text).width / row.width;
+    if (advance) {
+      const target = (point.x - row.x) * advance / row.width;
       let previous = 0;
       let prefix = '';
       for (const char of row.text) {
-        const width = measure.measureText(prefix + char).width;
+        const width = measureEditedText(row, prefix + char) ?? 0;
         if (target < (width + previous) / 2) { offset = prefix.length; break; }
         prefix += char;
         previous = width;
@@ -887,14 +953,14 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
       className="flex-1 overflow-auto canvas-workspace p-3 sm:p-6 flex flex-col items-start justify-start relative min-h-full"
     >
       {/* Permanent OCR & Text Detection Action Bar */}
-      <div className="mb-4 mx-auto w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-lg border border-border shadow-xs text-xs relative z-30">
+      <div className="mb-4 mx-auto w-full max-w-3xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-lg border border-border shadow-xs text-xs relative z-30">
         <div className="flex items-center gap-2 text-foreground font-semibold">
           <ScanText className="w-4 h-4 text-primary shrink-0" />
           <span>
             {totalPages > 1 ? `Page ${currentPage} of ${totalPages} — ` : ''}
             {activePageDetectedTexts.length > 0
               ? `${activePageDetectedTexts.length} text section${activePageDetectedTexts.length === 1 ? '' : 's'} detected`
-              : 'Continuous Document View'}
+              : ready ? 'No text found · Try Rebuild' : 'Analyzing text…'}
           </span>
         </div>
 
@@ -908,24 +974,34 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
           </button>
 
           <button
-            onClick={handleRunOcr}
-            disabled={isDetectingOcr}
-            className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-primary hover:bg-primary-hover text-white font-semibold cursor-pointer disabled:opacity-50 transition-colors shadow-2xs"
-            title="Scan current page with local neural OCR"
+            onClick={() => analyze('all')}
+            disabled={!!analysis || !ready}
+            title="Reanalyze text and fonts on every page, including scanned areas"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary font-semibold disabled:opacity-50"
           >
-            {isDetectingOcr ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Running OCR ({ocrProgress}%)...</span>
-              </>
-            ) : (
-              <>
-                <ScanText className="w-3.5 h-3.5" />
-                <span>Run OCR on Page {currentPage}</span>
-              </>
-            )}
+            <RefreshCw className="size-3.5" /> Rebuild
+          </button>
+          <button
+            onClick={() => analyze('page')}
+            disabled={!!analysis || !ready}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-secondary hover:bg-accent disabled:opacity-50"
+            title="Recognize scanned English text on this page"
+          >
+            <ScanText className="size-3.5" /> Run OCR on Page {currentPage}
           </button>
         </div>
+        {(analysis || analysisMessage) && (
+          <div className="flex items-center gap-2 w-full text-muted-foreground">
+            {analysis && <Loader2 className="size-3.5 animate-spin" />}
+            <span role="status">{analysis
+              ? (analysis === 'all' ? 'Rebuilding' : 'Scanning') + ' page ' + analysisPage + ' of ' + totalPages + ' · ' + ocrProgress + '%'
+              : analysisMessage}</span>
+            <button className="ml-auto font-semibold text-foreground" onClick={() => {
+              if (analysis) job.current?.abort();
+              setAnalysisMessage(analysis ? 'Analysis canceled. Edits preserved.' : '');
+            }}>{analysis ? 'Cancel' : 'Dismiss'}</button>
+          </div>
+        )}
       </div>
 
       {/* Continuous Document View: Render all pages vertically */}
@@ -936,7 +1012,8 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
           const pAnnotations = annotations.filter((a) => a.pageIndex === p);
           const pRedactions = redactions.filter((r) => r.pageIndex === p);
           const pSignatures = signatures.filter((s) => s.pageIndex === p);
-          const pDetectedTexts = detectedTextsByPage[p] || [];
+          const pDetectedTexts = (detectedTextsByPage[p] || []).filter(item =>
+            !item.id.startsWith('ocr_') || !pAnnotations.some(a => a.originalBox && intersectsText(item, a.originalBox)));
           const replacedAnnotationIds = new Set(pAnnotations.map((a) => a.id));
 
           return (
@@ -1160,9 +1237,18 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                                 const lines = newText.split('\n');
                                 const ctx = document.createElement('canvas').getContext('2d');
                                 if (ctx) ctx.font = `${ann.fontStyle || 'normal'} ${ann.fontWeight || 'normal'} ${fontSize}px ${previewFamily(ann)}`;
-                                const width = Math.max(ann.originalBox?.width || ann.width,
-                                  ...lines.map(line => Math.ceil(ctx?.measureText(previewText(ann, line)).width || 0) + 3));
-                                const height = Math.max(ann.originalBox?.height || ann.height, (ann.lineHeight || fontSize * 1.15) * lines.length);
+                                const box = ann.originalBox;
+                                const measured = Math.max(...lines.map((line, index) => {
+                                  const edit = replacement(ann, index, line);
+                                  return edit.offset + (ctx?.measureText(previewText(ann, edit.text)).width ?? 0);
+                                }));
+                                // Preserve the source bounds through the first edit. Only
+                                // expand when the replacement needs more space or lines.
+                                const width = box ? Math.max(box.width, measured) : Math.max(ann.width, measured + 3);
+                                const pitch = ann.lineHeight || fontSize * 1.15;
+                                const height = box?.lines && fontSize === box.lines[0]?.fontSize
+                                  ? box.height + Math.max(0, lines.length - box.lines.length) * pitch
+                                  : Math.max(ann.height, pitch * lines.length);
                                 updateAnnotation(ann.id, { text: newText, width, height, ...(ann.href ? { href: newText } : {}) });
                               }}
                               onKeyDown={(e) => {
@@ -1197,7 +1283,7 @@ export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
                                 color: ann.originalBox || ann.sourceFont ? 'transparent' : ann.color || '#000000',
                                 caretColor: 'var(--primary)',
                                 backgroundColor: 'transparent',
-                                lineHeight: (ann.lineHeight || (ann.fontSize || 14) * 1.15) + 'px',
+                                lineHeight: (ann.lineHeight || (ann.originalBox && !ann.text?.includes('\n') ? ann.height : (ann.fontSize || 14) * 1.15)) + 'px',
                               }}
                               className="block h-full w-full resize-none overflow-hidden border-none outline-none p-0 m-0 select-text cursor-text bg-transparent"
                             />

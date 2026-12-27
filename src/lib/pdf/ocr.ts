@@ -17,6 +17,7 @@ export interface OcrResult {
   text: string;
   confidence: number;
   words: OcrWord[];
+  lines: OcrWord[][];
 }
 
 /**
@@ -27,6 +28,19 @@ export async function recognizeImageText(
   language: string = 'eng',
   onProgress?: (progress: number, status: string) => void
 ): Promise<OcrResult> {
+  const engine = await openTextRecognizer(language, onProgress);
+  try {
+    return await engine.read(imageSource);
+  } finally {
+    await engine.close();
+  }
+}
+
+// Reuse one local language model across a multi-page rebuild.
+export async function openTextRecognizer(
+  language: string,
+  onProgress?: (progress: number, status: string) => void
+) {
   const worker = await createWorker(language, 1, {
     workerPath: '/engines/ocr/worker.min.js',
     corePath: '/engines/ocr',
@@ -39,17 +53,18 @@ export async function recognizeImageText(
     },
   });
 
-  try {
-    const { data } = await worker.recognize(imageSource, {}, { text: true, blocks: true });
-    const words = (data.blocks ?? []).flatMap(block =>
-      block.paragraphs.flatMap(paragraph => paragraph.lines.flatMap(line =>
-        line.words.map(({ text, confidence, bbox }) => ({ text, confidence, bbox }))
-      ))
-    );
-    return { text: data.text, confidence: data.confidence, words };
-  } finally {
-    await worker.terminate();
-  }
+  return {
+    close: () => worker.terminate(),
+    async read(source: string | HTMLCanvasElement): Promise<OcrResult> {
+      const { data } = await worker.recognize(source, {}, { text: true, blocks: true });
+      const lines = (data.blocks ?? []).flatMap(block =>
+        block.paragraphs.flatMap(paragraph => paragraph.lines.map(line =>
+          line.words.map(({ text, confidence, bbox }) => ({ text, confidence, bbox }))
+        ))
+      );
+      return { text: data.text, confidence: data.confidence, words: lines.flat(), lines };
+    },
+  };
 }
 
 /**

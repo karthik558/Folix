@@ -35,14 +35,27 @@ interface PdfGlyph {
 export async function pageGlyphs(page: PDFPageProxy, ops: typeof import('pdfjs-dist').OPS) {
   const result = new Map<string, Map<string, string>>();
   const list = await page.getOperatorList();
-  const stack: string[] = [];
-  let id = '';
+  const hidden = new Set<string>();
+  const visible = new Set<string>();
+  const stack: { id: string; alpha: number; mode: number }[] = [];
+  let id = '', alpha = 1, mode = 0;
   for (let i = 0; i < list.fnArray.length; i++) {
     const op = list.fnArray[i];
-    if (op === ops.save) stack.push(id);
-    if (op === ops.restore) id = stack.pop() ?? '';
+    if (op === ops.save) stack.push({ id, alpha, mode });
+    if (op === ops.restore && stack.length) ({ id, alpha, mode } = stack.pop()!);
+    if (op === ops.setTextRenderingMode) mode = list.argsArray[i][0];
+    if (op === ops.setGState) {
+      for (const [key, value] of list.argsArray[i][0]) if (key === 'ca') alpha = value;
+    }
     if (op === ops.setFont) id = list.argsArray[i][0];
     if (op !== ops.showText || !id) continue;
+    // A searchable scan can contain an invisible proxy font with completely
+    // different metrics from the ink. Never treat it as the visible font.
+    if ((mode & 3) === 3 || ((mode & 3) === 0 && alpha === 0)) {
+      hidden.add(id);
+      continue;
+    }
+    visible.add(id);
     const chars = result.get(id) ?? new Map<string, string>();
     for (const glyph of list.argsArray[i][0] as (PdfGlyph | number)[]) {
       if (typeof glyph === 'number' || !glyph.isInFont || !glyph.fontChar ||
@@ -51,7 +64,8 @@ export async function pageGlyphs(page: PDFPageProxy, ops: typeof import('pdfjs-d
     }
     result.set(id, chars);
   }
-  return result;
+  for (const font of visible) hidden.delete(font);
+  return { glyphs: result, hidden };
 }
 
 export function editorFace(id: string, data: Uint8Array, glyphs: Map<string, string>,

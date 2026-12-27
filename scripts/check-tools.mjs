@@ -163,6 +163,70 @@ async function run(suite) {
       await button.waitFor({ state: 'hidden' });
       await other.close();
     }
+    if (suite === 'rebuild') {
+      const fixture = await PDFDocument.create();
+      const font = await fixture.embedFont('Helvetica-Bold');
+      const paper = fixture.addPage([590, 500]);
+      paper.drawText('FIRST LAST', { x: 38, y: 416, font, size: 33 });
+      paper.drawText('Developer and designer', { x: 38, y: 379, size: 17 });
+      const original = Buffer.from(await fixture.save());
+      await open('/editor');
+      await upload(original);
+      const sections = () => page.locator('[title="Click to edit text"]');
+      const rebuild = () => page.getByRole('button', { name: 'Rebuild', exact: true });
+      const ocr = page.getByRole('button', { name: /Run OCR on Page/ });
+      const bounds = () => sections().evaluateAll(nodes => nodes.map(el =>
+        [el.style.left, el.style.top, el.style.width, el.style.height]));
+      const field = () => page.getByLabel('Edit text section');
+      const style = () => field().evaluate(el => [
+        el.style.fontFamily, el.style.fontWeight, el.style.fontSize, el.parentElement.parentElement.style.height,
+      ]);
+      await sections().first().waitFor();
+      const before = await bounds();
+      assert.equal(before.length, 2);
+      const bitmap = await page.locator('.document-sheet canvas').first().evaluate(canvas => canvas.toDataURL());
+      for (const button of [ocr, ocr, rebuild()]) {
+        await button.click();
+        await page.getByText(/Page 1 analyzed|Rebuilt 1 page/).waitFor();
+        assert.deepEqual(await bounds(), before);
+        await page.getByRole('button', { name: 'Dismiss', exact: true }).click();
+      }
+      assert.ok(original.equals(await download(/^Export$/)));
+      await sections().first().click();
+      const native = await style();
+      assert.match(native[0], /Helvetica/);
+      assert.deepEqual(native.slice(1), ['bold', '33px', before[0][3]]);
+      await field().fill('FIRST TEST');
+      assert.deepEqual(await style(), native);
+      await rebuild().click();
+      await page.getByText(/Rebuilt 1 page/).waitFor();
+      assert.equal(await field().inputValue(), 'FIRST TEST');
+      assert.deepEqual(await style(), native);
+      const scan = await PDFDocument.create();
+      const picture = await scan.embedPng(bitmap);
+      for (const hidden of [false, true]) {
+        const sheet = scan.addPage([590, 500]);
+        sheet.drawImage(picture, { width: 590, height: 500 });
+        if (hidden) sheet.drawText('FIRST LAST', { x: 38, y: 416, size: 15, opacity: 0 });
+      }
+      await open('/editor');
+      await upload(Buffer.from(await scan.save()));
+      await rebuild().click();
+      await page.getByText(/Rebuilt 2 pages/).waitFor();
+      assert.equal(await sections().count(), 4);
+      await page.getByRole('link', { name: 'Convert', exact: true }).click();
+      await page.waitForURL('**/convert');
+      await page.getByRole('link', { name: 'Edit PDF', exact: true }).click();
+      await page.locator('.document-sheet').last().locator('[title="Click to edit text"]').first().waitFor();
+      assert.equal(await sections().count(), 4);
+      await sections().first().click();
+      const estimated = await style();
+      assert.equal(estimated[1], 'bold');
+      assert.ok(Math.abs(parseFloat(estimated[2]) - 33) < 2, estimated.join(' '));
+      await field().fill('FIRST TEST');
+      assert.deepEqual(await style(), estimated);
+      assert.equal((await pages(await download(/^Export$/))).length, 2);
+    }
     if (suite === 'controls') {
       await open('/tools');
       assert.equal(await page.title(), 'Folix | All Tools');
@@ -297,7 +361,7 @@ async function run(suite) {
   }
 }
 
-const suites = ['controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
+const suites = ['rebuild', 'controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
 const selected = process.argv.slice(2);
 for (const name of selected.length ? selected : suites) {
   assert.ok(suites.includes(name), name);

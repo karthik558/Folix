@@ -48,6 +48,7 @@ export function pdfSource(bytes: Uint8Array) {
 export interface RenderPageOptions {
   scale?: number;
   rotation?: number;
+  pixelRatio?: number;
 }
 
 /**
@@ -81,7 +82,7 @@ export async function renderPdfPageToCanvas(
 
     // Retina / High-DPI Crisp Rendering (2x pixel density on Mac)
     const base = page.getViewport({ scale, rotation });
-    const dpr = Math.min(readPreferences().highDpi ? 2 : 1, Math.sqrt(16_000_000 / (base.width * base.height)), 8192 / Math.max(base.width, base.height));
+    const dpr = Math.min(options.pixelRatio ?? (readPreferences().highDpi ? 2 : 1), Math.sqrt(16_000_000 / (base.width * base.height)), 8192 / Math.max(base.width, base.height));
     const viewport = page.getViewport({ scale: scale * dpr, rotation });
     const cssViewport = page.getViewport({ scale, rotation });
 
@@ -344,7 +345,8 @@ export async function extractPageTextItems(
   pageIndex: number,
   scale: number = 1.5,
   rotation: number = 0,
-  documentProxy?: PDFDocumentProxy
+  documentProxy?: PDFDocumentProxy,
+  strict = false
 ): Promise<DetectedTextItem[]> {
   const pdfjs = await getPdfjs();
   if (!pdfjs || !pdfBytes || pdfBytes.byteLength === 0) return [];
@@ -358,9 +360,9 @@ export async function extractPageTextItems(
 
     const rawItems: DetectedTextItem[] = [];
     const faces = new Map<string, EditorFace | undefined>();
-    const glyphs = documentProxy ? await pageGlyphs(page, pdfjs.OPS) : null;
+    const analysis = documentProxy ? await pageGlyphs(page, pdfjs.OPS) : null;
     textContent.items.forEach((item: any, idx: number) => {
-      if (!item.str || !item.str.trim()) return;
+      if (!item.str || !item.str.trim() || analysis?.hidden.has(item.fontName)) return;
       const tx = item.transform;
       const [vx, vy] = viewport.convertToViewportPoint(tx[4], tx[5]);
       const fontSize = Math.hypot(tx[2], tx[3]) * scale || Math.hypot(tx[0], tx[1]) * scale;
@@ -379,7 +381,7 @@ export async function extractPageTextItems(
       const boxY = vy - baseline;
       const boxHeight = baseline + fontSize * Math.abs(style?.descent || -.2);
 
-      const chars = glyphs?.get(item.fontName);
+      const chars = analysis?.glyphs.get(item.fontName);
       if (chars && font?.data && !font.missingFile && !faces.has(item.fontName)) {
         faces.set(item.fontName, editorFace(item.fontName, font.data, chars, detectedFamily,
           isBold ? 'bold' : 'normal', isItalic ? 'italic' : 'normal'));
@@ -402,7 +404,7 @@ export async function extractPageTextItems(
 
     return textSections(rawItems);
   } catch (err) {
-    console.warn('Failed to extract text items for editing:', err);
+    if (strict) throw err;
     return [];
   } finally {
     try {
