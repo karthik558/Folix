@@ -75,7 +75,7 @@ export function InstallButton() {
   return (
     <button type="button" aria-label="Install Folix" title="Install Folix"
       onClick={() => install(offer)}
-      className="inline-flex items-center gap-2 rounded-lg bg-accent px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary hover:text-white sm:px-3">
+      className="inline-flex items-center gap-2 rounded-lg bg-accent px-2.5 py-2 text-xs font-semibold text-accent-foreground hover:bg-primary hover:text-primary-foreground sm:px-3">
       <Download size={16} aria-hidden />
       <span className="hidden sm:inline">Install Folix</span>
     </button>

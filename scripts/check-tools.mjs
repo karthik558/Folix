@@ -119,6 +119,56 @@ async function run(suite) {
       assert.equal(recognized.length, 2);
       for (const text of recognized) assert.match(text, /sample/i);
     }
+    if (suite === 'theme') {
+      await open('/');
+      await page.addInitScript(() => {
+        window.firstTheme = new Promise(resolve => {
+          const sample = () => {
+            if (!document.body) return requestAnimationFrame(sample);
+            resolve([getComputedStyle(document.documentElement).backgroundColor,
+              getComputedStyle(document.body).backgroundColor]);
+          };
+          requestAnimationFrame(sample);
+        });
+      });
+      const dark = 'rgb(42, 42, 42)', light = 'rgb(248, 248, 248)';
+      const toggle = page.getByRole('button', { name: 'Toggle theme' });
+      for (const [saved, system, expected] of [['dark', 'light', dark], ['light', 'dark', light], [null, 'dark', dark]]) {
+        await page.emulateMedia({ colorScheme: system });
+        await page.evaluate(theme => theme ? localStorage.setItem('folix_theme', theme)
+          : localStorage.removeItem('folix_theme'), saved);
+        await page.reload({ waitUntil: 'networkidle' });
+        assert.deepEqual(await page.evaluate(() => window.firstTheme), [expected, expected]);
+        assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), expected);
+      }
+      await toggle.click();
+      assert.equal(await page.evaluate(() => localStorage.getItem('folix_theme')), 'light');
+      const primary = page.locator('.desk-open');
+      const secondary = page.locator('.desk-new');
+      assert.equal((await primary.boundingBox()).height, (await secondary.boundingBox()).height);
+      await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt', { cancelable: true })));
+      const install = page.getByRole('button', { name: 'Install Folix' });
+      await install.waitFor();
+      for (const theme of ['light', 'dark']) {
+        for (const button of [primary, secondary, install]) {
+          await page.mouse.move(0, 0);
+          for (const hover of [false, true]) {
+            if (hover) await button.hover();
+            const contrast = await button.evaluate(el => {
+              const luminance = color => color.match(/\d+/g).map(Number).reduce((sum, byte, index) => {
+                const c = byte / 255;
+                return sum + [0.2126, 0.7152, 0.0722][index] * (c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+              }, 0);
+              const style = getComputedStyle(el);
+              const fg = luminance(style.color), bg = luminance(style.backgroundColor);
+              return (Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05);
+            });
+            assert.ok(contrast >= 4.5, [theme, await button.innerText(), hover, contrast].join(' '));
+          }
+        }
+        await toggle.click();
+      }
+    }
     if (suite === 'install') {
       await open('/');
       const button = page.locator('header.app-topbar').getByRole('button', { name: 'Install Folix' });
@@ -361,7 +411,7 @@ async function run(suite) {
   }
 }
 
-const suites = ['rebuild', 'controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
+const suites = ['theme', 'rebuild', 'controls', 'word', 'office', 'editor', 'workspace', 'utilities', 'routes', 'install'];
 const selected = process.argv.slice(2);
 for (const name of selected.length ? selected : suites) {
   assert.ok(suites.includes(name), name);

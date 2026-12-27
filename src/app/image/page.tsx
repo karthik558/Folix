@@ -543,7 +543,7 @@ function ImageStudioContent() {
                     <button
                       onClick={handleProcessActiveImage}
                       disabled={isProcessing}
-                      className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-semibold transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       <span>{isProcessing ? 'Processing...' : 'Apply & Preview'}</span>
@@ -578,7 +578,7 @@ function ImageStudioContent() {
                         </div>
                         <button
                           onClick={() => handleDownloadSingle(activeImage)}
-                          className="w-full mt-1 px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs hover:bg-primary/90 cursor-pointer"
+                          className="w-full mt-1 px-3 py-1.5 rounded bg-primary text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1.5 shadow-2xs hover:bg-primary-hover cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" />
                           <span>Download Result</span>
@@ -976,7 +976,7 @@ function ImageStudioContent() {
               <button
                 onClick={handleProcessActiveImage}
                 disabled={isProcessing}
-                className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 <span>{isProcessing ? 'Processing Image...' : 'Apply Operation'}</span>

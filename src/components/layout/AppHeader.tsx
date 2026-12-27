@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { toggleTheme } from '@/components/common/ThemeInitializer';
 import { useRouter } from 'next/navigation';
 import {
   Search,
@@ -23,24 +24,6 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
   const router = useRouter();
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const [paletteTab, setPaletteTab] = useState<'all' | 'shortcuts'>('all');
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    // Theme is initialized in layout.tsx head script
-    setIsDark(document.documentElement.classList.contains('dark'));
-
-    const syncTheme = () => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    };
-
-    window.addEventListener('folix-theme-change', syncTheme);
-    window.addEventListener('storage', syncTheme);
-    return () => {
-      window.removeEventListener('folix-theme-change', syncTheme);
-      window.removeEventListener('storage', syncTheme);
-    };
-  }, []);
-
   // Global Keyboard Shortcuts (⌘K, ⌘⇧D, ?, ⌘1-⌘6)
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -87,24 +70,6 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, [isPaletteOpen, router]);
 
-  const toggleTheme = () => {
-    const nextDark = !isDark;
-    if (nextDark) {
-      document.documentElement.classList.add('dark');
-      try {
-        localStorage.setItem('folix_theme', 'dark');
-      } catch (e) {}
-      setIsDark(true);
-    } else {
-      document.documentElement.classList.remove('dark');
-      try {
-        localStorage.setItem('folix_theme', 'light');
-      } catch (e) {}
-      setIsDark(false);
-    }
-    window.dispatchEvent(new Event('folix-theme-change'));
-  };
-
   return (
     <>
       <header className="app-topbar h-16 shrink-0 border-b border-border bg-card flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 transition-colors shadow-2xs gap-3">
@@ -148,7 +113,8 @@ export function AppHeader({ onToggleMobileNav }: AppHeaderProps) {
             title="Toggle theme (⌘⇧D)"
             aria-label="Toggle theme"
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <Sun className="hidden size-4 dark:block" />
+            <Moon className="size-4 dark:hidden" />
           </button>
 
           <Link

@@ -249,7 +249,7 @@ export default function ComparePage() {
               disabled={!fileA || !fileB || isComparing}
               className={`flex items-center gap-2 px-6 py-2.5 rounded-lg font-medium text-xs cursor-pointer shadow-xs transition-all ${
                 fileA && fileB && !isComparing
-                  ? 'bg-primary hover:bg-primary/90 text-primary-foreground'
+                  ? 'bg-primary hover:bg-primary-hover text-primary-foreground'
                   : 'bg-muted text-muted-foreground cursor-not-allowed'
               }`}
             >

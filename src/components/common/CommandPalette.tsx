@@ -1,5 +1,6 @@
 'use client';
 
+import { toggleTheme } from './ThemeInitializer';
 import { showNotice } from '@/components/common/AppDialog';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
@@ -224,21 +225,6 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
     router.push('/editor');
   };
 
-  // Toggle Dark/Light Theme
-  const handleToggleTheme = () => {
-    const nextDark = !isDark;
-    if (nextDark) {
-      document.documentElement.classList.add('dark');
-      try { localStorage.setItem('folix_theme', 'dark'); } catch (e) {}
-      setIsDark(true);
-    } else {
-      document.documentElement.classList.remove('dark');
-      try { localStorage.setItem('folix_theme', 'light'); } catch (e) {}
-      setIsDark(false);
-    }
-    window.dispatchEvent(new Event('folix-theme-change'));
-  };
-
   // Core Quick Actions
   const quickActions: PaletteItem[] = useMemo(
     () => [
@@ -270,7 +256,7 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
         icon: isDark ? Sun : Moon,
         iconColor: 'text-primary bg-secondary',
         shortcut: '⌘⇧D',
-        action: handleToggleTheme,
+        action: toggleTheme,
       },
       {
         id: 'action-shortcuts',
@@ -436,11 +422,6 @@ export function CommandPalette({ isOpen, onClose, initialTab = 'all' }: CommandP
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         handleCreateNew();
-        return;
-      }
-      if ((e.key === 'd' || e.key === 'D') && e.shiftKey) {
-        e.preventDefault();
-        handleToggleTheme();
         return;
       }
     }

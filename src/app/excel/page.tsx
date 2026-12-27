@@ -723,7 +723,7 @@ export default function ExcelSpreadsheetPage() {
                     const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
                     downloadBlob(blob, `${chartConfig.title || 'chart'}.svg`);
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-medium cursor-pointer shadow-xs transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-medium cursor-pointer shadow-xs transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export SVG</span>

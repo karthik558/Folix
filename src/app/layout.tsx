@@ -72,6 +72,17 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Synchronous and independent of hydration, including offline reloads. */}
+        <script dangerouslySetInnerHTML={{ __html: `
+          (function () {
+            var theme;
+            try { theme = localStorage.getItem('folix_theme'); } catch {}
+            var dark = theme === 'dark' || (!theme && matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', dark);
+          })();
+        ` }} />
+      </head>
       <body className="min-h-full bg-background text-foreground">
         <ThemeInitializer />
         <PwaRegistrar />

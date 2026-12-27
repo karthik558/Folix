@@ -31,6 +31,8 @@
 
 @layer base {
   :root {
+    color-scheme: light;
+    background-color: var(--background);
     --background: #F8F8F8;
     --foreground: #202020;
     --sidebar: #FFFFFF;
@@ -41,8 +43,9 @@
     --popover-foreground: #202020;
     
     --primary: #FA7F3F;
-    --primary-foreground: #201910;
-    --primary-hover: #F5722B;
+    --action: #BC450B;
+    --primary-foreground: #FFFFFF;
+    --primary-hover: #A53B08;
     --primary-subtle: #FFF0E8;
     
     --secondary: #F2F2F2;
@@ -62,6 +65,7 @@
   }
 
   .dark {
+    color-scheme: dark;
     --background: #2A2A2A;
     --foreground: #F3F3F3;
     --sidebar: #242424;
@@ -72,6 +76,7 @@
     --popover-foreground: #F3F3F3;
     
     --primary: #FA7F3F;
+    --action: var(--primary);
     --primary-foreground: #201910;
     --primary-hover: #FF955B;
     --primary-subtle: #49382F;
@@ -197,10 +202,15 @@ html.dark .folix-logo-dark,
 .app-topbar { box-shadow: none; }
 button:not(:disabled) { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:where(button,a,input,select,textarea,[role="button"]):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+:where(button,a,input,select,textarea,[role="button"]):focus-visible { outline: 2px solid var(--accent-foreground); outline-offset: 3px; }
 .rail-link[aria-current] svg, .quick-action svg { color: var(--primary); }
-.text-primary { color: var(--accent-foreground); }
-.bg-primary, .hover\:bg-primary:hover { color: var(--primary-foreground); }
+.text-primary, .hover\:text-primary:hover, .group:hover .group-hover\:text-primary { color: var(--accent-foreground); }
+/* Solid actions share a foreground/background pair in both themes. */
+:where(button, a, label, .text-white, .text-primary-foreground).bg-primary, .desk-open, .hover\:bg-primary:hover {
+  background-color: var(--action);
+  color: var(--primary-foreground);
+}
+.hover\:bg-primary-hover:hover, .desk-open:hover { background-color: var(--primary-hover); }
 .app-topbar button, .app-topbar a { border-radius: 7px; }
 
 /* Library and catalog */
@@ -208,11 +218,9 @@ main[data-route] > .w-full.px-4 { max-width: 1240px; margin-inline: auto; paddin
 main[data-route="/"] > .w-full.px-4, main[data-route="/tools"] > .w-full.px-4 { max-width: 1430px; }
 .desk-intro { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .desk-intro h1, .catalog-title h1 { font-size: clamp(26px, 2.4vw, 32px); line-height: 1.2; font-weight: 640; letter-spacing: -.04em; }
-.desk-intro button { display: flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 7px; font-size: 14px; font-weight: 570; }
-.desk-open { background: var(--primary); color: var(--primary-foreground); }
-.desk-new { background: var(--card); border: 1px solid var(--border-strong); }
-.desk-open:hover { background: var(--primary-hover); }
-.desk-new:hover, .quick-action:hover { background: var(--secondary); }
+.desk-intro button { display: flex; align-items: center; justify-content: center; border: 1px solid transparent; gap: 8px; padding: 9px 16px; border-radius: 7px; font-size: 14px; font-weight: 600; line-height: 20px; }
+.desk-intro .desk-new { color: var(--card-foreground); background: var(--card); border-color: var(--border-strong); }
+.desk-intro .desk-new:hover, .quick-action:hover { background: var(--secondary); }
 :is(main[data-route="/"], main[data-route="/tools"]) h2 { font-size: 17px; letter-spacing: -.025em; font-weight: 610; }
 .quick-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 1px; border-radius: 10px; border: 1px solid var(--border); overflow: hidden; background: var(--border); }
 .quick-action { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 20px 6px; background: var(--card); font-size: 13px; font-weight: 550; }
