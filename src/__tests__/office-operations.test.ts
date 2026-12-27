@@ -545,3 +545,21 @@ describe('Folix Office Suite Engines', () => {
   });
 });
 
+
+it('retains off-screen worksheet cells and distinguishes formulas from literal text', () => {
+  const file = exportToXlsx({
+    C4: { value: '12' },
+    D4: { value: '=C4+1', formula: true },
+    AA125: { value: '=literal' },
+  });
+  const { grid } = importFromXlsx(file);
+  expect(grid.D4).toMatchObject({ value: '=C4+1', formula: true });
+  expect(grid.AA125).toMatchObject({ value: '=literal', formula: false });
+  expect(grid.A1).toBeUndefined();
+});
+
+it('rejects image-only pages for Word conversion with OCR guidance', async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  await expect(convertPdfToDocx(await doc.save())).rejects.toThrow(/OCR/);
+});

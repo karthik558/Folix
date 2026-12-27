@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { usePdfStore } from '@/store/pdfStore';
 import { EditorToolbar } from '@/components/editor/EditorToolbar';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
@@ -10,11 +9,12 @@ import { PropertiesPanel } from '@/components/editor/PropertiesPanel';
 import { SignatureModal } from '@/components/editor/SignatureModal';
 import { CertModal } from '@/components/editor/CertModal';
 import { DropZone } from '@/components/common/DropZone';
+import { saveFileBytes } from '@/lib/cache/fileCache';
 import { createBlankPdf } from '@/lib/pdf/core';
 import { applyAnnotationsToPdf, addWatermark } from '@/lib/pdf/annotations';
 import { applyTrueRedactions } from '@/lib/pdf/redact';
 import { duplicatePages, deletePages, insertBlankPages } from '@/lib/pdf/organize';
-import { fileToUint8Array, downloadUint8Array, base64ToUint8Array } from '@/lib/utils';
+import { fileToUint8Array, downloadUint8Array } from '@/lib/utils';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
 
 export default function EditorPage() {
@@ -23,6 +23,7 @@ export default function EditorPage() {
     fileName,
     loadDocument,
     annotations,
+    signatures,
     redactions,
     pageCount,
     currentPage,
@@ -33,33 +34,17 @@ export default function EditorPage() {
   const [isSigModalOpen, setIsSigModalOpen] = useState(false);
   const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [isPropertiesOpen, setIsPropertiesOpen] = useState(true);
+  const [pagesOpen, setPagesOpen] = useState(false);
+  const [isPropertiesOpen, setIsPropertiesOpen] = useState(false);
 
   useEffect(() => {
     document.title = 'Folix | PDF Editor';
+    const tool = new URLSearchParams(window.location.search).get('tool');
+    usePdfStore.getState().setActiveTool(
+      tool === 'redact' || tool === 'highlight' || tool === 'rectangle' || tool === 'text' ||
+      tool === 'comment' || tool === 'link' || tool === 'stamp' ? tool : 'select'
+    );
 
-    // Check if a generated PDF was opened from Convert / Text to PDF or another window
-    try {
-      const staged = sessionStorage.getItem('folix_open_document') || localStorage.getItem('folix_open_document');
-      if (staged) {
-        sessionStorage.removeItem('folix_open_document');
-        localStorage.removeItem('folix_open_document');
-        const parsed = JSON.parse(staged);
-        if (parsed.bytes && parsed.name) {
-          const bytes = base64ToUint8Array(parsed.bytes);
-          loadDocument(bytes, parsed.name);
-          addFile({
-            name: parsed.name,
-            size: bytes.byteLength,
-            modified: 'Just now',
-            pageCount: 1,
-            isStarred: false,
-          });
-        }
-      }
-    } catch (err) {
-      console.error('Failed to auto-load staged document in editor:', err);
-    }
   }, [loadDocument, addFile]);
 
   const handleFilesSelected = async (files: File[]) => {
@@ -67,12 +52,13 @@ export default function EditorPage() {
     const file = files[0];
     const bytes = await fileToUint8Array(file);
     await loadDocument(bytes, file.name);
+    await saveFileBytes(file.name, bytes);
 
     addFile({
       name: file.name,
       size: file.size,
       modified: 'Just now',
-      pageCount: 1,
+      pageCount: usePdfStore.getState().pageCount,
       isStarred: false,
     });
   };
@@ -83,6 +69,7 @@ export default function EditorPage() {
       pageCount: 1,
       title: 'Untitled Document',
     });
+    await saveFileBytes(`Untitled_${size}.pdf`, blankBytes);
     await loadDocument(blankBytes, `Untitled_${size}.pdf`);
 
     addFile({
@@ -94,23 +81,29 @@ export default function EditorPage() {
     });
   };
 
+  const pageOrder = () => Array.from({ length: pageCount }, (_, i) => i);
   // Page Operations
   const handleDeletePage = async (pageIdx: number) => {
     if (!pdfBytes || pageCount <= 1) return;
     const updated = await deletePages(pdfBytes, [pageIdx]);
+    usePdfStore.getState().remapPages(pageOrder().filter(i => i !== pageIdx));
     await loadDocument(updated, fileName, true);
   };
 
   const handleDuplicatePage = async (pageIdx: number) => {
     if (!pdfBytes) return;
     const updated = await duplicatePages(pdfBytes, [pageIdx]);
+    usePdfStore.getState().remapPages(pageOrder().flatMap(i => i === pageIdx ? [i, i] : [i]));
     await loadDocument(updated, fileName, true);
   };
 
   const handleAddBlankPage = async () => {
     if (!pdfBytes) return;
     // Insert blank page after current page
-    const updated = await insertBlankPages(pdfBytes, currentPage, 1);
+    const updated = await insertBlankPages(pdfBytes, currentPage - 1, 1);
+    const order: (number | null)[] = pageOrder();
+    order.splice(currentPage, 0, null);
+    usePdfStore.getState().remapPages(order);
     await loadDocument(updated, fileName, true);
   };
 
@@ -120,7 +113,7 @@ export default function EditorPage() {
       text: 'CONFIDENTIAL',
       opacity: 0.2,
     });
-    await loadDocument(watermarked, fileName);
+    await loadDocument(watermarked, fileName, true);
   };
 
   // Export Document
@@ -132,8 +125,11 @@ export default function EditorPage() {
       let resultBytes = pdfBytes;
 
       // 1. Apply user annotations, text overlays, highlights
-      if (annotations.length > 0) {
-        resultBytes = await applyAnnotationsToPdf(resultBytes, annotations);
+      if (annotations.length || signatures.length) {
+        resultBytes = await applyAnnotationsToPdf(resultBytes, [
+          ...annotations,
+          ...signatures.map(sig => ({ ...sig, type: 'image' as const, imageDataUrl: sig.dataUrl })),
+        ]);
       }
 
       // 2. Apply True Irreversible Redactions if any exist
@@ -163,7 +159,7 @@ export default function EditorPage() {
             PDF Editor
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Add text, annotations, signatures, and redactions locally in your browser.
+            Text edits cover existing content. Use Redact to permanently remove sensitive areas.
           </p>
         </div>
 
@@ -198,30 +194,41 @@ export default function EditorPage() {
     <div className="flex flex-col flex-1 h-full overflow-hidden bg-background">
       {/* Top Document Bar & Editing Toolbar */}
       <EditorToolbar
+        exporting={isExporting}
         onExport={handleExport}
         onOpenSignatureModal={() => setIsSigModalOpen(true)}
         onOpenCertModal={() => setIsCertModalOpen(true)}
         onAddBlankPage={handleAddBlankPage}
         onCloseDocument={() => loadDocument(new Uint8Array(0), '')}
         isPropertiesOpen={isPropertiesOpen}
-        onToggleProperties={() => setIsPropertiesOpen(!isPropertiesOpen)}
+        onToggleProperties={() => { setPagesOpen(false); setIsPropertiesOpen(!isPropertiesOpen); }}
       />
+
+      <button
+        className="sm:hidden bg-card border-b border-border px-3 py-2 text-xs text-left"
+        aria-expanded={pagesOpen}
+        onClick={() => { setIsPropertiesOpen(false); setPagesOpen(!pagesOpen); }}
+      >
+        {pagesOpen ? 'Hide pages' : 'Show pages'} · {currentPage} of {pageCount}
+      </button>
 
       {/* Central Workspace: Left Page Strip + Center Document Canvas + Right Properties Panel */}
       <div className="flex flex-1 overflow-hidden relative min-h-0">
         {/* Left Page Strip with thumbnails */}
-        <EditorSidebar
-          onDeletePage={handleDeletePage}
-          onDuplicatePage={handleDuplicatePage}
-          onAddBlankPage={handleAddBlankPage}
-        />
+        <div className={`${pagesOpen ? 'absolute inset-y-0 left-0 z-40' : 'hidden'} sm:block sm:static shrink-0`}>
+          <EditorSidebar
+            onDeletePage={handleDeletePage}
+            onDuplicatePage={handleDuplicatePage}
+            onAddBlankPage={handleAddBlankPage}
+          />
+        </div>
 
         {/* Central Document Canvas */}
-        <DocumentCanvas />
+        <DocumentCanvas onSign={() => setIsSigModalOpen(true)} />
 
         {/* Right Contextual Properties Panel */}
         {isPropertiesOpen && (
-          <div className="shrink-0 h-full border-l border-border bg-card">
+          <div className="absolute right-0 z-40 lg:static shrink-0 h-full border-l border-border bg-card">
             <PropertiesPanel
               onClose={() => setIsPropertiesOpen(false)}
               onAddWatermarkClick={handleAddWatermarkQuick}

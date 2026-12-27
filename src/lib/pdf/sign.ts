@@ -1,5 +1,5 @@
 import forge from 'node-forge';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFHexString, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { DigitalCertificateInfo, ElectronicSignature } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
 
@@ -133,12 +133,6 @@ export async function applyCryptographicSignature(
   // Compute document digest prior to visual signature metadata injection
   const documentDigest = computeDocumentDigestHex(pdfBytes);
 
-  // Sign document digest with private key using SHA-256
-  const md = forge.md.sha256.create();
-  md.update(documentDigest);
-  const rawSignature = privateKey.sign(md);
-  const signatureHex = forge.util.bytesToHex(rawSignature);
-
   // Calculate certificate fingerprint
   const der = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
   const certMd = forge.md.sha256.create();
@@ -155,7 +149,7 @@ export async function applyCryptographicSignature(
   };
 
   // Embed cryptographic certification block onto the PDF page
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
@@ -229,7 +223,57 @@ export async function applyCryptographicSignature(
     color: rgb(0.3, 0.3, 0.3),
   });
 
-  const signedBytes = await pdfDoc.save();
+  // Reserve a fixed-width CMS container, then sign the final PDF byte ranges.
+  // The signature itself is the only portion excluded from those ranges.
+  const form = pdfDoc.getForm();
+  const fields = form.acroForm.Fields();
+  if (!fields) throw new Error('Missing AcroForm fields.');
+  if (form.getFields().some(field => field.acroField.dict.get(PDFName.of('FT')) === PDFName.of('Sig'))) {
+    throw new Error('Signing this PDF would invalidate an existing signature.');
+  }
+  const placeholder = '0'.repeat(32768);
+  const context = pdfDoc.context;
+  const signature = context.register(context.obj({
+    Type: 'Sig', Filter: 'Adobe.PPKLite', SubFilter: 'adbe.pkcs7.detached',
+    ByteRange: [0, 9999999999, 9999999999, 9999999999],
+    Contents: PDFHexString.of(placeholder), M: PDFString.fromDate(new Date()),
+    Name: PDFHexString.fromText(options.signerName),
+    Reason: PDFHexString.fromText(options.reason || 'Approval'),
+  }));
+  const widget = context.register(context.obj({
+    Type: 'Annot', Subtype: 'Widget', FT: 'Sig', Rect: [0, 0, 0, 0],
+    T: PDFString.of('FolixSignature'), V: signature, P: page.ref, F: 4,
+  }));
+  fields.push(widget);
+  page.node.addAnnot(widget);
+  form.acroForm.dict.set(PDFName.of('SigFlags'), context.obj(3));
+
+  const signedBytes = await pdfDoc.save({ useObjectStreams: false, updateFieldAppearances: false });
+  const ascii = new TextDecoder('latin1').decode(signedBytes);
+  const marker = '[ 0 9999999999 9999999999 9999999999 ]';
+  const start = ascii.lastIndexOf('/ByteRange ' + marker);
+  const first = ascii.indexOf('<' + placeholder + '>', start);
+  const last = first + placeholder.length + 2;
+  if (start < 0 || first < 0 || last >= signedBytes.length) throw new Error('Could not locate PDF signature container.');
+  const range = [0, first, last, signedBytes.length - last];
+  const encoder = new TextEncoder();
+  signedBytes.set(encoder.encode(('[' + range.join(' ') + ']').padEnd(marker.length)), start + '/ByteRange '.length);
+  const cms = forge.pkcs7.createSignedData();
+  cms.content = forge.util.createBuffer(signedBytes.slice(0, first).buffer);
+  cms.content.putBuffer(forge.util.createBuffer(signedBytes.slice(last).buffer));
+  cms.addCertificate(cert);
+  cms.addSigner({
+    key: privateKey, certificate: cert, digestAlgorithm: forge.pki.oids.sha256,
+    authenticatedAttributes: [
+      { type: forge.pki.oids.contentType, value: forge.pki.oids.data },
+      { type: forge.pki.oids.messageDigest },
+      { type: forge.pki.oids.signingTime },
+    ],
+  });
+  cms.sign({ detached: true });
+  const signatureHex = forge.util.bytesToHex(forge.asn1.toDer(cms.toAsn1()).getBytes());
+  if (signatureHex.length > placeholder.length) throw new Error('Certificate exceeds the reserved signature size.');
+  signedBytes.set(encoder.encode(signatureHex), first + 1);
 
   return {
     signedBytes,
@@ -246,7 +290,7 @@ export async function applyElectronicSignature(
   pdfBytes: Uint8Array,
   signature: ElectronicSignature
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const page = pdfDoc.getPage(signature.pageIndex);
   const pageHeight = page.getHeight();
 

@@ -1,6 +1,10 @@
 /**
  * Dynamic loader for PDF.js ensuring worker initialization in the browser.
  */
+import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import { readPreferences } from '@/lib/preferences';
+
+const activeRenders = new WeakMap<HTMLCanvasElement, RenderTask>();
 let pdfjsLibCache: any = null;
 
 export async function getPdfjs(): Promise<any> {
@@ -20,11 +24,24 @@ export async function getPdfjs(): Promise<any> {
 
   const pdfjs = await import('pdfjs-dist');
   if (!pdfjs.GlobalWorkerOptions.workerSrc) {
-    pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+    pdfjs.GlobalWorkerOptions.workerSrc = '/engines/pdf.worker.min.mjs';
   }
 
   pdfjsLibCache = pdfjs;
   return pdfjs;
+}
+
+export function pdfSource(bytes: Uint8Array) {
+  return {
+    data: new Uint8Array(bytes),
+    ...(typeof window === 'undefined' ? { useSystemFonts: true } : {
+      cMapUrl: '/engines/cmaps/',
+      cMapPacked: true,
+      standardFontDataUrl: '/engines/standard_fonts/',
+      wasmUrl: '/engines/wasm/',
+      iccUrl: '/engines/iccs/',
+    }),
+  };
 }
 
 export interface RenderPageOptions {
@@ -39,7 +56,8 @@ export async function renderPdfPageToCanvas(
   pdfBytes: Uint8Array,
   pageIndex: number,
   canvas: HTMLCanvasElement,
-  options: RenderPageOptions = {}
+  options: RenderPageOptions = {},
+  documentProxy?: PDFDocumentProxy
 ): Promise<{ width: number; height: number }> {
   const pdfjs = await getPdfjs();
   if (!pdfjs) throw new Error('PDF.js only available in browser');
@@ -49,36 +67,20 @@ export async function renderPdfPageToCanvas(
   }
 
   // Cancel any active rendering on this canvas to prevent conflicts
-  if ((canvas as any)._activeRenderTask) {
-    try {
-      (canvas as any)._activeRenderTask.cancel();
-    } catch (_) {}
-    (canvas as any)._activeRenderTask = null;
-  }
+  activeRenders.get(canvas)?.cancel();
 
   // Clone bytes so PDF.js Web Worker postMessage transferable does NOT detach the caller's ArrayBuffer!
-  const dataCopy = new Uint8Array(
-    pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength
-    )
-  );
-
-  const loadingTask = pdfjs.getDocument({
-    data: dataCopy,
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
-
-  const pdfDoc = await loadingTask.promise;
+  const loadingTask = documentProxy ? null : pdfjs.getDocument(pdfSource(pdfBytes));
   try {
+    const pdfDoc = documentProxy ?? await loadingTask.promise;
     const page = await pdfDoc.getPage(pageIndex + 1);
 
     const scale = options.scale || 1.5;
-    const rotation = options.rotation !== undefined ? options.rotation : page.rotate;
+    const rotation = (page.rotate + (options.rotation ?? 0)) % 360;
 
     // Retina / High-DPI Crisp Rendering (2x pixel density on Mac)
-    const dpr = typeof window !== 'undefined' ? Math.max(window.devicePixelRatio || 1, 2) : 2;
+    const base = page.getViewport({ scale, rotation });
+    const dpr = Math.min(readPreferences().highDpi ? 2 : 1, Math.sqrt(16_000_000 / (base.width * base.height)), 8192 / Math.max(base.width, base.height));
     const viewport = page.getViewport({ scale: scale * dpr, rotation });
     const cssViewport = page.getViewport({ scale, rotation });
 
@@ -95,18 +97,18 @@ export async function renderPdfPageToCanvas(
     };
 
     const renderTask = page.render(renderContext);
-    (canvas as any)._activeRenderTask = renderTask;
+    activeRenders.set(canvas, renderTask);
 
     try {
       await renderTask.promise;
-    } catch (renderErr: any) {
-      if (renderErr?.name === 'RenderingCancelledException') {
+    } catch (renderErr) {
+      if (renderErr instanceof Error && renderErr.name === 'RenderingCancelledException') {
         return { width: Math.floor(cssViewport.width), height: Math.floor(cssViewport.height) };
       }
       throw renderErr;
     } finally {
-      if ((canvas as any)._activeRenderTask === renderTask) {
-        (canvas as any)._activeRenderTask = null;
+      if (activeRenders.get(canvas) === renderTask) {
+        activeRenders.delete(canvas);
       }
     }
 
@@ -121,7 +123,7 @@ export async function renderPdfPageToCanvas(
     return { width: Math.floor(cssViewport.width), height: Math.floor(cssViewport.height) };
   } finally {
     try {
-      await pdfDoc.destroy();
+      await loadingTask?.destroy();
     } catch (_) {}
   }
 }
@@ -136,18 +138,7 @@ export async function generateAllThumbnails(
   const pdfjs = await getPdfjs();
   if (!pdfjs || !pdfBytes || pdfBytes.byteLength === 0) return new Array(pageCount).fill('');
 
-  const dataCopy = new Uint8Array(
-    pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength
-    )
-  );
-
-  const loadingTask = pdfjs.getDocument({
-    data: dataCopy,
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
+  const loadingTask = pdfjs.getDocument(pdfSource(pdfBytes));
 
   const pdfDoc = await loadingTask.promise;
   const thumbnails: string[] = [];
@@ -173,7 +164,7 @@ export async function generateAllThumbnails(
     }
   } finally {
     try {
-      await pdfDoc.destroy();
+      await loadingTask.destroy();
     } catch (_) {}
   }
 
@@ -200,18 +191,7 @@ export async function extractTextFromPdf(
   }
 
   // Clone bytes to prevent worker detachment
-  const dataCopy = new Uint8Array(
-    pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength
-    )
-  );
-
-  const loadingTask = pdfjs.getDocument({
-    data: dataCopy,
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
+  const loadingTask = pdfjs.getDocument(pdfSource(pdfBytes));
 
   const pdfDoc = await loadingTask.promise;
   try {
@@ -232,18 +212,18 @@ export async function extractTextFromPdf(
 
       const rawItems: TextEntry[] = [];
       for (const item of textContent.items) {
-        if ('str' in item && typeof (item as any).str === 'string') {
-          const str = (item as any).str;
+        if ('str' in item && typeof item.str === 'string') {
+          const str = item.str;
           if (str.length === 0) continue;
-          const transform = (item as any).transform || [1, 0, 0, 1, 0, 0];
+          const transform = item.transform || [1, 0, 0, 1, 0, 0];
           const x = transform[4];
           const y = transform[5];
-          const fontSize = Math.abs(transform[0] || (item as any).height || 10);
+          const fontSize = Math.abs(transform[0] || item.height || 10);
           rawItems.push({
             str,
             x,
             y,
-            width: (item as any).width || 0,
+            width: item.width || 0,
             fontSize,
           });
         }
@@ -344,7 +324,7 @@ export async function extractTextFromPdf(
     return pageOutputs.join('\n\n');
   } finally {
     try {
-      await pdfDoc.destroy();
+      await loadingTask.destroy();
     } catch (_) {}
   }
 }
@@ -360,28 +340,17 @@ export async function extractPageTextItems(
   pdfBytes: Uint8Array,
   pageIndex: number,
   scale: number = 1.5,
-  rotation: number = 0
+  rotation: number = 0,
+  documentProxy?: PDFDocumentProxy
 ): Promise<DetectedTextItem[]> {
   const pdfjs = await getPdfjs();
   if (!pdfjs || !pdfBytes || pdfBytes.byteLength === 0) return [];
 
-  const dataCopy = new Uint8Array(
-    pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength
-    )
-  );
-
-  const loadingTask = pdfjs.getDocument({
-    data: dataCopy,
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
-
-  const pdfDoc = await loadingTask.promise;
+  const loadingTask = documentProxy ? null : pdfjs.getDocument(pdfSource(pdfBytes));
   try {
+    const pdfDoc = documentProxy ?? await loadingTask.promise;
     const page = await pdfDoc.getPage(pageIndex + 1);
-    const viewport = page.getViewport({ scale, rotation });
+    const viewport = page.getViewport({ scale, rotation: (page.rotate + rotation) % 360 });
     const textContent = await page.getTextContent();
 
     const rawItems: DetectedTextItem[] = [];
@@ -394,7 +363,7 @@ export async function extractPageTextItems(
       const itemHeight = Math.max(12, fontSize * 1.15);
 
       const fontName = (item.fontName || '').toLowerCase();
-      const style = (textContent as any).styles ? (textContent as any).styles[item.fontName] : null;
+      const style = textContent.styles?.[item.fontName];
       const isBold =
         fontName.includes('bold') ||
         fontName.includes('black') ||
@@ -482,7 +451,7 @@ export async function extractPageTextItems(
     return [];
   } finally {
     try {
-      await pdfDoc.destroy();
+      await loadingTask?.destroy();
     } catch (_) {}
   }
 }

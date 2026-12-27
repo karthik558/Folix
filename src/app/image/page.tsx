@@ -125,7 +125,7 @@ function ImageStudioContent() {
         height: Math.round(activeImage.height * 0.8),
       });
     }
-  }, [activeImage]);
+  }, [activeImage?.id, activeImage?.width, activeImage?.height]);
 
   // Handle file uploads
   const handleFilesSelected = async (files: File[]) => {
@@ -133,14 +133,16 @@ function ImageStudioContent() {
 
     const newItems: UploadedImageItem[] = [];
     for (const file of files) {
-      const dataUrl = await new Promise<string>((resolve) => {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read ' + file.name));
         reader.onload = () => resolve(reader.result as string);
         reader.readAsDataURL(file);
       });
 
-      const dimensions = await new Promise<{ width: number; height: number }>((resolve) => {
+      const dimensions = await new Promise<{ width: number; height: number }>((resolve, reject) => {
         const img = new Image();
+        img.onerror = () => reject(new Error('Could not decode ' + file.name));
         img.onload = () => resolve({ width: img.naturalWidth || img.width, height: img.naturalHeight || img.height });
         img.src = dataUrl;
       });
@@ -313,7 +315,8 @@ function ImageStudioContent() {
             : item
         )
       );
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Image processing failed:', err);
       setImages((prev) =>
         prev.map((item, idx) =>
@@ -336,7 +339,7 @@ function ImageStudioContent() {
     if (!images.length) return;
     setIsBatchProcessing(true);
 
-    const updated = [...images];
+    const updated = images.map(item => ({ ...item }));
     for (let i = 0; i < updated.length; i++) {
       try {
         updated[i].status = 'processing';
@@ -346,7 +349,8 @@ function ImageStudioContent() {
         updated[i].processedDataUrl = res.dataUrl;
         updated[i].processedSize = res.size;
         updated[i].status = 'done';
-      } catch (err: any) {
+      } catch (cause) {
+        const err = cause instanceof Error ? cause : new Error(String(cause));
         updated[i].status = 'error';
         updated[i].errorMessage = err?.message || 'Processing failed';
       }
@@ -358,12 +362,7 @@ function ImageStudioContent() {
   // Download single processed image
   const handleDownloadSingle = (item: UploadedImageItem) => {
     if (!item.processedBlob) return;
-    const ext =
-      activeTool === 'convert'
-        ? convertTargetFormat.split('/')[1]
-        : activeTool === 'compress'
-        ? compressFormat.split('/')[1]
-        : 'png';
+    const ext = item.processedBlob.type.split('/')[1] || 'png';
     const baseName = item.name.replace(/\.[^/.]+$/, '');
     downloadBlob(item.processedBlob, `${baseName}_${activeTool}.${ext}`);
   };
@@ -374,12 +373,7 @@ function ImageStudioContent() {
     if (!processedItems.length) return;
 
     const zipFiles = processedItems.map((img) => {
-      const ext =
-        activeTool === 'convert'
-          ? convertTargetFormat.split('/')[1]
-          : activeTool === 'compress'
-          ? compressFormat.split('/')[1]
-          : 'png';
+      const ext = img.processedBlob?.type.split('/')[1] || 'png';
       const baseName = img.name.replace(/\.[^/.]+$/, '');
       return {
         name: `${baseName}_${activeTool}.${ext}`,

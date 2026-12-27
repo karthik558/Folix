@@ -286,7 +286,10 @@ describe('OpenPDF Studio Core Engines', () => {
     const doc = await createBlankPdf({ pageCount: 2, title: 'Confidential Records' });
     const result = await applyTrueRedactions(doc, [
       { id: 'r1', pageIndex: 0, x: 50, y: 50, width: 200, height: 30, reason: 'PII' },
-    ]);
+    ], async () => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    await expect(applyTrueRedactions(doc, [
+      { id: 'r2', pageIndex: 0, x: 1, y: 1, width: 10, height: 10 },
+    ], async () => { throw new Error('Render failed'); })).rejects.toThrow('Render failed');
 
     expect(result.isIrreversible).toBe(true);
     expect(result.totalRedactionsApplied).toBe(1);

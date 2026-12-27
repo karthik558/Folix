@@ -2,13 +2,14 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { usePdfStore } from '@/store/pdfStore';
-import { renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
+import { getPdfjs, pdfSource, renderPdfPageToCanvas, extractPageTextItems } from '@/lib/pdf/pdfjs-loader';
 import { Annotation, RedactionArea, FormFieldItem, DetectedTextItem, ElectronicSignature, OriginalTextBox } from '@/types/pdf';
 import { Trash2, Move, AlertTriangle, ScanText, Loader2, Type } from 'lucide-react';
 import { recognizeImageText } from '@/lib/pdf/ocr';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
 interface DocumentCanvasProps {
+  onSign: () => void;
   onCanvasReady?: () => void;
 }
 
@@ -24,7 +25,7 @@ interface DragState {
   origHeight: number;
 }
 
-export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
+export function DocumentCanvas({ onCanvasReady, onSign }: DocumentCanvasProps) {
   const {
     pdfBytes,
     fileName,
@@ -64,99 +65,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   // Page dimensions and detected text items per page
   const [pageSizes, setPageSizes] = useState<{ [pageIndex: number]: { width: number; height: number } }>({});
   const [detectedTextsByPage, setDetectedTextsByPage] = useState<{ [pageIndex: number]: DetectedTextItem[] }>({});
-  const [deletedTextIds, setDeletedTextIds] = useState<Set<string>>(new Set());
-  const [erasedOriginalBoxes, setErasedOriginalBoxes] = useState<OriginalTextBox[]>([]);
-
-  // Collect all original text boxes that must be permanently occluded/erased on pageIdx
-  const getErasedBoxesForPage = useCallback(
-    (pageIdx: number): OriginalTextBox[] => {
-      const boxes: OriginalTextBox[] = [];
-      const seen = new Set<string>();
-
-      // 1. From active annotations on this page that replaced original PDF text
-      annotations.forEach((ann) => {
-        if (ann.pageIndex === pageIdx && ann.originalBox) {
-          const key = `${Math.round(ann.originalBox.x)}_${Math.round(ann.originalBox.y)}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            boxes.push(ann.originalBox);
-          }
-        }
-      });
-
-      // 2. From erasedOriginalBoxes state (persists even if annotation was moved or deleted)
-      erasedOriginalBoxes.forEach((box) => {
-        if (box.pageIndex === pageIdx) {
-          const key = `${Math.round(box.x)}_${Math.round(box.y)}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            boxes.push(box);
-          }
-        }
-      });
-
-      // 3. From deleted text items
-      const pDetected = detectedTextsByPage[pageIdx] || [];
-      pDetected.forEach((item) => {
-        if (deletedTextIds.has(item.id)) {
-          const key = `${Math.round(item.x)}_${Math.round(item.y)}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            boxes.push({
-              id: item.id,
-              x: item.x,
-              y: item.y,
-              width: item.width,
-              height: item.height,
-              pageIndex: pageIdx,
-              backgroundColor: '#FFFFFF',
-            });
-          }
-        }
-      });
-
-      return boxes;
-    },
-    [annotations, erasedOriginalBoxes, detectedTextsByPage, deletedTextIds]
-  );
-
-  // Paint white onto the HTML canvas pixel buffer for erased text regions with high-DPI scaling
-  const paintCanvasErasuresForPage = useCallback(
-    (pageIdx: number) => {
-      const canvas = canvasRefs.current[pageIdx];
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      const boxes = getErasedBoxesForPage(pageIdx);
-      if (boxes.length === 0) return;
-
-      // Calculate pixel ratio between actual canvas internal resolution and CSS display dimensions
-      const cssSize = pageSizes[pageIdx] || { width: 595, height: 842 };
-      const dprX = canvas.width / Math.max(cssSize.width, 1);
-      const dprY = canvas.height / Math.max(cssSize.height, 1);
-
-      ctx.save();
-      ctx.fillStyle = '#FFFFFF';
-      boxes.forEach((b) => {
-        ctx.fillRect(
-          Math.max(0, (b.x - 2) * dprX),
-          Math.max(0, (b.y - 1) * dprY),
-          (b.width + 4) * dprX,
-          (b.height + 2) * dprY
-        );
-      });
-      ctx.restore();
-    },
-    [getErasedBoxesForPage, pageSizes]
-  );
-
-  // Keep canvas erasures synchronized whenever erasedOriginalBoxes or annotations update
-  useEffect(() => {
-    for (let p = 0; p < totalPages; p++) {
-      paintCanvasErasuresForPage(p);
-    }
-  }, [erasedOriginalBoxes, annotations, paintCanvasErasuresForPage, totalPages]);
+  // Use the undoable annotation list as the single source of replacement masks.
+  const getErasedBoxesForPage = (page: number) =>
+    annotations.flatMap(a => a.pageIndex === page && a.originalBox ? [a.originalBox] : []);
 
   // Interactive Drawing & Creation State
   const [drawingPage, setDrawingPage] = useState<number | null>(null);
@@ -174,6 +85,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
   const [isProcessingAllPages, setIsProcessingAllPages] = useState(false);
 
   const renderSeqRef = useRef(0);
+  const scrolledPage = useRef<number | null>(null);
   const isScrollingInternalRef = useRef(false);
 
   // 1. Continuous Multi-Page Render: Render all pages of the document to their respective canvases
@@ -184,7 +96,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     const currentSeq = ++renderSeqRef.current;
 
     const renderAllPages = async () => {
+      const pdfjs = await getPdfjs();
+      if (!isMounted) return;
+      const task = pdfjs.getDocument(pdfSource(pdfBytes));
       try {
+        const doc = await task.promise;
         for (let p = 0; p < totalPages; p++) {
           if (!isMounted || currentSeq !== renderSeqRef.current) break;
 
@@ -193,19 +109,22 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
           try {
             const dims = await renderPdfPageToCanvas(pdfBytes, p, canvas, {
-              scale: zoom * 1.5,
+              scale: 1,
               rotation,
-            });
+            }, doc);
 
             if (isMounted && currentSeq === renderSeqRef.current) {
-              setPageSizes((prev) => ({ ...prev, [p]: dims }));
-              paintCanvasErasuresForPage(p);
-
-              // Capture high quality thumbnail
-              const thumbDataUrl = canvas.toDataURL('image/jpeg', 0.5);
-              setThumbnailForPage(p, thumbDataUrl);
+              setPageSizes(prev => ({ ...prev, [p]: dims }));
+              const thumb = document.createElement('canvas');
+              thumb.width = 180;
+              thumb.height = Math.ceil(180 * dims.height / dims.width);
+              thumb.getContext('2d')?.drawImage(canvas, 0, 0, thumb.width, thumb.height);
+              setThumbnailForPage(p, thumb.toDataURL('image/jpeg', 0.7));
+              const items = await extractPageTextItems(pdfBytes, p, 1, rotation, doc);
+              if (isMounted) setDetectedTextsByPage(prev => ({ ...prev, [p]: items }));
             }
-          } catch (pageErr: any) {
+          } catch (cause) {
+            const pageErr = cause instanceof Error ? cause : new Error(String(cause));
             if (pageErr?.name !== 'RenderingCancelledException') {
               console.warn(`Error rendering page ${p + 1}:`, pageErr);
             }
@@ -216,20 +135,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           onCanvasReady();
         }
 
-        // Extract text items across all pages for in-place text detection & inline editing
-        for (let p = 0; p < totalPages; p++) {
-          if (!isMounted || currentSeq !== renderSeqRef.current) break;
-          try {
-            const items = await extractPageTextItems(pdfBytes, p, zoom * 1.5, rotation);
-            if (isMounted && currentSeq === renderSeqRef.current) {
-              setDetectedTextsByPage((prev) => ({ ...prev, [p]: items }));
-            }
-          } catch (textErr) {
-            console.warn(`Text extraction notice for page ${p + 1}:`, textErr);
-          }
-        }
-      } catch (err: any) {
-        console.error('Error rendering document pages:', err);
+      } catch (error) {
+        if (isMounted) console.error('Could not render PDF', error);
+      } finally {
+        await task.destroy();
       }
     };
 
@@ -238,7 +147,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     return () => {
       isMounted = false;
     };
-  }, [pdfBytes, totalPages, zoom, rotation, setThumbnailForPage, onCanvasReady]);
+  }, [pdfBytes, totalPages, rotation, setThumbnailForPage, onCanvasReady]);
 
   // 2. Synchronize visible page on scroll
   useEffect(() => {
@@ -268,6 +177,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
       const newPageNum = closestPage + 1;
       if (newPageNum !== currentPage) {
+        scrolledPage.current = newPageNum;
         setCurrentPage(newPageNum);
       }
     };
@@ -278,6 +188,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
   // 3. Scroll to page when currentPage changes from sidebar thumbnail click
   useEffect(() => {
+    if (scrolledPage.current === currentPage) {
+      scrolledPage.current = null;
+      return;
+    }
     const targetEl = pageRefs.current[currentPage - 1];
     if (targetEl && containerRef.current) {
       isScrollingInternalRef.current = true;
@@ -423,14 +337,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         if (!isEditingText && selectedItemId) {
           e.preventDefault();
-          const targetAnn = annotations.find((a) => a.id === selectedItemId);
-          if (targetAnn?.originalBox) {
-            setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== targetAnn.id), targetAnn.originalBox!]);
-          }
-          setDeletedTextIds((prev) => new Set([...prev, selectedItemId]));
-          deleteAnnotation(selectedItemId);
-          deleteSignature(selectedItemId);
-          deleteRedaction(selectedItemId);
+          if (annotations.some(a => a.id === selectedItemId)) deleteAnnotation(selectedItemId);
+          else if (signatures.some(s => s.id === selectedItemId)) deleteSignature(selectedItemId);
+          else deleteRedaction(selectedItemId);
           setSelectedItemId(null);
           return;
         }
@@ -463,7 +372,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           return;
         }
         if (e.key === 's' || e.key === 'S') {
-          setActiveTool('signature');
+          onSign();
           return;
         }
         if (e.key === 'x' || e.key === 'X') {
@@ -544,14 +453,15 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       });
 
       if (res.words && res.words.length > 0) {
+        const ratio = (pageSizes[pageIdx]?.width || canvas.width) / canvas.width;
         const ocrItems: DetectedTextItem[] = res.words.map((w, idx) => ({
           id: `ocr_${pageIdx}_${Date.now()}_${idx}`,
           text: w.text,
-          x: Math.round(w.bbox.x0),
-          y: Math.round(w.bbox.y0),
-          width: Math.max(Math.round(w.bbox.x1 - w.bbox.x0), 20),
-          height: Math.max(Math.round(w.bbox.y1 - w.bbox.y0), 14),
-          fontSize: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * 0.85), 11),
+          x: Math.round(w.bbox.x0 * ratio),
+          y: Math.round(w.bbox.y0 * ratio),
+          width: Math.max(Math.round((w.bbox.x1 - w.bbox.x0) * ratio), 20),
+          height: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * ratio), 14),
+          fontSize: Math.max(Math.round((w.bbox.y1 - w.bbox.y0) * ratio * 0.85), 11),
           fontFamily: 'Arial',
           fontWeight: 'normal',
           fontStyle: 'normal',
@@ -574,17 +484,17 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     setIsProcessingAllPages(true);
     try {
       const existingIds = new Set(annotations.map((a) => a.id));
-      const newErasedBoxes: OriginalTextBox[] = [];
+
 
       for (let p = 0; p < totalPages; p++) {
         const pageItems =
-          detectedTextsByPage[p] || (await extractPageTextItems(pdfBytes, p, zoom * 1.5, rotation));
+          detectedTextsByPage[p] || (await extractPageTextItems(pdfBytes, p, 1, rotation));
 
         const canvas = canvasRefs.current[p];
         const ctx = canvas?.getContext('2d');
 
         pageItems.forEach((item) => {
-          if (!existingIds.has(item.id) && !deletedTextIds.has(item.id)) {
+          if (!existingIds.has(item.id)) {
             const origBox: OriginalTextBox = {
               id: item.id,
               x: item.x,
@@ -594,7 +504,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
               pageIndex: p,
               backgroundColor: '#FFFFFF',
             };
-            newErasedBoxes.push(origBox);
+
 
             if (ctx) {
               ctx.fillStyle = '#FFFFFF';
@@ -622,7 +532,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           }
         });
       }
-      setErasedOriginalBoxes((prev) => [...prev, ...newErasedBoxes]);
+
     } catch (e) {
       console.warn('Failed to make all pages editable:', e);
     } finally {
@@ -641,28 +551,6 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       pageIndex,
       backgroundColor: '#FFFFFF',
     };
-
-    setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== item.id), origBox]);
-
-    // Immediately paint white onto the canvas pixel buffer with Retina DPR scaling
-    const canvas = canvasRefs.current[pageIndex];
-    if (canvas) {
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        const cssSize = pageSizes[pageIndex] || { width: 595, height: 842 };
-        const dprX = canvas.width / Math.max(cssSize.width, 1);
-        const dprY = canvas.height / Math.max(cssSize.height, 1);
-        ctx.save();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(
-          Math.max(0, (item.x - 2) * dprX),
-          Math.max(0, (item.y - 1) * dprY),
-          (item.width + 4) * dprX,
-          (item.height + 2) * dprY
-        );
-        ctx.restore();
-      }
-    }
 
     addAnnotation({
       id: item.id,
@@ -691,8 +579,8 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     if (!el) return { x: 0, y: 0 };
     const rect = el.getBoundingClientRect();
     return {
-      x: Math.round(e.clientX - rect.left),
-      y: Math.round(e.clientY - rect.top),
+      x: (e.clientX - rect.left) * el.offsetWidth / rect.width,
+      y: (e.clientY - rect.top) * el.offsetHeight / rect.height,
     };
   };
 
@@ -721,10 +609,34 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     });
   };
 
+  const pan = useRef<{ x: number; y: number } | null>(null);
   const handleMouseDownOnPage = (e: React.MouseEvent<HTMLDivElement>, pageIdx: number) => {
     setSelectedItemId(null);
 
-    if (activeTool === 'select' || activeTool === 'hand') return;
+    if (activeTool === 'select') return;
+    if (activeTool === 'hand') {
+      pan.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (activeTool === 'stamp') {
+      document.querySelector<HTMLInputElement>('input[data-editor-image]')?.click();
+      return;
+    }
+    if (activeTool === 'comment' || activeTool === 'link') {
+      const link = activeTool === 'link';
+      const text = window.prompt(link ? 'Web address (https://…)' : 'Note text')?.trim();
+      if (!text) return;
+      if (link && !URL.canParse(text)) return alert('Enter a full https:// or http:// address.');
+      if (link && !/^https?:\/\//i.test(text)) return alert('Use a web address.');
+      const id = crypto.randomUUID();
+      addAnnotation({ id, type: 'text', pageIndex: pageIdx, ...getCoordinatesForPage(e, pageIdx),
+        width: Math.max(120, text.length * 8), height: 22, text, fontSize: 12,
+        href: link ? text : undefined, textDecoration: link ? 'underline' : 'none',
+        color: link ? '#174db4' : '#161616', backgroundColor: link ? 'transparent' : '#fef08a' });
+      setSelectedItemId(id);
+      setActiveTool('select');
+      return;
+    }
 
     const coords = getCoordinatesForPage(e, pageIdx);
     setIsDrawing(true);
@@ -737,7 +649,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       // Check if user clicked directly on or very close to an existing detected text item!
       const pTexts = detectedTextsByPage[pageIdx] || [];
       const clickedItem = pTexts.find((it) => {
-        if (deletedTextIds.has(it.id)) return false;
+        if (annotations.some(a => a.id === it.id)) return false;
         return (
           coords.x >= it.x - 4 &&
           coords.x <= it.x + it.width + 4 &&
@@ -796,6 +708,11 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     const coords = getCoordinatesForPage(e, pageIdx);
     const pSize = pageSizes[pageIdx] || { width: 595, height: 842 };
 
+    if (pan.current && e.buttons && activeTool === 'hand') {
+      containerRef.current?.scrollBy(pan.current.x - e.clientX, pan.current.y - e.clientY);
+      pan.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
     // 1. Process active item dragging or resizing
     if (dragState) {
       const dx = coords.x - dragState.startMouseX;
@@ -841,7 +758,8 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     }
   };
 
-  const handleMouseUpOnPage = (pageIdx: number) => {
+  const handleMouseUpOnPage = (event: React.MouseEvent, pageIdx: number) => {
+    pan.current = null;
     if (dragState) {
       setDragState(null);
       return;
@@ -868,16 +786,24 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       });
     }
 
-    if (currentBox && currentBox.width > 5 && currentBox.height > 5) {
+    // Pointer-up can arrive before React commits the final move event.
+    const end = getCoordinatesForPage(event, pageIdx);
+    const box = startPoint && {
+      x: Math.min(startPoint.x, end.x),
+      y: Math.min(startPoint.y, end.y),
+      width: Math.abs(end.x - startPoint.x),
+      height: Math.abs(end.y - startPoint.y),
+    };
+    if (box && box.width > 5 && box.height > 5) {
       if (activeTool === 'highlight') {
         addAnnotation({
           id: `hl_${Date.now()}`,
           pageIndex: pageIdx,
           type: 'highlight',
-          x: currentBox.x,
-          y: currentBox.y,
-          width: currentBox.width,
-          height: currentBox.height,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
           color: '#fef08a',
           opacity: 0.45,
         });
@@ -886,10 +812,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           id: `rect_${Date.now()}`,
           pageIndex: pageIdx,
           type: 'rectangle',
-          x: currentBox.x,
-          y: currentBox.y,
-          width: currentBox.width,
-          height: currentBox.height,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
           color: '#F05724',
           strokeWidth: 2,
         });
@@ -897,10 +823,10 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
         addRedaction({
           id: `redact_${Date.now()}`,
           pageIndex: pageIdx,
-          x: currentBox.x,
-          y: currentBox.y,
-          width: currentBox.width,
-          height: currentBox.height,
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
           reason: 'Permanent Redaction',
         });
       }
@@ -912,60 +838,44 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
     setDrawingPage(null);
   };
 
-  // Contextual Selection Island actions
-  const handleSelectionHighlight = useCallback((data: SelectionData) => {
-    const pageIdx = Math.max(0, currentPage - 1);
-    addAnnotation({
-      id: `hl-${Date.now()}`,
-      pageIndex: pageIdx,
-      type: 'highlight',
-      x: 40,
-      y: 40,
-      width: Math.max(120, Math.round(data.rect.width)),
-      height: Math.max(20, Math.round(data.rect.height)),
-      color: '#facc15',
-      opacity: 0.45,
-    });
-  }, [currentPage, addAnnotation]);
+  const selectionBox = useCallback(({ rect }: SelectionData) => {
+    for (const [index, element] of Object.entries(pageRefs.current)) {
+      if (!element) continue;
+      const bounds = element.getBoundingClientRect();
+      if (rect.top < bounds.top || rect.bottom > bounds.bottom || rect.left < bounds.left || rect.right > bounds.right) continue;
+      const ratio = element.offsetWidth / bounds.width;
+      return { pageIndex: Number(index), x: (rect.left - bounds.left) * ratio,
+        y: (rect.top - bounds.top) * ratio, width: rect.width * ratio, height: rect.height * ratio };
+    }
+    alert('Select text within one page.');
+    return null;
+  }, []);
 
-  const handleSelectionRedact = useCallback((data: SelectionData) => {
-    const pageIdx = Math.max(0, currentPage - 1);
-    addRedaction({
-      id: `redact-${Date.now()}`,
-      pageIndex: pageIdx,
-      x: 40,
-      y: 40,
-      width: Math.max(120, Math.round(data.rect.width)),
-      height: Math.max(22, Math.round(data.rect.height)),
-    });
-  }, [currentPage, addRedaction]);
+  const handleSelectionHighlight = (data: SelectionData) => {
+    const box = selectionBox(data);
+    if (box) addAnnotation({ ...box, id: crypto.randomUUID(), type: 'highlight', color: '#facc15', opacity: 0.45 });
+  };
 
-  const handleSelectionComment = useCallback((data: SelectionData) => {
-    const pageIdx = Math.max(0, currentPage - 1);
-    addAnnotation({
-      id: `note-${Date.now()}`,
-      pageIndex: pageIdx,
-      type: 'text',
-      x: 40,
-      y: 40,
-      width: 200,
-      height: 70,
-      text: `Note: "${data.text.slice(0, 40)}..."`,
-      fontSize: 12,
-      color: '#1e293b',
-      backgroundColor: '#fef08a',
-    });
-  }, [currentPage, addAnnotation]);
+  const handleSelectionRedact = (data: SelectionData) => {
+    const box = selectionBox(data);
+    if (box) addRedaction({ ...box, id: crypto.randomUUID() });
+  };
+
+  const handleSelectionComment = (data: SelectionData) => {
+    const box = selectionBox(data);
+    if (box) addAnnotation({ ...box, id: crypto.randomUUID(), type: 'text', width: 200, height: 24,
+      text: data.text.slice(0, 40), fontSize: 12, color: '#1e293b', backgroundColor: '#fef08a' });
+  };
 
   const activePageDetectedTexts = detectedTextsByPage[currentPage - 1] || [];
 
   return (
     <div
       ref={containerRef}
-      className="flex-1 overflow-auto canvas-workspace p-3 sm:p-6 flex flex-col items-center justify-start relative min-h-full"
+      className="flex-1 overflow-auto canvas-workspace p-3 sm:p-6 flex flex-col items-start justify-start relative min-h-full"
     >
       {/* Permanent OCR & Text Detection Action Bar */}
-      <div className="mb-4 w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-lg border border-border shadow-xs text-xs sticky top-0 z-30">
+      <div className="mb-4 mx-auto w-full max-w-2xl flex flex-wrap items-center justify-between gap-2.5 bg-card/95 backdrop-blur-md px-4 py-2 rounded-lg border border-border shadow-xs text-xs sticky top-0 z-30">
         <div className="flex items-center gap-2 text-foreground font-semibold">
           <ScanText className="w-4 h-4 text-primary shrink-0" />
           <span>
@@ -976,7 +886,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleMakeAllEditable}
             disabled={isProcessingAllPages}
@@ -1018,7 +928,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
       </div>
 
       {/* Continuous Document View: Render all pages vertically */}
-      <div className="flex flex-col items-center gap-6 pb-12 w-full">
+      <div className="flex flex-col items-center gap-6 pb-12 w-max min-w-full">
         {Array.from({ length: totalPages }, (_, p) => {
           const pageNum = p + 1;
           const pSize = pageSizes[p] || { width: 595, height: 842 };
@@ -1047,8 +957,9 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                 }}
                 onMouseDown={(e) => handleMouseDownOnPage(e, p)}
                 onMouseMove={(e) => handleMouseMoveOnPage(e, p)}
-                onMouseUp={() => handleMouseUpOnPage(p)}
+                onMouseUp={e => handleMouseUpOnPage(e, p)}
                 style={{
+                  zoom: zoom * 1.5,
                   width: pSize.width,
                   height: pSize.height,
                 }}
@@ -1121,11 +1032,12 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                 {(activeTool === 'select' || activeTool === 'text') && (
                   <div className="absolute inset-0 w-full h-full pointer-events-none z-15">
                     {pDetectedTexts.map((item) => {
-                      if (replacedAnnotationIds.has(item.id) || deletedTextIds.has(item.id)) return null;
+                      if (replacedAnnotationIds.has(item.id)) return null;
 
                       return (
                         <div
                           key={item.id}
+                          onMouseDown={event => event.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleStartEditText(item, p);
@@ -1171,12 +1083,13 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
 
                   {/* Rendered User Annotations (Text, Images, Shapes, Highlights) */}
                   {pAnnotations.map((ann) => {
-                    if (ann.type === 'draw') return null;
+                    if (ann.type === 'draw' || ann.hidden) return null;
                     const isSelected = selectedItemId === ann.id;
 
                     return (
                       <div
                         key={ann.id}
+                        onMouseDown={event => event.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           setSelectedItemId(ann.id);
@@ -1193,7 +1106,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           borderColor: isSelected ? '#3b82f6' : (ann.color || 'transparent'),
                           borderWidth: isSelected ? 1.5 : (ann.type === 'rectangle' ? ann.strokeWidth || 2 : 0),
                         }}
-                        className={`absolute group pointer-events-auto rounded-xs transition-shadow ${
+                        className={`absolute group ${activeTool === 'redact' ? 'pointer-events-none' : 'pointer-events-auto'} rounded-xs transition-shadow ${
                           isSelected ? 'ring-2 ring-blue-500/80 ring-offset-1 shadow-xs z-35' : 'hover:ring-1 hover:ring-blue-400/50'
                         }`}
                       >
@@ -1222,7 +1135,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                                 const fontSize = ann.fontSize || 14;
                                 const approxTextWidth = Math.round(newText.length * fontSize * 0.65 + 20);
                                 const newWidth = Math.max(ann.width, approxTextWidth);
-                                updateAnnotation(ann.id, { text: newText, width: newWidth });
+                                updateAnnotation(ann.id, { text: newText, width: newWidth, ...(ann.href ? { href: newText } : {}) });
                               }}
                               onKeyDown={(e) => {
                                 const isCmdOrCtrl = e.metaKey || e.ctrlKey;
@@ -1294,10 +1207,6 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
-                              setDeletedTextIds((prev) => new Set([...prev, ann.id]));
-                              if (ann.originalBox) {
-                                setErasedOriginalBoxes((prev) => [...prev.filter((b) => b.id !== ann.id), ann.originalBox!]);
-                              }
                               deleteAnnotation(ann.id);
                               setSelectedItemId(null);
                             }}
@@ -1337,7 +1246,7 @@ export function DocumentCanvas({ onCanvasReady }: DocumentCanvasProps) {
                           width: sig.width,
                           height: sig.height,
                         }}
-                        className={`absolute group pointer-events-auto border border-dashed border-primary/60 p-1 bg-white/40 backdrop-blur-[2px] rounded ${
+                        className={`absolute group ${activeTool === 'redact' ? 'pointer-events-none' : 'pointer-events-auto'} border border-dashed border-primary/60 p-1 bg-white/40 backdrop-blur-[2px] rounded ${
                           isSelected ? 'ring-2 ring-primary ring-offset-1 z-35' : 'hover:ring-1 hover:ring-primary/40'
                         }`}
                       >

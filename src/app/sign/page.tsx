@@ -73,10 +73,10 @@ export default function SignPage() {
       );
 
       setSignedResult(result);
-      setPdfBytes(result.signedBytes);
+
     } catch (err) {
       console.error(err);
-      alert('Failed to cryptographically sign document');
+      alert(err instanceof Error ? err.message : 'Could not sign this file.');
     } finally {
       setIsProcessing(false);
     }
@@ -153,7 +153,7 @@ export default function SignPage() {
             <div>
               <div className="font-semibold text-foreground">{fileName}</div>
               <div className="text-muted-foreground">
-                Document SHA-256 Digest: {computeDocumentDigestHex(pdfBytes).substring(0, 28)}...
+                Original SHA-256: {computeDocumentDigestHex(pdfBytes).substring(0, 28)}...
               </div>
             </div>
             <button
@@ -199,8 +199,8 @@ export default function SignPage() {
               <div className="p-3.5 rounded-md bg-secondary/60 border border-border text-xs text-muted-foreground flex items-start gap-2.5">
                 <Lock className="w-4 h-4 mt-0.5 text-primary shrink-0" />
                 <p className="leading-relaxed">
-                  Standards-compliant digital signing: generates a local RSA 2048-bit keypair and self-signed X.509 certificate.
-                  Computes the cryptographic SHA-256 hash of your document and binds the digital seal onto the output.
+                  Folix generates a local RSA key and a self-signed certificate.
+                  The signature protects document integrity. PDF readers may flag the signer as untrusted.
                 </p>
               </div>
 
@@ -268,8 +268,8 @@ export default function SignPage() {
 
                   <div className="border border-border rounded-md p-3.5 bg-secondary/30 space-y-2 text-xs">
                     <div className="flex items-center justify-between font-mono text-[11px] pb-2 border-b border-border">
-                      <span className="text-muted-foreground">Document SHA-256 Digest:</span>
-                      <span className="font-bold text-foreground">
+                      <span className="text-muted-foreground">Original SHA-256:</span>
+                      <span className="font-bold text-foreground break-all min-w-0">
                         {signedResult.documentDigest}
                       </span>
                     </div>
@@ -279,7 +279,7 @@ export default function SignPage() {
                     </div>
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="text-muted-foreground">Cert Fingerprint:</span>
-                      <span className="font-mono text-muted-foreground">
+                      <span className="font-mono text-muted-foreground break-all min-w-0">
                         {signedResult.certificateInfo.sha256Fingerprint}
                       </span>
                     </div>

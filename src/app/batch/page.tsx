@@ -123,7 +123,8 @@ export default function BatchPage() {
 
         const merged = await mergePdfs(buffers);
         downloadUint8Array(merged, 'batch_merged_document.pdf');
-      } catch (err: any) {
+      } catch (cause) {
+        const err = cause instanceof Error ? cause : new Error(String(cause));
         console.error(err);
         alert('Failed to batch merge: ' + (err?.message || 'unknown error'));
       } finally {
@@ -186,7 +187,8 @@ export default function BatchPage() {
               : it
           )
         );
-      } catch (err: any) {
+      } catch (cause) {
+        const err = cause instanceof Error ? cause : new Error(String(cause));
         setItems((prev) =>
           prev.map((it, idx) =>
             idx === i

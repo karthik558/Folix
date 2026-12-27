@@ -1,4 +1,4 @@
-const CACHE_NAME = 'folix-v1.3.0';
+const CACHE_NAME = 'folix-v2.0.0';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -18,7 +18,7 @@ const PRECACHE_ASSETS = [
   '/hero-suite-light.webp',
   '/hero-tools.webp',
   '/hero-tools-light.webp',
-  '/pdf.worker.min.mjs',
+  '/engines/pdf.worker.min.mjs',
 ];
 
 // Install Service Worker and precache core shell
@@ -42,7 +42,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys.map((key) => {
-            if (key !== CACHE_NAME) {
+            if (key.startsWith("folix-") && key !== CACHE_NAME) {
               return caches.delete(key);
             }
           })
@@ -58,7 +58,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Only handle GET requests and http/https scheme
-  if (request.method !== 'GET' || !url.protocol.startsWith('http')) {
+  if (url.origin !== self.location.origin || request.method !== 'GET' || !url.protocol.startsWith('http')) {
     return;
   }
 

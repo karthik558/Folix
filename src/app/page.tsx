@@ -21,6 +21,7 @@ import {
   LayoutGrid,
   Eye,
 } from 'lucide-react';
+import { routeFile } from '@/lib/route-file';
 import { usePdfStore } from '@/store/pdfStore';
 import { useRecentFilesStore, RecentFileItem } from '@/store/recentFilesStore';
 import { fileToUint8Array, formatFileSize } from '@/lib/utils';
@@ -105,14 +106,14 @@ export default function HomePage() {
     const file = files[0];
     const name = file.name.toLowerCase();
 
+    if (file.type.startsWith('image/')) {
+      router.push(routeFile('/image', file));
+      return;
+    }
     const bytes = await fileToUint8Array(file);
     const fileId = `rf-${Date.now()}`;
     await saveFileBytes(fileId, bytes);
     await saveFileBytes(file.name, bytes);
-    try {
-      sessionStorage.setItem('folix_open_file_id', fileId);
-    } catch (e) {}
-
     // Universal file format router
     if (name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.md')) {
       addFile({
@@ -147,11 +148,6 @@ export default function HomePage() {
       router.push(`/excel?file=${encodeURIComponent(fileId)}`);
       return;
     }
-    if (name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.webp')) {
-      router.push('/ocr');
-      return;
-    }
-
     // Default: PDF Editor
     await loadDocument(bytes, file.name);
 
@@ -161,7 +157,7 @@ export default function HomePage() {
       type: 'PDF',
       size: file.size,
       modified: 'Just now',
-      pageCount: 1,
+      pageCount: usePdfStore.getState().pageCount,
       isStarred: false,
     });
 
@@ -170,61 +166,27 @@ export default function HomePage() {
 
   const handleOpenFile = async (item: RecentFileItem) => {
     const type = item.type || 'PDF';
-    try {
-      sessionStorage.setItem('folix_open_file_id', item.id);
-    } catch (e) {}
-
-    if (type === 'Word') {
-      let bytes = await getFileBytes(item.id);
-      if (!bytes && item.name) bytes = await getFileBytes(item.name);
-      if (!bytes) {
-        bytes = await createSampleWordDoc(item.name);
-        await saveFileBytes(item.id, bytes);
-        await saveFileBytes(item.name, bytes);
-      }
-      router.push(`/word?file=${encodeURIComponent(item.id)}`);
-      return;
-    }
-    if (type === 'Excel') {
-      let bytes = await getFileBytes(item.id);
-      if (!bytes && item.name) bytes = await getFileBytes(item.name);
-      if (!bytes) {
-        bytes = await createSampleExcelDoc(item.name);
-        await saveFileBytes(item.id, bytes);
-        await saveFileBytes(item.name, bytes);
-      }
-      router.push(`/excel?file=${encodeURIComponent(item.id)}`);
-      return;
-    }
-    if (type === 'PowerPoint') {
-      let bytes = await getFileBytes(item.id);
-      if (!bytes && item.name) bytes = await getFileBytes(item.name);
-      if (!bytes) {
-        bytes = await createSamplePowerPointDoc(item.name);
-        await saveFileBytes(item.id, bytes);
-        await saveFileBytes(item.name, bytes);
-      }
-      router.push(`/powerpoint?file=${encodeURIComponent(item.id)}`);
-      return;
-    }
-
-    // Default: PDF Editor - Retrieve real bytes from IndexedDB cache or rich sample doc
-    let bytes = await getFileBytes(item.id);
-    if (!bytes && item.name) {
-      bytes = await getFileBytes(item.name);
+    let bytes = await getFileBytes(item.id) || await getFileBytes(item.name);
+    if (!bytes && item.id.startsWith('rf-demo-')) {
+      const create = type === 'Word' ? createSampleWordDoc : type === 'Excel' ? createSampleExcelDoc
+        : type === 'PowerPoint' ? createSamplePowerPointDoc : createSampleDocumentPdf;
+      bytes = await create(item.name);
+      await saveFileBytes(item.id, bytes);
     }
     if (!bytes) {
-      bytes = await createSampleDocumentPdf(item.name);
-      await saveFileBytes(item.id, bytes);
-      await saveFileBytes(item.name, bytes);
+      alert('The local copy is unavailable. Open the original file again.');
+      return;
     }
-
+    if (type !== 'PDF') {
+      router.push('/' + type.toLowerCase() + '?file=' + encodeURIComponent(item.id));
+      return;
+    }
     await loadDocument(bytes, item.name);
     router.push('/editor');
   };
 
   const handleCreateNewDoc = async () => {
-    const docBytes = await createSampleDocumentPdf('Untitled.pdf');
+    const docBytes = await createBlankPdf({ pageCount: 1 });
     await loadDocument(docBytes, 'Untitled.pdf');
     router.push('/editor');
   };

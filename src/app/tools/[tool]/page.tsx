@@ -48,7 +48,7 @@ import { addWatermark, addPageNumbers } from '@/lib/pdf/annotations';
 import { inspectPdf } from '@/lib/pdf/inspect';
 import { sanitizePdfMetadata, getPdfMetadata } from '@/lib/pdf/core';
 import { renderPdfPageToCanvas, extractTextFromPdf } from '@/lib/pdf/pdfjs-loader';
-import { applyTrueRedactions } from '@/lib/pdf/redact';
+
 import { protectPdf } from '@/lib/pdf/protect';
 import { convertPdfToDocx } from '@/lib/office/word';
 import { exportToXlsx, toCellRef } from '@/lib/office/sheets';
@@ -129,7 +129,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
 
   // Specific Tool Settings
   const [outputFileName, setOutputFileName] = useState('');
-  const [splitRange, setSplitRange] = useState('1-2, 3');
+  const [splitRange, setSplitRange] = useState(toolId === 'split-pdf' ? 'all' : '1');
   const [rotationAngle, setRotationAngle] = useState(90);
   const [deletePagesInput, setDeletePagesInput] = useState('1');
   const [compressPreset, setCompressPreset] = useState<'light' | 'balanced' | 'extreme'>('balanced');
@@ -139,6 +139,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     'bottom-center' | 'bottom-right' | 'top-center'
   >('bottom-center');
   const [inspectionReport, setInspectionReport] = useState<any | null>(null);
+  const [cropMargin, setCropMargin] = useState(18);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [lockPermissions, setLockPermissions] = useState(true);
@@ -303,7 +304,8 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
       setResultMsg(
         `Successfully merged ${combineCards.length} files into unified PDF "${finalName}"!`
       );
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Error combining files: ' + (err?.message || 'unknown error'));
     } finally {
@@ -316,10 +318,27 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
     setIsProcessing(true);
     setResultMsg(null);
 
-    const finalName = outputFileName.trim() || files[0].name;
+    const finalName = (outputFileName.trim() || files[0].name).replace(/(\.pdf)?$/i, '.pdf');
 
     try {
-      if (toolId === 'split-pdf') {
+      if (toolId === 'crop-pages') {
+        const { PDFDocument } = await import('pdf-lib');
+        const doc = await PDFDocument.load(await fileToUint8Array(files[0]));
+        for (const page of doc.getPages()) {
+          const { x, y, width, height } = page.getCropBox();
+          if (!(cropMargin > 0 && cropMargin * 2 < Math.min(width, height))) throw new Error('Enter a smaller positive margin.');
+          page.setCropBox(x + cropMargin, y + cropMargin, width - 2 * cropMargin, height - 2 * cropMargin);
+        }
+        downloadUint8Array(await doc.save(), finalName);
+        setResultMsg('Trimmed the visible margins on all pages.');
+      } else if (toolId === 'unlock-pdf') {
+        if (!passwordInput) throw new Error('Enter the current password.');
+        const { PDFDocument } = await import('@cantoo/pdf-lib');
+        const doc = await PDFDocument.load(await fileToUint8Array(files[0]), { password: passwordInput });
+        downloadUint8Array(await doc.save(), finalName);
+        setPasswordInput('');
+        setResultMsg('Saved an unencrypted copy.');
+      } else if (toolId === 'split-pdf') {
         const bytes = await fileToUint8Array(files[0]);
         const splits = await splitPdf(bytes, splitRange);
         if (splits.length === 1) {
@@ -333,18 +352,23 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         setResultMsg(`Split into ${splits.length} files successfully!`);
       } else if (toolId === 'rotate-pdf') {
         const bytes = await fileToUint8Array(files[0]);
-        const rotated = await rotatePages(bytes, { 0: rotationAngle });
+        const { pageCount } = await getPdfMetadata(bytes);
+        const rotated = await rotatePages(bytes, Object.fromEntries(
+          Array.from({ length: pageCount }, (_, i) => [i, rotationAngle])
+        ));
         downloadUint8Array(rotated, finalName);
         setResultMsg(`Document pages rotated by ${rotationAngle}°!`);
       } else if (toolId === 'delete-pages') {
         const bytes = await fileToUint8Array(files[0]);
-        const indices = parsePageRangeString(deletePagesInput, 100);
+        const indices = parsePageRangeString(deletePagesInput, (await getPdfMetadata(bytes)).pageCount);
+        if (!indices.length) throw new Error('Choose pages in this document.');
         const updated = await deletePages(bytes, indices);
         downloadUint8Array(updated, finalName);
         setResultMsg(`Removed specified pages!`);
       } else if (toolId === 'extract-pages') {
         const bytes = await fileToUint8Array(files[0]);
-        const indices = parsePageRangeString(splitRange, 100);
+        const indices = parsePageRangeString(splitRange, (await getPdfMetadata(bytes)).pageCount);
+        if (!indices.length) throw new Error('Choose pages in this document.');
         const extracted = await extractPages(bytes, indices);
         downloadUint8Array(extracted, finalName);
         setResultMsg(`Extracted selected pages into new PDF!`);
@@ -404,7 +428,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             ? `Compressed from ${formatFileSize(res.originalSize)} to ${formatFileSize(
                 res.compressedSize
               )} (-${res.reductionPercentage}%)!`
-            : `File is already fully optimized! Downloaded high-fidelity PDF.`
+            : `This preset did not reduce the size. Downloaded the original PDF.`
         );
       } else if (toolId === 'watermark-pdf') {
         const bytes = await fileToUint8Array(files[0]);
@@ -429,13 +453,6 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         const sanitized = await sanitizePdfMetadata(bytes);
         downloadUint8Array(sanitized, finalName);
         setResultMsg('Document metadata stripped and sanitized!');
-      } else if (toolId === 'redact-pdf') {
-        const bytes = await fileToUint8Array(files[0]);
-        const redacted = await applyTrueRedactions(bytes, [
-          { id: 'r1', pageIndex: 0, x: 50, y: 50, width: 250, height: 40 },
-        ]);
-        downloadUint8Array(redacted.outputBytes, finalName);
-        setResultMsg('Permanent redaction applied with underlying text stream purging!');
       } else if (toolId === 'protect-pdf') {
         if (!passwordInput || passwordInput.trim() === '') {
           alert('Please enter a password to protect the document');
@@ -457,7 +474,8 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
         downloadUint8Array(protectedBytes, finalName);
         setResultMsg('Document secured with cryptographic password lock!');
       }
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Error executing operation: ' + (err?.message || 'unknown error'));
     } finally {
@@ -806,8 +824,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
               </button>
             </div>
 
-            {/* Output File Name */}
-            <div className="space-y-1.5">
+            {toolId !== 'inspect-pdf' && <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                 <span>Save Output As:</span>
                 <span className="text-[11px] text-muted-foreground font-normal">
@@ -821,13 +838,13 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                 placeholder={files[0]?.name || 'document.pdf'}
                 className="w-full px-3 py-2 rounded-md border border-border bg-secondary/30 text-xs font-mono text-foreground outline-none focus:ring-1 focus:ring-primary focus:border-primary"
               />
-            </div>
+            </div>}
 
             {/* Tool specific configurations */}
             {(toolId === 'split-pdf' || toolId === 'extract-pages') && (
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-foreground block">
-                  Page Ranges to Split (e.g. &quot;1-2, 3&quot; or &quot;all&quot;):
+                  {toolId === 'split-pdf' ? 'Separate files with a semicolon (1-2; 3), or enter all for individual pages' : 'Pages to extract (1-2, 4)'}
                 </label>
                 <input
                   type="text"
@@ -841,7 +858,7 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
             {toolId === 'rotate-pdf' && (
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-foreground block">
-                  Rotation Angle:
+                  Rotate all pages clockwise
                 </label>
                 <div className="flex gap-2">
                   {[90, 180, 270].map((deg) => (
@@ -897,6 +914,13 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
                     </button>
                   ))}
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  {compressPreset === 'extreme'
+                    ? 'May turn pages into JPEG images, losing selectable text, links and interactive fields. Keep your original.'
+                    : compressPreset === 'balanced'
+                      ? 'Compress objects and remove author and keyword metadata.'
+                      : 'Compress PDF objects while keeping document metadata.'}
+                </p>
               </div>
             )}
 
@@ -960,6 +984,18 @@ export default function StandaloneToolPage({ params }: ToolPageProps) {
               </div>
             )}
 
+            {toolId === 'crop-pages' && (
+              <label className="block text-sm">Trim each edge in points (72 per inch)
+                <input type="number" min={1} value={cropMargin} onChange={event => setCropMargin(Number(event.target.value))}
+                  className="mt-2 block w-full rounded-md border border-border bg-secondary p-2" />
+              </label>
+            )}
+            {toolId === 'unlock-pdf' && (
+              <label className="block text-sm">Current PDF password
+                <input type="password" value={passwordInput} onChange={event => setPasswordInput(event.target.value)}
+                  className="mt-2 block w-full rounded-md border border-border bg-secondary p-2" />
+              </label>
+            )}
             {toolId === 'protect-pdf' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

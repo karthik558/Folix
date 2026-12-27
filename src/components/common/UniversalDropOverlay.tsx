@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { routeFile } from '@/lib/route-file';
 import { useRouter } from 'next/navigation';
 import {
   FileText,
@@ -32,6 +33,7 @@ export function UniversalDropOverlay() {
   useEffect(() => {
     const handleDragEnter = (e: DragEvent) => {
       e.preventDefault();
+      if (document.querySelector('main [data-drop-zone]')) return;
       // Only trigger if dragged item contains files
       if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
         dragCounterRef.current++;
@@ -100,33 +102,20 @@ export function UniversalDropOverlay() {
     setIsProcessingDrop(true);
 
     try {
+      if (target !== 'open' || file.type.startsWith('image/')) {
+        const mode = /\.(docx?|rtf|odt|txt|md)$/.test(name) ? 'word-to-pdf'
+          : /\.(xlsx?|csv|ods)$/.test(name) ? 'excel-to-pdf'
+          : /\.(pptx?|odp)$/.test(name) ? 'slides-to-pdf'
+          : file.type.startsWith('image/') ? 'images-to-pdf' : 'pdf-to-word';
+        const path = target === 'compress' ? (file.type.startsWith('image/') ? '/image?tool=compress' : '/tools/compress-pdf')
+          : target === 'convert' ? '/convert?mode=' + mode : target === 'ocr' ? '/ocr' : '/image';
+        router.push(routeFile(path, file));
+        return;
+      }
       const bytes = await fileToUint8Array(file);
       const fileId = `rf-${Date.now()}`;
       await saveFileBytes(fileId, bytes);
       await saveFileBytes(file.name, bytes);
-
-      try {
-        sessionStorage.setItem('folix_open_file_id', fileId);
-      } catch (_) {}
-
-      // Route according to user chosen action target
-      if (target === 'compress') {
-        addFile({ id: fileId, name: file.name, size: file.size, modified: 'Just now' });
-        router.push('/tools/compress-pdf');
-        return;
-      }
-
-      if (target === 'convert') {
-        addFile({ id: fileId, name: file.name, size: file.size, modified: 'Just now' });
-        router.push('/convert');
-        return;
-      }
-
-      if (target === 'ocr') {
-        addFile({ id: fileId, name: file.name, size: file.size, modified: 'Just now' });
-        router.push('/ocr');
-        return;
-      }
 
       // Default: 'open' -> Inspect extension and launch appropriate studio
       if (name.endsWith('.docx') || name.endsWith('.doc') || name.endsWith('.txt') || name.endsWith('.md')) {

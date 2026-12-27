@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { Annotation, FormFieldItem, RedactionArea, ElectronicSignature } from '@/types/pdf';
 import { getPdfMetadata } from '@/lib/pdf/core';
-import { generateAllThumbnails } from '@/lib/pdf/pdfjs-loader';
 import { useWorkspaceStore } from './workspaceStore';
 
 export type EditorTool =
   | 'select'
+  | 'link'
+  | 'comment'
   | 'hand'
   | 'text'
   | 'draw'
@@ -17,6 +18,7 @@ export type EditorTool =
   | 'form';
 
 interface EditorHistorySnapshot {
+  signatures: ElectronicSignature[];
   annotations: Annotation[];
   redactions: RedactionArea[];
 }
@@ -42,6 +44,7 @@ interface PdfStoreState {
   historyIndex: number;
 
   // Actions
+  remapPages: (order: (number | null)[]) => void;
   loadDocument: (bytes: Uint8Array, fileName: string, preserveState?: boolean) => Promise<void>;
   setSelectedItemId: (id: string | null) => void;
   setCurrentPage: (page: number) => void;
@@ -96,10 +99,21 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
   thumbnails: [],
   isLoading: false,
   isSaving: false,
-  history: [{ annotations: [], redactions: [] }],
+  history: [{ annotations: [], redactions: [], signatures: [] }],
   historyIndex: 0,
 
   setSelectedItemId: (id: string | null) => set({ selectedItemId: id }),
+
+  remapPages: (order) => {
+    const remap = <T extends { id: string; pageIndex: number }>(items: T[]) =>
+      order.flatMap((old, pageIndex) => items.filter(item => item.pageIndex === old).map(item => ({
+        ...item, pageIndex,
+        id: item.id.replace(/^txt_\d+_/, 'txt_' + pageIndex + '_') + (order.indexOf(old) === pageIndex || item.id.startsWith('txt_') ? '' : '_copy_' + pageIndex),
+      })));
+    const state = get();
+    const snapshot = { annotations: remap(state.annotations), signatures: remap(state.signatures), redactions: remap(state.redactions) };
+    set({ ...snapshot, selectedItemId: null, history: [snapshot], historyIndex: 0 });
+  },
 
   loadDocument: async (bytes: Uint8Array, fileName: string, preserveState = false) => {
     if (!bytes || bytes.byteLength === 0) {
@@ -114,7 +128,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         redactions: [],
         signatures: [],
         thumbnails: [],
-        history: [{ annotations: [], redactions: [] }],
+        history: [{ annotations: [], redactions: [], signatures: [] }],
         historyIndex: 0,
         isLoading: false,
       });
@@ -126,6 +140,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
       );
       const meta = await getPdfMetadata(safeBytes);
+      if (meta.isEncrypted) throw new Error('Use Unlock PDF with the current password before editing.');
       const prevPage = get().currentPage || 1;
       set({
         pdfBytes: safeBytes,
@@ -139,23 +154,13 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
         redactions: preserveState ? get().redactions : [],
         signatures: preserveState ? get().signatures : [],
         thumbnails: new Array(meta.pageCount).fill(''),
-        history: preserveState ? get().history : [{ annotations: [], redactions: [] }],
+        history: preserveState ? get().history : [{ annotations: [], redactions: [], signatures: [] }],
         historyIndex: preserveState ? get().historyIndex : 0,
         isLoading: false,
       });
 
       useWorkspaceStore.getState().updateActiveTabTitle(fileName, false);
 
-      // Background pre-render thumbnails for ALL pages immediately
-      generateAllThumbnails(safeBytes, meta.pageCount)
-        .then((thumbs) => {
-          if (thumbs.some((t) => Boolean(t))) {
-            set((state) => ({
-              thumbnails: thumbs.map((t, idx) => state.thumbnails[idx] || t),
-            }));
-          }
-        })
-        .catch(() => {});
     } catch (e) {
       set({ isLoading: false });
       throw e;
@@ -193,10 +198,11 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
 
   pushHistory: () => {
     const { annotations, redactions, history, historyIndex } = get();
-    const newHistory = history.slice(0, historyIndex + 1);
+    const newHistory = history.slice(Math.max(0, historyIndex - 99), historyIndex + 1);
     newHistory.push({
-      annotations: JSON.parse(JSON.stringify(annotations)),
-      redactions: JSON.parse(JSON.stringify(redactions)),
+      signatures: get().signatures,
+      annotations,
+      redactions,
     });
     set({ history: newHistory, historyIndex: newHistory.length - 1 });
   },
@@ -217,7 +223,8 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
 
   deleteAnnotation: (id: string) => {
     set((state) => ({
-      annotations: state.annotations.filter((a) => a.id !== id),
+      annotations: state.annotations.flatMap(a => a.id !== id ? [a]
+        : a.originalBox ? [{ ...a, hidden: true, text: '' }] : []),
     }));
     get().pushHistory();
   },
@@ -252,18 +259,21 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
     set((state) => ({
       signatures: [...state.signatures, signature],
     }));
+    get().pushHistory();
   },
 
   updateSignature: (id: string, updates: Partial<ElectronicSignature>) => {
     set((state) => ({
       signatures: state.signatures.map((s) => (s.id === id ? { ...s, ...updates } : s)),
     }));
+    get().pushHistory();
   },
 
   deleteSignature: (id: string) => {
     set((state) => ({
       signatures: state.signatures.filter((s) => s.id !== id),
     }));
+    get().pushHistory();
   },
 
   setFormFields: (formFields: FormFieldItem[]) => {
@@ -281,7 +291,8 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
     if (historyIndex > 0) {
       const prev = history[historyIndex - 1];
       set({
-        annotations: JSON.parse(JSON.stringify(prev.annotations)),
+        signatures: prev.signatures,
+        annotations: prev.annotations,
         redactions: JSON.parse(JSON.stringify(prev.redactions)),
         historyIndex: historyIndex - 1,
       });
@@ -293,7 +304,8 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
     if (historyIndex < history.length - 1) {
       const next = history[historyIndex + 1];
       set({
-        annotations: JSON.parse(JSON.stringify(next.annotations)),
+        signatures: next.signatures,
+        annotations: next.annotations,
         redactions: JSON.parse(JSON.stringify(next.redactions)),
         historyIndex: historyIndex + 1,
       });
@@ -317,7 +329,7 @@ export const usePdfStore = create<PdfStoreState>((set, get) => ({
       thumbnails: [],
       isLoading: false,
       isSaving: false,
-      history: [{ annotations: [], redactions: [] }],
+      history: [{ annotations: [], redactions: [], signatures: [] }],
       historyIndex: 0,
     });
   },

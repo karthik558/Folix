@@ -40,7 +40,7 @@ export async function mergePdfs(pdfBuffers: Uint8Array[]): Promise<Uint8Array> {
   const mergedDoc = await PDFDocument.create();
 
   for (const buffer of pdfBuffers) {
-    const srcDoc = await PDFDocument.load(buffer, { ignoreEncryption: true });
+    const srcDoc = await PDFDocument.load(buffer);
     const pageIndices = srcDoc.getPageIndices();
     const copiedPages = await mergedDoc.copyPages(srcDoc, pageIndices);
     copiedPages.forEach((page) => mergedDoc.addPage(page));
@@ -67,7 +67,7 @@ export async function combineFilesToPdf(
 
   for (const item of items) {
     if (item.type === 'pdf') {
-      const srcDoc = await PDFDocument.load(item.bytes, { ignoreEncryption: true });
+      const srcDoc = await PDFDocument.load(item.bytes);
       const pageIndices = srcDoc.getPageIndices();
       const copiedPages = await mergedDoc.copyPages(srcDoc, pageIndices);
       copiedPages.forEach((page) => mergedDoc.addPage(page));
@@ -139,7 +139,7 @@ export async function combinePagesFromDocs(
 ): Promise<Uint8Array> {
   const mergedDoc = await PDFDocument.create();
   const loadedDocs = await Promise.all(
-    sourceDocs.map((buf) => PDFDocument.load(buf, { ignoreEncryption: true }))
+    sourceDocs.map((buf) => PDFDocument.load(buf))
   );
 
   for (const sel of pageSelections) {
@@ -194,7 +194,7 @@ export async function splitPdf(
   pdfBytes: Uint8Array,
   ranges: string | number[][]
 ): Promise<{ filename: string; bytes: Uint8Array }[]> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const totalPages = srcDoc.getPageCount();
   const results: { filename: string; bytes: Uint8Array }[] = [];
 
@@ -233,6 +233,7 @@ export async function splitPdf(
     });
   }
 
+  if (!results.length) throw new Error("Choose pages in this document.");
   return results;
 }
 
@@ -243,7 +244,7 @@ export async function reorderPages(
   pdfBytes: Uint8Array,
   newOrder: number[]
 ): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const newDoc = await PDFDocument.create();
 
   const copiedPages = await newDoc.copyPages(srcDoc, newOrder);
@@ -260,7 +261,7 @@ export async function rotatePages(
   pdfBytes: Uint8Array,
   pageRotations: Record<number, number>
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const totalPages = pdfDoc.getPageCount();
 
   for (let i = 0; i < totalPages; i++) {
@@ -283,7 +284,7 @@ export async function deletePages(
   pdfBytes: Uint8Array,
   pagesToDelete: number[]
 ): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const totalPages = srcDoc.getPageCount();
   const deleteSet = new Set(pagesToDelete);
   const keepIndices = Array.from({ length: totalPages }, (_, i) => i).filter(
@@ -308,7 +309,7 @@ export async function extractPages(
   pdfBytes: Uint8Array,
   pageIndices: number[]
 ): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const newDoc = await PDFDocument.create();
 
   const copiedPages = await newDoc.copyPages(srcDoc, pageIndices);
@@ -324,7 +325,7 @@ export async function duplicatePages(
   pdfBytes: Uint8Array,
   pageIndicesToDuplicate: number[]
 ): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const totalPages = srcDoc.getPageCount();
   const duplicateSet = new Set(pageIndicesToDuplicate);
 
@@ -351,7 +352,7 @@ export async function insertBlankPages(
   insertAfterIndex: number,
   count: number = 1
 ): Promise<Uint8Array> {
-  const srcDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const srcDoc = await PDFDocument.load(pdfBytes);
   const totalPages = srcDoc.getPageCount();
   const refPage = srcDoc.getPage(Math.min(Math.max(0, insertAfterIndex), totalPages - 1));
   const { width, height } = refPage.getSize();

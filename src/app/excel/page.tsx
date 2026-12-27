@@ -35,7 +35,6 @@ import {
   evaluateFormula,
   exportToXlsx,
   importFromXlsx,
-  convertSheetToPdfReport,
   SheetData,
   WorkbookData,
   importWorkbookFromXlsx,
@@ -45,6 +44,7 @@ import {
   extractChartData,
   generateChartSvg,
 } from '@/lib/office/sheets';
+import { convertOffice } from '@/lib/office/convert';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
@@ -78,12 +78,26 @@ export default function ExcelSpreadsheetPage() {
   const rows = activeSheet.rows;
   const cols = activeSheet.cols;
 
+  // Re-evaluate formulas whenever grid changes
+  const recomputeGrid = (currentGrid: GridData): GridData => {
+    const next: GridData = { ...currentGrid };
+    Object.keys(next).forEach((key) => {
+      const cell = next[key];
+      if (cell && cell.formula !== false && cell.value && cell.value.startsWith('=')) {
+        next[key] = { ...cell, computed: evaluateFormula(cell.value, next) };
+      } else if (cell) {
+        next[key] = { ...cell, computed: cell.value };
+      }
+    });
+    return next;
+  };
+
   // Auto-load file when opened from Home, Recent Files, or direct URL
   useEffect(() => {
     const loadFromStorage = async () => {
       try {
         const urlParams = new URLSearchParams(window.location.search);
-        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        const fileParam = urlParams.get('file');
         if (!fileParam) return;
 
         sessionStorage.removeItem('folix_open_file_id');
@@ -98,12 +112,10 @@ export default function ExcelSpreadsheetPage() {
           if (!bytes) bytes = await getFileBytes(matched.name);
         }
 
-        if (!bytes && (title.toLowerCase().endsWith('.xlsx') || title.toLowerCase().endsWith('.xls') || title.toLowerCase().endsWith('.csv') || title.toLowerCase().includes('inventory'))) {
-          bytes = await createSampleExcelDoc(title);
-          await saveFileBytes(fileParam, bytes);
-          await saveFileBytes(title, bytes);
+        if (!bytes) {
+          alert('The local copy is unavailable. Open the original file again.');
+          return;
         }
-
         if (bytes) {
           setSheetTitle(title.replace(/\.[^/.]+$/, ''));
           const importedWb = importWorkbookFromXlsx(bytes);
@@ -123,20 +135,6 @@ export default function ExcelSpreadsheetPage() {
     loadFromStorage();
   }, []);
 
-  // Re-evaluate formulas whenever grid changes
-  const recomputeGrid = (currentGrid: GridData): GridData => {
-    const next: GridData = { ...currentGrid };
-    Object.keys(next).forEach((key) => {
-      const cell = next[key];
-      if (cell && cell.value && cell.value.startsWith('=')) {
-        cell.computed = evaluateFormula(cell.value, next);
-      } else if (cell) {
-        cell.computed = cell.value;
-      }
-    });
-    return next;
-  };
-
   const updateActiveGrid = (newGrid: GridData) => {
     setSheets((prev) =>
       prev.map((s, idx) => (idx === activeSheetIndex ? { ...s, grid: newGrid } : s))
@@ -150,6 +148,7 @@ export default function ExcelSpreadsheetPage() {
       [ref]: {
         ...existing,
         value: val,
+        formula: val.startsWith('='),
         computed: val.startsWith('=') ? evaluateFormula(val, grid) : val,
       },
     };
@@ -211,7 +210,8 @@ export default function ExcelSpreadsheetPage() {
     try {
       const bytes = exportWorkbookToXlsx(sheets);
       downloadUint8Array(bytes, `${sheetTitle}.xlsx`);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error exporting Excel file: ' + err.message);
     } finally {
       setIsExporting(false);
@@ -237,9 +237,10 @@ export default function ExcelSpreadsheetPage() {
   const handleExportPdfReport = async () => {
     setIsExporting(true);
     try {
-      const pdfBytes = await convertSheetToPdfReport(grid, sheetTitle, rows, cols);
+      const pdfBytes = await convertOffice(exportWorkbookToXlsx([activeSheet]), 'sheet.xlsx', 'pdf');
       downloadUint8Array(pdfBytes, `${sheetTitle}_Report.pdf`);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error exporting PDF report: ' + err.message);
     } finally {
       setIsExporting(false);
@@ -271,7 +272,8 @@ export default function ExcelSpreadsheetPage() {
         }))
       );
       setActiveSheetIndex(0);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error reading spreadsheet file: ' + err.message);
     }
   };

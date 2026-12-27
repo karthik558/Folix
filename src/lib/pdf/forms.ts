@@ -8,7 +8,7 @@ import {
 import { FormFieldItem, FormFieldType } from '@/types/pdf';
 
 export async function getFormFields(pdfBytes: Uint8Array): Promise<FormFieldItem[]> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const fields = form.getFields();
   const pages = pdfDoc.getPages();
@@ -85,7 +85,7 @@ export async function fillFormFields(
   pdfBytes: Uint8Array,
   values: Record<string, string | boolean>
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
 
   for (const [name, val] of Object.entries(values)) {
@@ -110,7 +110,7 @@ export async function fillFormFields(
 }
 
 export async function flattenForm(pdfBytes: Uint8Array): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   form.flatten();
   return await pdfDoc.save();
@@ -120,7 +120,7 @@ export async function addNewFormFields(
   pdfBytes: Uint8Array,
   fieldsToAdd: FormFieldItem[]
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const pages = pdfDoc.getPages();
 
@@ -179,7 +179,7 @@ export async function updateFormFieldsInPdf(
   pdfBytes: Uint8Array,
   allFields: FormFieldItem[]
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const form = pdfDoc.getForm();
   const pages = pdfDoc.getPages();
 

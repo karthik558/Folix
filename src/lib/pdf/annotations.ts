@@ -3,7 +3,7 @@ import {
   rgb,
   StandardFonts,
   degrees,
-  RGB,
+  RGB, PDFString, PDFName, pushGraphicsState, popGraphicsState, concatTransformationMatrix,
 } from 'pdf-lib';
 import { Annotation } from '@/types/pdf';
 import { sanitizeTextForPdf } from './core';
@@ -34,7 +34,7 @@ export async function addWatermark(
   pdfBytes: Uint8Array,
   options: WatermarkOptions
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const pages = pdfDoc.getPages();
 
@@ -84,7 +84,7 @@ export async function addPageNumbers(
   pdfBytes: Uint8Array,
   options: PageNumberOptions = {}
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
   const total = pages.length;
@@ -148,7 +148,7 @@ export async function applyAnnotationsToPdf(
   pdfBytes: Uint8Array,
   annotations: Annotation[]
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontItalic = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
@@ -169,7 +169,15 @@ export async function applyAnnotationsToPdf(
   for (const ann of annotations) {
     if (ann.pageIndex < 0 || ann.pageIndex >= pages.length) continue;
     const page = pages[ann.pageIndex];
-    const pageHeight = page.getHeight();
+    const { x, y, width, height } = page.getCropBox();
+    const angle = (page.getRotation().angle + 360) % 360;
+    const pageHeight = angle % 180 ? width : height;
+    // Invert PDF.js's displayed page rotation, accounting for the crop origin.
+    const transform = angle === 90 ? [0, 1, -1, 0, x + width, y]
+      : angle === 180 ? [-1, 0, 0, -1, x + width, y + height]
+      : angle === 270 ? [0, -1, 1, 0, x, y + height] : [1, 0, 0, 1, x, y];
+    const [a,b,c,d,e,f] = transform;
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(a,b,c,d,e,f));
 
     // Convert screen coordinates (top-left origin) to PDF coordinates (bottom-left origin)
     const pdfY = pageHeight - ann.y - ann.height;
@@ -187,6 +195,19 @@ export async function applyAnnotationsToPdf(
       });
     }
 
+    if (ann.href) {
+      const url = new URL(ann.href);
+      if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Use a web URL.');
+      const left = ann.x, right = left + ann.width, top = pdfY + ann.height;
+      const xs = [a * left + c * pdfY + e, a * right + c * top + e];
+      const ys = [b * left + d * pdfY + f, b * right + d * top + f];
+      const link = pdfDoc.context.obj({
+        Type: 'Annot', Subtype: 'Link', Border: [0, 0, 0],
+        Rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+        A: { S: PDFName.of('URI'), URI: PDFString.of(url.href) },
+      });
+      page.node.addAnnot(pdfDoc.context.register(link));
+    }
     if (ann.type === 'text' && ann.text) {
       let font = fontRegular;
       const fam = (ann.fontFamily || '').toLowerCase();
@@ -356,7 +377,7 @@ export async function applyAnnotationsToPdf(
           rotate: degrees(ann.rotation || 0),
         });
       } catch (err) {
-        console.warn('Failed to embed image annotation:', err);
+        throw new Error('Could not embed image.', { cause: err });
       }
     } else if (ann.type === 'signature' && ann.imageDataUrl) {
       try {
@@ -368,9 +389,10 @@ export async function applyAnnotationsToPdf(
           height: ann.height,
         });
       } catch (err) {
-        console.warn('Failed to embed signature annotation:', err);
+        throw new Error('Could not embed signature.', { cause: err });
       }
     }
+    page.pushOperators(popGraphicsState());
   }
 
   return await pdfDoc.save();

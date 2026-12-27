@@ -139,7 +139,8 @@ export default function OrganizePage() {
         );
       }
       setSelectedPages(new Set());
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Could not render document pages: ' + (err?.message || 'unknown error'));
     } finally {
@@ -275,7 +276,8 @@ export default function OrganizePage() {
       );
 
       downloadUint8Array(output, fileName);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Failed to export organized PDF: ' + (err?.message || 'unknown error'));
     } finally {
@@ -302,7 +304,8 @@ export default function OrganizePage() {
         selections
       );
       downloadUint8Array(extracted, `extracted_${fileName}`);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Failed to extract pages: ' + (err?.message || 'unknown error'));
     } finally {

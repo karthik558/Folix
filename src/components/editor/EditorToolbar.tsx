@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   MousePointer,
-  Hand,
+  Hand, Link2, MessageSquare,
   PenLine,
   Type,
   ImageIcon,
@@ -28,6 +28,7 @@ import { usePdfStore, EditorTool } from '@/store/pdfStore';
 import { cn } from '@/lib/utils';
 
 interface EditorToolbarProps {
+  exporting?: boolean;
   onExport: () => void;
   onOpenSignatureModal: () => void;
   onOpenCertModal?: () => void;
@@ -39,6 +40,7 @@ interface EditorToolbarProps {
 }
 
 export function EditorToolbar({
+  exporting: isSaving,
   onExport,
   onOpenSignatureModal,
   onOpenCertModal,
@@ -58,7 +60,6 @@ export function EditorToolbar({
     redo,
     historyIndex,
     history,
-    isSaving,
   } = usePdfStore();
 
   const [docName, setDocName] = useState(fileName || 'Untitled_Document.pdf');
@@ -76,6 +77,8 @@ export function EditorToolbar({
     { id: 'highlight', label: 'Highlight', icon: Highlighter, shortcut: 'U' },
     { id: 'draw', label: 'Draw', icon: PenTool, shortcut: 'P' },
     { id: 'rectangle', label: 'Shape', icon: Square, shortcut: 'R' },
+    { id: 'link', label: 'Link', icon: Link2 },
+    { id: 'comment', label: 'Note', icon: MessageSquare },
     { id: 'redact', label: 'Redact', icon: EyeOff, shortcut: 'X' },
     { id: 'signature', label: 'Sign', icon: PenLine, shortcut: 'S' },
     { id: 'stamp', label: 'Add Image', icon: ImageIcon },
@@ -122,6 +125,7 @@ export function EditorToolbar({
     <div className="flex flex-col border-b border-border bg-card shrink-0 select-none">
       {/* Hidden File Input for Add Image */}
       <input
+        data-editor-image
         ref={imageInputRef}
         type="file"
         accept="image/*"
@@ -130,7 +134,7 @@ export function EditorToolbar({
       />
 
       {/* 1. Top Document Tab Bar: Clean Document Tab & Controls (No macOS Dots or Extra Brand Text) */}
-      <div className="h-11 px-3 sm:px-4 flex items-center justify-between border-b border-border/70 bg-secondary/30">
+      <div className="h-11 px-3 sm:px-4 flex items-center justify-between overflow-x-auto border-b border-border/70 bg-secondary/30">
         {/* Left: Document Tab & Add Page */}
         <div className="flex items-center gap-2">
           {/* Document Tab */}
@@ -141,8 +145,12 @@ export function EditorToolbar({
                 type="text"
                 value={docName}
                 onChange={(e) => setDocName(e.target.value)}
-                onBlur={() => setIsEditingName(false)}
-                onKeyDown={(e) => e.key === 'Enter' && setIsEditingName(false)}
+                onBlur={() => {
+                  const name = docName.trim() || fileName;
+                  usePdfStore.setState({ fileName: /\.pdf$/i.test(name) ? name : name + '.pdf' });
+                  setIsEditingName(false);
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 autoFocus
                 className="text-xs font-semibold text-foreground bg-transparent outline-none max-w-48"
               />
@@ -261,6 +269,7 @@ export function EditorToolbar({
             return (
               <button
                 key={`${t.label}-${idx}`}
+                aria-pressed={isActive}
                 onClick={() => handleToolClick(t.id, t.label)}
                 title={t.shortcut ? `${t.label} (${t.shortcut})` : t.label}
                 className={cn(

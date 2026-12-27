@@ -19,15 +19,15 @@ export async function protectPdf(
   pdfBytes: Uint8Array,
   options: ProtectPdfOptions
 ): Promise<Uint8Array> {
-  const userPass = (options.userPassword || '').trim();
-  const ownerPass = (options.ownerPassword || '').trim();
+  const userPass = options.userPassword || '';
+  const ownerPass = options.ownerPassword || '';
 
-  if (!userPass && !ownerPass) {
+  if (!userPass.trim() && !ownerPass.trim()) {
     throw new Error('A password is required to encrypt and protect the PDF document');
   }
 
   // Load document to normalize metadata and strip any pre-existing broken encryption
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   pdfDoc.setTitle(pdfDoc.getTitle() || 'Protected Document');
   pdfDoc.setSubject('Folix Cryptographically Secured (AES-256 Encrypted)');
   pdfDoc.setProducer('Folix Enterprise Security Engine');
@@ -37,7 +37,7 @@ export async function protectPdf(
 
   // Standard PDF encryption with granular permission locks
   const encryptOpts: EncryptPDFOptions = {
-    ownerPassword: ownerPass || (userPass ? `${userPass}_folix_admin` : 'folix_admin'),
+    ownerPassword: ownerPass || crypto.randomUUID(),
     algorithm: 'AES-256',
     allowModifying: options.allowModifying ?? false,
     allowCopying: options.allowCopying ?? false,

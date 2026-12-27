@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DropZone } from '@/components/common/DropZone';
 import { recognizeImageText, embedSearchableTextLayer, createSearchablePdfFromImage } from '@/lib/pdf/ocr';
+import { getPdfMetadata } from '@/lib/pdf/core';
 import { renderPdfPageToCanvas } from '@/lib/pdf/pdfjs-loader';
 import { fileToUint8Array, downloadUint8Array, downloadBlob } from '@/lib/utils';
 
@@ -65,13 +66,12 @@ export default function OcrPage() {
     setProgressStatus('Preparing document for neural text analysis...');
 
     try {
-      let canvas: HTMLCanvasElement;
-      let width = 800;
-      let height = 1000;
-
+      const canvas = document.createElement('canvas');
+      const count = fileType === 'pdf' ? (await getPdfMetadata(fileBytes)).pageCount : 1;
+      let searchable = fileBytes;
+      let confidenceSum = 0;
+      const pages: string[] = [];
       if (fileType === 'image') {
-        setProgressStatus('Loading image into high-resolution canvas...');
-        canvas = document.createElement('canvas');
         const img = new Image();
         const loadPromise = new Promise<void>((resolve, reject) => {
           img.onload = () => resolve();
@@ -82,53 +82,33 @@ export default function OcrPage() {
 
         canvas.width = img.naturalWidth || 1200;
         canvas.height = img.naturalHeight || 1600;
-        width = canvas.width;
-        height = canvas.height;
         const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0);
+        if (!ctx) throw new Error('Image rendering unavailable.');
+        ctx.drawImage(img, 0, 0);
+      }
+      for (let index = 0; index < count; index++) {
+        setProgressStatus(`Reading page ${index + 1} of ${count}…`);
+        if (fileType === 'pdf') await renderPdfPageToCanvas(fileBytes, index, canvas, { scale: 1.5 });
+        const result = await recognizeImageText(canvas, language, p => {
+          setProgress(Math.round((index * 100 + p) / count));
+        });
+        pages.push(result.text);
+        confidenceSum += result.confidence;
+        if (fileType === 'image') {
+          const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+          if (!png) throw new Error('Image conversion failed.');
+          searchable = await createSearchablePdfFromImage(new Uint8Array(await png.arrayBuffer()),
+            'image/png', result.words, canvas.width, canvas.height);
+        } else {
+          searchable = await embedSearchableTextLayer(searchable, index, result.words, canvas.width, canvas.height);
         }
-      } else {
-        // PDF mode: Render page 0 via PDF.js
-        setProgressStatus('Rendering scanned PDF page to canvas...');
-        canvas = document.createElement('canvas');
-        const dims = await renderPdfPageToCanvas(fileBytes, 0, canvas, { scale: 2.0 });
-        width = dims.width;
-        height = dims.height;
       }
-
-      // Run local Tesseract.js neural OCR engine
-      setProgressStatus('Recognizing text with local neural network...');
-      const result = await recognizeImageText(canvas, language, (p, status) => {
-        setProgress(p);
-        setProgressStatus(`Analyzing document (${p}%)...`);
-      });
-
-      setOcrText(result.text);
-      setConfidence(result.confidence);
-
-      // Generate Searchable PDF
-      setProgressStatus('Embedding searchable text layer...');
-      if (fileType === 'image') {
-        const searchable = await createSearchablePdfFromImage(
-          fileBytes,
-          fileMime,
-          result.words,
-          width,
-          height
-        );
-        setSearchablePdfBytes(searchable);
-      } else {
-        const searchable = await embedSearchableTextLayer(
-          fileBytes,
-          0,
-          result.words,
-          width,
-          height
-        );
-        setSearchablePdfBytes(searchable);
-      }
-    } catch (err: any) {
+      if (!pages.join('').trim()) throw new Error('No text detected. Check the language and image quality.');
+      setOcrText(pages.join('\n\n'));
+      setConfidence(Math.round(confidenceSum / count));
+      setSearchablePdfBytes(searchable);
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error(err);
       alert('Error during OCR recognition: ' + (err?.message || 'unknown'));
     } finally {

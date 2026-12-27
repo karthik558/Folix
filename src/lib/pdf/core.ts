@@ -2,11 +2,12 @@ import { PDFDocument, StandardFonts, rgb, PageSizes } from 'pdf-lib';
 import { PdfMetadata, PageDimension } from '@/types/pdf';
 
 export async function loadPdfDocument(bytes: Uint8Array): Promise<PDFDocument> {
-  return await PDFDocument.load(bytes, { ignoreEncryption: true });
+  return await PDFDocument.load(bytes);
 }
 
 export async function getPdfMetadata(bytes: Uint8Array): Promise<PdfMetadata> {
-  const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  // Inspect the page tree only. Editing paths require an opened document.
+  const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const pageCount = pdfDoc.getPageCount();
   const firstPage = pageCount > 0 ? pdfDoc.getPage(0) : null;
   const pageSize = firstPage ? { width: firstPage.getWidth(), height: firstPage.getHeight() } : undefined;
@@ -39,13 +40,14 @@ export async function getPdfMetadata(bytes: Uint8Array): Promise<PdfMetadata> {
     creationDate,
     modificationDate,
     pageCount,
+    isEncrypted: pdfDoc.isEncrypted,
     fileSize: bytes.byteLength,
     pageSize,
   };
 }
 
 export async function getPageDimensions(bytes: Uint8Array): Promise<PageDimension[]> {
-  const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(bytes);
   const pageCount = pdfDoc.getPageCount();
   const dimensions: PageDimension[] = [];
 
@@ -109,7 +111,7 @@ export async function updateMetadata(
     producer: string;
   }>
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(bytes);
   if (metadata.title !== undefined) pdfDoc.setTitle(metadata.title);
   if (metadata.author !== undefined) pdfDoc.setAuthor(metadata.author);
   if (metadata.subject !== undefined) pdfDoc.setSubject(metadata.subject);
@@ -122,7 +124,7 @@ export async function updateMetadata(
 }
 
 export async function sanitizePdfMetadata(bytes: Uint8Array): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(bytes);
   pdfDoc.setTitle('');
   pdfDoc.setAuthor('');
   pdfDoc.setSubject('');

@@ -82,7 +82,7 @@ export function QuickLookModal({
         }
 
         // Generate demo sample if not in cache
-        if (!bytes) {
+        if (!bytes && file.id.startsWith('rf-demo-')) {
           const type = file.type || 'PDF';
           if (type === 'PDF') {
             bytes = await createSampleDocumentPdf(file.name);

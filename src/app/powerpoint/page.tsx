@@ -1,5 +1,7 @@
 'use client';
 
+import { convertOffice } from '@/lib/office/convert';
+
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
@@ -66,7 +68,8 @@ export default function PowerPointStudioPage() {
   const parseAndLoadPptxBytes = async (bytes: Uint8Array, fileName: string) => {
     try {
       if (fileName.toLowerCase().endsWith('.pptx') || fileName.toLowerCase().endsWith('.ppt')) {
-        const parsed = await parsePptxFile(bytes);
+        const source = fileName.toLowerCase().endsWith('.ppt') ? await convertOffice(bytes, fileName, 'pptx') : bytes;
+        const parsed = await parsePptxFile(source);
         if (parsed.slides.length > 0) {
           setSlides(parsed.slides);
           setDeckTitle(parsed.title || fileName.replace(/\.[^/.]+$/, ''));
@@ -101,8 +104,9 @@ export default function PowerPointStudioPage() {
           setActiveSlideIdx(0);
         }
       }
-    } catch (err: any) {
-      console.error('Error parsing presentation:', err);
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
+      alert('Could not parse presentation file: ' + err.message);
     }
   };
 
@@ -111,7 +115,7 @@ export default function PowerPointStudioPage() {
     const loadFromStorage = async () => {
       try {
         const urlParams = new URLSearchParams(window.location.search);
-        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        const fileParam = urlParams.get('file');
         if (!fileParam) return;
 
         sessionStorage.removeItem('folix_open_file_id');
@@ -126,15 +130,10 @@ export default function PowerPointStudioPage() {
           if (!bytes) bytes = await getFileBytes(matched.name);
         }
 
-        if (
-          !bytes &&
-          (title.toLowerCase().endsWith('.pptx') ||
-            title.toLowerCase().endsWith('.ppt') ||
-            title.toLowerCase().includes('presentation'))
-        ) {
-          bytes = await createSamplePowerPointDoc(title);
+        if (!bytes) {
+          alert('The local copy is unavailable. Open the original file again.');
+          return;
         }
-
         if (bytes) {
           setDeckTitle(title.replace(/\.[^/.]+$/, ''));
           await parseAndLoadPptxBytes(bytes, title);
@@ -163,7 +162,8 @@ export default function PowerPointStudioPage() {
         modified: 'Just now',
       });
       await parseAndLoadPptxBytes(bytes, file.name);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Error importing presentation:', err);
       alert('Could not parse presentation file: ' + err.message);
     }
@@ -286,7 +286,8 @@ export default function PowerPointStudioPage() {
         slides,
       });
       downloadUint8Array(bytes, `${deckTitle}.pptx`);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error exporting PowerPoint presentation: ' + err.message);
     } finally {
       setIsExporting(false);
@@ -301,7 +302,8 @@ export default function PowerPointStudioPage() {
         slides,
       });
       downloadUint8Array(bytes, `${deckTitle}_Presentation.pdf`);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error exporting PDF presentation: ' + err.message);
     } finally {
       setIsExporting(false);

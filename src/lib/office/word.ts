@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import JSZip from 'jszip';
-import { getPdfjs } from '../pdf/pdfjs-loader';
+import { getPdfjs, pdfSource } from '../pdf/pdfjs-loader';
 import { sanitizeTextForPdf } from '../pdf/core';
 
 export interface WordDocumentData {
@@ -27,141 +27,69 @@ function escapeXml(str: string): string {
 export async function createDocxFile(
   docData: WordDocumentData
 ): Promise<Uint8Array> {
-  const zip = new JSZip();
-
-  // 1. [Content_Types].xml
-  zip.file(
-    '[Content_Types].xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-  <Default Extension="xml" ContentType="application/xml"/>
-  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
-</Types>`
-  );
-
-  // 2. _rels/.rels
-  zip.file(
-    '_rels/.rels',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-</Relationships>`
-  );
-
-  // 3. word/_rels/document.xml.rels
-  zip.file(
-    'word/_rels/document.xml.rels',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-</Relationships>`
-  );
-
-  // 4. word/styles.xml
-  zip.file(
-    'word/styles.xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:docDefaults>
-    <w:rPrDefault>
-      <w:rPr>
-        <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>
-        <w:sz w:val="22"/>
-        <w:color w:val="1F2937"/>
-        <w:lang w:val="en-US"/>
-      </w:rPr>
-    </w:rPrDefault>
-  </w:docDefaults>
-</w:styles>`
-  );
-
-  // Strip HTML tags to extract paragraphs while preserving clean structure
-  const tempDiv = typeof document !== 'undefined' ? document.createElement('div') : null;
-  let rawText = docData.content;
-  if (tempDiv) {
-    tempDiv.innerHTML = docData.content;
-    rawText = tempDiv.innerText || tempDiv.textContent || '';
+  const { Document, Paragraph, TextRun, HeadingLevel, ImageRun, Packer, Table, TableRow, TableCell } = await import('docx');
+  const children: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [];
+  if (docData.title && docData.includeTitleHeader !== false) {
+    children.push(new Paragraph({ text: docData.title, heading: HeadingLevel.TITLE }));
   }
+  const rows: InstanceType<typeof TableRow>[] = [];
+  function finishTable() {
+    if (rows.length) children.push(new Table({ rows: rows.splice(0) }));
+  }
+  for (const line of docData.content.split(/\r?\n/)) {
+    if (/^\|.*\|$/.test(line)) {
+      if (/^\|[| :\-]+\|$/.test(line)) continue;
+      const cells = line.slice(1, -1).split('|').map(value =>
+        new TableCell({ children: [new Paragraph(value.trim())] }));
+      rows.push(new TableRow({ children: cells }));
+      continue;
+    }
+    finishTable();
+    const image = line.trim().match(/^!\[.*?\]\((data:image\/[^;]+;base64,[^)]+)\)$/);
+    if (image) {
+      const img = new Image();
+      img.src = image[1];
+      await img.decode();
+      const factor = Math.min(600 / img.naturalWidth, 800 / img.naturalHeight, 1);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Unable to embed image.');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const data = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
+      children.push(new Paragraph({ children: [new ImageRun({
+        type: 'png', data, transformation: { width: canvas.width, height: canvas.height },
+      })] }));
+      continue;
+    }
+    const heading = line.startsWith('# ') ? HeadingLevel.HEADING_1
+      : line.startsWith('## ') ? HeadingLevel.HEADING_2
+      : line.startsWith('### ') ? HeadingLevel.HEADING_3 : undefined;
+    const bullet = /^[-*•] /.test(line);
+    const text = line.replace(/^(#{1,3}|[-*•]) /, '');
+    children.push(new Paragraph({
+      heading, bullet: bullet ? { level: 0 } : undefined,
+      children: wordRuns(text).map(run => new TextRun({
+        text: run.text, bold: run.bold, italics: run.italic, underline: run.underline ? {} : undefined,
+      })),
+    }));
+  }
+  finishTable();
+  const doc = new Document({ title: docData.title, creator: docData.author || 'Folix', sections: [{ children }] });
+  return new Uint8Array(await Packer.toArrayBuffer(doc));
+}
 
-  const lines = rawText.split('\n').filter((l) => l.trim() !== '');
-
-  // Convert lines into Word paragraphs
-  const paragraphsXml = lines
-    .map((line) => {
-      const isHeading1 = line.startsWith('# ');
-      const isHeading2 = line.startsWith('## ');
-      const isBullet = /^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/.test(line);
-
-      const cleanLine = line
-        .replace(/^#{1,3}\s*/, '')
-        .replace(/^([•–\-\*\u2022\u2013\u2014]|\d+\.)\s*/, '');
-      const xmlEscaped = escapeXml(cleanLine);
-
-      if (isHeading1) {
-        return `<w:p>
-          <w:pPr>
-            <w:spacing w:before="160" w:after="60"/>
-            <w:pBdr>
-              <w:bottom w:val="single" w:sz="6" w:space="1" w:color="333333"/>
-            </w:pBdr>
-          </w:pPr>
-          <w:r><w:rPr><w:b/><w:sz w:val="32"/><w:color w:val="111827"/></w:rPr><w:t>${xmlEscaped}</w:t></w:r>
-        </w:p>`;
-      }
-
-      if (isHeading2) {
-        return `<w:p>
-          <w:pPr><w:spacing w:before="120" w:after="40"/></w:pPr>
-          <w:r><w:rPr><w:b/><w:sz w:val="26"/><w:color w:val="1F2937"/></w:rPr><w:t>${xmlEscaped}</w:t></w:r>
-        </w:p>`;
-      }
-
-      if (isBullet) {
-        return `<w:p>
-          <w:pPr>
-            <w:ind w:left="360" w:hanging="240"/>
-            <w:spacing w:before="24" w:after="36" w:line="240" w:lineRule="auto"/>
-          </w:pPr>
-          <w:r><w:rPr><w:sz w:val="22"/><w:color w:val="1F2937"/></w:rPr><w:t>•</w:t></w:r>
-          <w:r><w:tab/></w:r>
-          <w:r><w:rPr><w:sz w:val="22"/><w:color w:val="374151"/></w:rPr><w:t xml:space="preserve">${xmlEscaped}</w:t></w:r>
-        </w:p>`;
-      }
-
-      return `<w:p>
-        <w:pPr><w:spacing w:before="20" w:after="30" w:line="240" w:lineRule="auto"/></w:pPr>
-        <w:r><w:rPr><w:sz w:val="22"/><w:color w:val="374151"/></w:rPr><w:t xml:space="preserve">${xmlEscaped}</w:t></w:r>
-      </w:p>`;
-    })
-    .join('');
-
-  const titleXml =
-    docData.title && docData.includeTitleHeader !== false
-      ? `<w:p>
-        <w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="80"/></w:pPr>
-        <w:r><w:rPr><w:b/><w:sz w:val="36"/><w:color w:val="111827"/></w:rPr><w:t>${escapeXml(docData.title)}</w:t></w:r>
-      </w:p>`
-      : '';
-
-  // 5. word/document.xml
-  zip.file(
-    'word/document.xml',
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:body>
-    ${titleXml}
-    ${paragraphsXml}
-    <w:sectPr>
-      <w:pgSz w:w="11906" w:h="16838"/>
-      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
-    </w:sectPr>
-  </w:body>
-</w:document>`
-  );
-
-  return await zip.generateAsync({ type: 'uint8array' });
+export function wordRuns(text: string) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|<u>.*?<\/u>)/g).filter(Boolean).map(part => {
+    const bold = /^\*\*[^*]+\*\*$/.test(part);
+    const italic = /^\*[^*]+\*$/.test(part);
+    const underline = part.startsWith('<u>') && part.endsWith('</u>');
+    return {
+      bold, italic, underline,
+      text: bold ? part.slice(2, -2) : italic ? part.slice(1, -1) : underline ? part.slice(3, -4) : part,
+    };
+  });
 }
 
 function fixSpacedText(s: string): string {
@@ -262,21 +190,11 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
   const pdfjs = await getPdfjs();
   if (!pdfjs) throw new Error('PDF.js is required for PDF to Word conversion');
 
-  const dataCopy = new Uint8Array(
-    pdfBytes.buffer.slice(
-      pdfBytes.byteOffset,
-      pdfBytes.byteOffset + pdfBytes.byteLength
-    )
-  );
-
-  const loadingTask = pdfjs.getDocument({
-    data: dataCopy,
-    cMapUrl: '/cmaps/',
-    cMapPacked: true,
-  });
+  const loadingTask = pdfjs.getDocument({ ...pdfSource(pdfBytes), isOffscreenCanvasSupported: false });
 
   const pdfDoc = await loadingTask.promise;
   let bodyXml = '';
+  let hasText = false;
   const embeddedImages: ExtractedImageObj[] = [];
   let imageCounter = 0;
   let firstPageWidthTwips = 11909; // A4 default
@@ -311,7 +229,12 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
             const imgName = ops.argsArray[i][0];
             const imgObj = await new Promise<any>((resolve) => {
               try {
-                page.objs.get(imgName, (res: any) => resolve(res));
+                const objects = imgName.startsWith('g_') ? page.commonObjs : page.objs;
+                const timeout = setTimeout(() => resolve(null), 3000);
+                objects.get(imgName, (res: unknown) => {
+                  clearTimeout(timeout);
+                  resolve(res);
+                });
               } catch (_) {
                 resolve(null);
               }
@@ -386,6 +309,7 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
         continue;
       }
 
+      hasText = true;
       // 3. Sort items top-to-bottom (Y descending), left-to-right (X ascending)
       rawItems.sort((a, b) => {
         const yDiff = b.y - a.y;
@@ -818,10 +742,11 @@ export async function convertPdfToDocx(pdfBytes: Uint8Array): Promise<Uint8Array
     }
   } finally {
     try {
-      await pdfDoc.destroy();
+      await loadingTask.destroy();
     } catch (_) {}
   }
 
+  if (!hasText) throw new Error('No selectable text. Run OCR and convert the searchable PDF.');
   const zip = new JSZip();
 
   // 1. [Content_Types].xml
@@ -1119,17 +1044,12 @@ export async function parseDocxFile(bytes: Uint8Array): Promise<ParsedWordDocume
 
   // 3. Parse word/document.xml
   const docFile = zip.file('word/document.xml');
-  if (!docFile) {
-    const dec = new TextDecoder();
-    return {
-      title: 'Imported Document',
-      content: dec.decode(bytes),
-      images,
-    };
-  }
+  if (!docFile) throw new Error('Missing Word document content.');
+  const decodeXml = (value: string) => value.replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
   const docXml = await docFile.async('text');
-  const paragraphs = docXml.match(/<w:p[\s>][\s\S]*?<\/w:p>/gi) || [];
+  const paragraphs = docXml.replace(/<w:tbl[\s>][\s\S]*?<\/w:tbl>/gi, '').match(/<w:p[\s>][\s\S]*?<\/w:p>/gi) || [];
   const lines: string[] = [];
   let detectedTitle = '';
 
@@ -1156,9 +1076,9 @@ export async function parseDocxFile(bytes: Uint8Array): Promise<ParsedWordDocume
     const isBullet = /<w:numPr>/i.test(p) || /<w:ilvl/i.test(p);
 
     // Extract text
-    const textRuns = p.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
+    const textRuns = p.match(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
     const textContent = textRuns
-      .map((t) => t.replace(/<[^>]+>/g, ''))
+      .map((t) => decodeXml(t.replace(/<[^>]+>/g, '')))
       .join('')
       .trim();
 
@@ -1187,8 +1107,8 @@ export async function parseDocxFile(bytes: Uint8Array): Promise<ParsedWordDocume
     rows.forEach((r, rIdx) => {
       const cells = r.match(/<w:tc[\s>][\s\S]*?<\/w:tc>/gi) || [];
       const cellTexts = cells.map((c) => {
-        const runs = c.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
-        return runs.map((t) => t.replace(/<[^>]+>/g, '').trim()).join(' ');
+        const runs = c.match(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/gi) || [];
+        return runs.map((t) => decodeXml(t.replace(/<[^>]+>/g, '')).trim()).join(' ');
       });
       if (cellTexts.some((ct) => ct.length > 0)) {
         tableLines.push(`| ${cellTexts.join(' | ')} |`);

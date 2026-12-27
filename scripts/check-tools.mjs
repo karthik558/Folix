@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import JSZip from 'jszip';
+
+const baseURL = process.env.FOLIX_URL || 'http://localhost:3000';
+const source = await PDFDocument.create();
+for (const n of [1, 2]) {
+  source.addPage([500, 600]).drawText('Folix sample ' + n, { x: 50, y: 480, size: 28 });
+}
+const pdf = Buffer.from(await source.save());
+async function pages(bytes) {
+  const task = getDocument({ data: new Uint8Array(bytes), useSystemFonts: true });
+  try {
+    const doc = await task.promise;
+    const text = [];
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      text.push((await page.getTextContent()).items.map(item => item.str).join(' ').trim());
+    }
+    return text;
+  } finally {
+    await task.destroy();
+  }
+}
+
+async function run(suite) {
+  const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
+  try {
+    let page;
+    const errors = [];
+    function listen() {
+      page.on('pageerror', error => errors.push(error.message));
+      page.on('dialog', async dialog => {
+        errors.push(dialog.message());
+        console.error(dialog.message());
+        await dialog.dismiss();
+      });
+    }
+    async function open(path) {
+      await page?.close();
+      page = await browser.newPage({ baseURL });
+      listen();
+      const response = await page.goto(path, { waitUntil: 'networkidle' });
+      assert.equal(response.status(), 200, path);
+      await page.locator('main').first().waitFor();
+    }
+    const upload = (buffer = pdf, ext = 'pdf') => page.locator('input[type=file]').first()
+      .setInputFiles({ name: 'sample.' + ext, mimeType: ext === 'pdf' ? 'application/pdf' : 'application/octet-stream', buffer });
+    async function download(action) {
+      const [file] = await Promise.all([
+        page.waitForEvent('download', { timeout: 190000 }),
+        typeof action === 'function' ? action() : page.getByRole('button', { name: action }).last().click(),
+      ]);
+      console.log(file.suggestedFilename());
+      return readFile(await file.path());
+    }
+    if (suite === 'word') {
+      for (const ext of ['docx', 'doc']) {
+        await open('/convert');
+        await upload();
+        if (ext === 'doc') await page.locator('main input[type=checkbox]').last().check();
+        const word = await download(/convert to word/i);
+        if (ext === 'doc') assert.equal(word.subarray(0, 4).toString('hex'), 'd0cf11e0');
+        else assert.ok((await JSZip.loadAsync(word)).file('word/document.xml'));
+        await open('/convert?mode=word-to-pdf');
+        await upload(word, ext);
+        const result = await pages(await download(/^Convert to PDF$/));
+        assert.match(result.join(' '), /Folix sample 1.*Folix sample 2/s);
+      }
+    }
+    if (suite === 'office') {
+      await open('/convert?mode=pdf-to-excel');
+      await upload();
+      const workbook = await download(/Convert to Excel/);
+      await open('/convert?mode=excel-to-pdf');
+      await upload(workbook, 'xlsx');
+      assert.match((await pages(await download(/^Convert to PDF$/))).join(' '), /sample/);
+      await open('/convert?mode=pdf-to-pptx');
+      const slides = await download(() => upload());
+      await open('/convert?mode=slides-to-pdf');
+      await upload(slides, 'pptx');
+      assert.equal((await pages(await download(/^Convert to PDF$/))).length, 2);
+    }
+    if (suite === 'editor') {
+      await open('/editor');
+      await upload();
+      await page.locator('[title="Click to edit text"]').first().click();
+      await page.locator('.document-sheet input').first().fill('Revised sample');
+      assert.match((await pages(await download(/^Export$/)))[0], /Revised sample/);
+      await open('/editor?tool=redact');
+      await upload();
+      const sheet = page.locator('.document-sheet').first();
+      await page.getByText(/text items detected/).first().waitFor();
+      await sheet.hover({ trial: true, position: { x: 55, y: 115 } });
+      const box = await sheet.boundingBox();
+      await page.mouse.move(box.x + box.width * .07, box.y + box.height * .13);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * .57, box.y + box.height * .24, { steps: 10 });
+      await page.mouse.up();
+      await sheet.locator('[title^="Marked for True Redaction"]').waitFor({ timeout: 3000 });
+      assert.deepEqual(await pages(await download(/^Export$/)), ['', 'Folix sample 2']);
+
+      await open('/convert?mode=pdf-to-images');
+      await upload();
+      const images = await JSZip.loadAsync(await download(/Extract All Pages/));
+      const scan = await PDFDocument.create();
+      for (const file of images.file(/\.png$/i)) {
+        const image = await scan.embedPng(await file.async('uint8array'));
+        scan.addPage([500, 600]).drawImage(image, { width: 500, height: 600 });
+      }
+      assert.equal(scan.getPageCount(), 2);
+      await open('/ocr');
+      await upload(Buffer.from(await scan.save()));
+      await page.getByText('Start Local OCR Engine').click();
+      const recognized = await pages(await download(/Download Searchable/));
+      assert.equal(recognized.length, 2);
+      for (const text of recognized) assert.match(text, /sample/i);
+    }
+    if (suite === 'utilities') {
+      await open('/convert?mode=text-to-pdf');
+      await page.locator('main textarea').fill('Folix test export');
+      const generated = await download(/Generate & Download PDF/);
+      assert.match((await pages(generated))[0], /Folix test export/);
+      await open('/convert?mode=pdf-to-text');
+      await upload(generated);
+      assert.match((await download(/Download Text/)).toString(), /Folix test export/);
+
+      await open('/tools/merge-pdf');
+      await page.locator('input[type=file]').first().setInputFiles([pdf, generated].map((buffer, i) => ({
+        name: i + '.pdf', mimeType: 'application/pdf', buffer,
+      })));
+      const merged = await pages(await download(/Combine 2 Files/));
+      assert.equal(merged.length, 3);
+      assert.match(merged[2], /Folix test export/);
+      for (const tool of ['split-pdf', 'rotate-pdf', 'extract-pages', 'delete-pages', 'crop-pages',
+        'watermark-pdf', 'page-numbers', 'sanitize-pdf', 'compress-pdf']) {
+        await open('/tools/' + tool);
+        await upload();
+        if (tool === 'compress-pdf') await page.getByRole('button', { name: /extreme/i }).click();
+        const result = await download(/Execute/);
+        if (tool === 'split-pdf') {
+          assert.equal((await JSZip.loadAsync(result)).file(/\.pdf$/i).length, 2);
+          continue;
+        }
+        const doc = await PDFDocument.load(result);
+        assert.equal(doc.getPageCount(), ['extract-pages', 'delete-pages'].includes(tool) ? 1 : 2);
+        if (tool === 'rotate-pdf') assert.ok(doc.getPages().every(p => p.getRotation().angle !== 0));
+        if (tool === 'compress-pdf') assert.ok(result.length <= pdf.length);
+      }
+    }
+    if (suite === 'routes') {
+      await open('/tools');
+      const links = await page.locator('main a[href^="/"]').evaluateAll(nodes => [...new Set(nodes.map(a => a.getAttribute('href')))]);
+      console.log(links.length, 'mobile routes');
+      assert.ok(links.length >= 39);
+
+      for (const path of links) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const response = await page.goto(path);
+        assert.equal(response.status(), 200, path);
+        await page.locator('main').first().waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path);
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log(suite, 'passed');
+  } finally {
+    await browser.close();
+  }
+}
+
+const suites = ['word', 'office', 'editor', 'utilities', 'routes'];
+const selected = process.argv.slice(2);
+for (const name of selected.length ? selected : suites) {
+  assert.ok(suites.includes(name), name);
+  await run(name);
+}

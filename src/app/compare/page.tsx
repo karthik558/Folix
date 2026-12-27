@@ -87,7 +87,8 @@ export default function ComparePage() {
       );
       setResult(res);
       setActivePage(1);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Comparison error:', err);
       alert('Failed to compare documents: ' + (err?.message || 'unknown error'));
     } finally {

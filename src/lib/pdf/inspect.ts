@@ -1,3 +1,4 @@
+import { extractTextFromPdf } from './pdfjs-loader';
 import { PDFDocument } from 'pdf-lib';
 import { getPdfMetadata } from './core';
 
@@ -29,7 +30,7 @@ export interface PdfInspectionReport {
 
 export async function inspectPdf(pdfBytes: Uint8Array): Promise<PdfInspectionReport> {
   const metadata = await getPdfMetadata(pdfBytes);
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
 
   // Decode binary header and markers
   const decoder = new TextDecoder('latin1');
@@ -89,15 +90,15 @@ export async function inspectPdf(pdfBytes: Uint8Array): Promise<PdfInspectionRep
       hasAuthor,
       hasTaggedStructure,
       hasAlternativeText,
-      isSearchable: true,
+      isSearchable: Boolean((await extractTextFromPdf(pdfBytes)).trim()),
       wcagComplianceScore: Math.min(100, score),
       recommendations,
     },
     pdfACompliance: {
       isPdfAClaimed,
-      conformanceLevel: isPdfAClaimed ? 'PDF/A-1b' : 'Standard PDF',
+      conformanceLevel: isPdfAClaimed ? 'PDF/A marker (unverified)' : 'No PDF/A marker',
       hasOutputIntent,
-      isFontSubsetEmbedded: true,
+      isFontSubsetEmbedded: /\/BaseFont\s*\/[A-Z]{6}\+/.test(fullTextScan),
     },
   };
 }

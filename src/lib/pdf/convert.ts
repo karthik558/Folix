@@ -17,6 +17,17 @@ export async function imagesToPdf(
     let embeddedImg;
     if (img.dataUrl.startsWith('data:image/png')) {
       embeddedImg = await pdfDoc.embedPng(img.dataUrl);
+    } else if (img.dataUrl.startsWith('data:image/webp')) {
+      const image = new Image();
+      image.src = img.dataUrl;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not decode WebP.');
+      context.drawImage(image, 0, 0);
+      embeddedImg = await pdfDoc.embedPng(canvas.toDataURL('image/png'));
     } else {
       embeddedImg = await pdfDoc.embedJpg(img.dataUrl);
     }

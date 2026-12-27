@@ -28,6 +28,10 @@ export async function recognizeImageText(
   onProgress?: (progress: number, status: string) => void
 ): Promise<OcrResult> {
   const worker = await createWorker(language, 1, {
+    workerPath: '/engines/ocr/worker.min.js',
+    corePath: '/engines/ocr',
+    langPath: '/engines/ocr',
+    workerBlobURL: false,
     logger: (m) => {
       if (m.status === 'recognizing text' && onProgress) {
         onProgress(Math.round(m.progress * 100), m.status);
@@ -35,31 +39,17 @@ export async function recognizeImageText(
     },
   });
 
-  const ret = await worker.recognize(imageSource);
-  await worker.terminate();
-
-  const words: OcrWord[] = [];
-  const pageData = ret.data as any;
-  if (pageData && pageData.words) {
-    for (const w of pageData.words) {
-      words.push({
-        text: w.text,
-        confidence: w.confidence,
-        bbox: {
-          x0: w.bbox.x0,
-          y0: w.bbox.y0,
-          x1: w.bbox.x1,
-          y1: w.bbox.y1,
-        },
-      });
-    }
+  try {
+    const { data } = await worker.recognize(imageSource, {}, { text: true, blocks: true });
+    const words = (data.blocks ?? []).flatMap(block =>
+      block.paragraphs.flatMap(paragraph => paragraph.lines.flatMap(line =>
+        line.words.map(({ text, confidence, bbox }) => ({ text, confidence, bbox }))
+      ))
+    );
+    return { text: data.text, confidence: data.confidence, words };
+  } finally {
+    await worker.terminate();
   }
-
-  return {
-    text: ret.data.text,
-    confidence: ret.data.confidence,
-    words,
-  };
 }
 
 /**
@@ -73,7 +63,7 @@ export async function embedSearchableTextLayer(
   canvasWidth: number,
   canvasHeight: number
 ): Promise<Uint8Array> {
-  const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
+  const pdfDoc = await PDFDocument.load(pdfBytes);
   const page = pdfDoc.getPage(pageIndex);
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const { width: pdfWidth, height: pdfHeight } = page.getSize();

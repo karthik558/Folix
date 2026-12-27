@@ -64,6 +64,8 @@ export interface Annotation {
   fontStyle?: string;
   textDecoration?: string;
   textAlign?: 'left' | 'center' | 'right' | 'justify';
+  href?: string;
+  hidden?: boolean;
   originalBox?: OriginalTextBox;
 }
 

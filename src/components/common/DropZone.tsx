@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import { readPreferences } from '@/lib/preferences';
+import { consumeFile } from '@/lib/route-file';
+import React, { useEffect, useState, useRef } from 'react';
 import { UploadCloud, File, AlertCircle, FilePlus, FileText } from 'lucide-react';
 import { formatFileSize } from '@/lib/utils';
 import { createBlankPdf } from '@/lib/pdf/core';
@@ -60,11 +62,13 @@ export function DropZone({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       setError(null);
-      validateAndEmit(Array.from(e.target.files));
+      const files = Array.from(e.target.files);
+      e.target.value = '';
+      void validateAndEmit(files);
     }
   };
 
-  const validateAndEmit = (files: File[]) => {
+  const validateAndEmit = async (files: File[]) => {
     if (files.length === 0) return;
 
     if (!multiple && files.length > 1) {
@@ -77,8 +81,31 @@ export function DropZone({
       return;
     }
 
-    onFilesSelected(files);
+    const { maxMemoryMb } = readPreferences();
+    if (files.reduce((sum, file) => sum + file.size, 0) > maxMemoryMb * 1024 * 1024 &&
+        !window.confirm('This upload exceeds your large file threshold. Continue?')) return;
+    const patterns = accept.toLowerCase().split(',').map(p => p.trim());
+    for (const file of files) {
+      const name = file.name.toLowerCase();
+      const type = file.type.toLowerCase();
+      if (!file.size || !patterns.some(pattern => pattern.startsWith('.') ? name.endsWith(pattern)
+        : pattern.endsWith('/*') ? type.startsWith(pattern.slice(0, -1))
+        : type === pattern || (pattern === 'application/pdf' && name.endsWith('.pdf')))) {
+        setError(file.size ? 'Choose a supported file (' + accept + ').' : 'The selected file is empty.');
+        return;
+      }
+    }
+    try {
+      await onFilesSelected(files);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not open this file.');
+    }
   };
+
+  useEffect(() => {
+    const file = consumeFile();
+    if (file) void validateAndEmit([file]);
+  });
 
   const handleLoadSample = async () => {
     try {
@@ -100,6 +127,16 @@ export function DropZone({
   return (
     <div className="w-full">
       <div
+        data-drop-zone
+        role="button"
+        tabIndex={0}
+        aria-label={title}
+        onKeyDown={e => {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -164,7 +201,7 @@ export function DropZone({
       </div>
 
       {error && (
-        <div className="mt-2.5 p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+        <div role="alert" className="mt-2.5 p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
         </div>

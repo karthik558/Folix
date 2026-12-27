@@ -1,5 +1,7 @@
 'use client';
 
+import { convertOffice } from '@/lib/office/convert';
+
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -27,11 +29,10 @@ import {
   Eye,
   Edit3,
 } from 'lucide-react';
-import { createDocxFile, convertDocToPdf, parseDocxFile } from '@/lib/office/word';
+import { createDocxFile, wordRuns, parseDocxFile } from '@/lib/office/word';
 import { downloadUint8Array, downloadBlob } from '@/lib/utils';
 import { getFileBytes, saveFileBytes } from '@/lib/cache/fileCache';
 import { useRecentFilesStore } from '@/store/recentFilesStore';
-import { createSampleWordDoc } from '@/lib/office/sampleOfficeDocs';
 import { useOfficeStore } from '@/store/officeStore';
 import { SelectionIsland, SelectionData } from '@/components/common/SelectionIsland';
 
@@ -57,8 +58,9 @@ export default function WordProcessorPage() {
 
   const parseAndLoadWordBytes = async (bytes: Uint8Array, fileName: string) => {
     try {
-      if (fileName.toLowerCase().endsWith('.docx')) {
-        const parsed = await parseDocxFile(bytes);
+      if (/\.(docx?|rtf)$/i.test(fileName)) {
+        const source = /\.docx$/i.test(fileName) ? bytes : await convertOffice(bytes, fileName, 'docx', setStatusNotice);
+        const parsed = await parseDocxFile(source);
         setDocTitle(parsed.title || fileName.replace(/\.[^/.]+$/, ''));
         updateStats(parsed.content);
         if (parsed.images.length > 0) {
@@ -70,10 +72,10 @@ export default function WordProcessorPage() {
       }
       setStatusNotice(`Loaded ${fileName} successfully`);
       setTimeout(() => setStatusNotice(null), 3000);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Error parsing Word document:', err);
-      const dec = new TextDecoder();
-      updateStats(dec.decode(bytes));
+      setStatusNotice('Could not read this Word file. Check its format and try again.');
     }
   };
 
@@ -82,7 +84,7 @@ export default function WordProcessorPage() {
     const loadFromStorage = async () => {
       try {
         const urlParams = new URLSearchParams(window.location.search);
-        const fileParam = urlParams.get('file') || sessionStorage.getItem('folix_open_file_id');
+        const fileParam = urlParams.get('file');
         if (!fileParam) return;
 
         sessionStorage.removeItem('folix_open_file_id');
@@ -97,18 +99,10 @@ export default function WordProcessorPage() {
           if (!bytes) bytes = await getFileBytes(matched.name);
         }
 
-        if (
-          !bytes &&
-          (title.toLowerCase().endsWith('.docx') ||
-            title.toLowerCase().endsWith('.doc') ||
-            title.toLowerCase().includes('report') ||
-            title.toLowerCase().includes('letter'))
-        ) {
-          bytes = await createSampleWordDoc(title);
-          await saveFileBytes(fileParam, bytes);
-          await saveFileBytes(title, bytes);
+        if (!bytes) {
+          alert('The local copy is unavailable. Open the original file again.');
+          return;
         }
-
         if (bytes) {
           setDocTitle(title.replace(/\.[^/.]+$/, ''));
           await parseAndLoadWordBytes(bytes, title);
@@ -171,12 +165,14 @@ export default function WordProcessorPage() {
     try {
       const docxBytes = await createDocxFile({
         title: docTitle,
+        includeTitleHeader: false,
         content,
       });
       downloadUint8Array(docxBytes, `${docTitle}.docx`);
       setStatusNotice('Word document downloaded successfully!');
       setTimeout(() => setStatusNotice(null), 3000);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error generating Word document: ' + err.message);
     } finally {
       setIsExporting(false);
@@ -187,14 +183,13 @@ export default function WordProcessorPage() {
     setIsExporting(true);
     setStatusNotice('Generating formatted Letter PDF...');
     try {
-      const pdfBytes = await convertDocToPdf({
-        title: docTitle,
-        content,
-      });
+      const docx = await createDocxFile({ title: docTitle, content, includeTitleHeader: false });
+      const pdfBytes = await convertOffice(docx, 'document.docx', 'pdf', setStatusNotice);
       downloadUint8Array(pdfBytes, `${docTitle}.pdf`);
       setStatusNotice('PDF document generated successfully!');
       setTimeout(() => setStatusNotice(null), 3000);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       alert('Error generating PDF: ' + err.message);
     } finally {
       setIsExporting(false);
@@ -222,10 +217,10 @@ export default function WordProcessorPage() {
         modified: 'Just now',
       });
       await parseAndLoadWordBytes(bytes, file.name);
-    } catch (err: any) {
+    } catch (cause) {
+      const err = cause instanceof Error ? cause : new Error(String(cause));
       console.error('Error importing document:', err);
-      const text = await file.text();
-      updateStats(text);
+      setStatusNotice('Unable to read the selected file.');
     }
   };
 
@@ -380,7 +375,11 @@ Location: Headquarters Room A
 
           return (
             <p key={idx} className="text-sm sm:text-base leading-relaxed text-foreground">
-              {trimmed}
+              {wordRuns(trimmed).map((run, i) => (
+                <span key={i} style={{ fontWeight: run.bold ? 'bold' : undefined,
+                  fontStyle: run.italic ? 'italic' : undefined,
+                  textDecoration: run.underline ? 'underline' : undefined }}>{run.text}</span>
+              ))}
             </p>
           );
         })}

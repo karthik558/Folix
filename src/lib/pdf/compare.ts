@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { getPdfjs, pdfSource } from './pdfjs-loader';
 
 export interface DiffWord {
   type: 'equal' | 'added' | 'removed';
@@ -75,8 +75,22 @@ export function computeWordDiff(wordsA: string[], wordsB: string[]): {
   // Compute DP table for LCS
   // For large pages, limit matrix size to prevent OOM
   const MAX_WORDS = 2500;
-  const cleanA = wordsA.slice(0, MAX_WORDS);
-  const cleanB = wordsB.slice(0, MAX_WORDS);
+  if (m > MAX_WORDS || n > MAX_WORDS) {
+    const parts = [];
+    for (let i = 0; i < Math.max(m, n); i += MAX_WORDS) {
+      parts.push(computeWordDiff(wordsA.slice(i, i + MAX_WORDS), wordsB.slice(i, i + MAX_WORDS)));
+    }
+    return {
+      tokens: parts.flatMap(p => p.tokens),
+      wordsAAnnotated: parts.flatMap(p => p.wordsAAnnotated),
+      wordsBAnnotated: parts.flatMap(p => p.wordsBAnnotated),
+      additions: parts.reduce((sum, p) => sum + p.additions, 0),
+      deletions: parts.reduce((sum, p) => sum + p.deletions, 0),
+      unchanged: parts.reduce((sum, p) => sum + p.unchanged, 0),
+    };
+  }
+  const cleanA = wordsA;
+  const cleanB = wordsB;
   const rows = cleanA.length;
   const cols = cleanB.length;
 
@@ -146,19 +160,11 @@ export function computeWordDiff(wordsA: string[], wordsB: string[]): {
  * Safely extracts text per page from a PDF Uint8Array using pdfjs-dist
  */
 export async function extractPdfPagesText(pdfBytes: Uint8Array): Promise<string[]> {
+  const pdfjs = await getPdfjs();
+  if (!pdfjs) throw new Error('Could not start the PDF reader.');
+  const task = pdfjs.getDocument(pdfSource(pdfBytes));
   try {
-    const pdfjsLib = await import('pdfjs-dist');
-    // Ensure worker is configured
-    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-    }
-
-    const doc = await pdfjsLib.getDocument({
-      data: pdfBytes,
-      useSystemFonts: true,
-      standardFontDataUrl: undefined,
-    }).promise;
-
+    const doc = await task.promise;
     const pageTexts: string[] = [];
 
     for (let p = 1; p <= doc.numPages; p++) {
@@ -171,15 +177,8 @@ export async function extractPdfPagesText(pdfBytes: Uint8Array): Promise<string[
     }
 
     return pageTexts;
-  } catch (err) {
-    console.warn('PDFJS text extraction fallback:', err);
-    // Fallback: parse page count via pdf-lib and return empty strings
-    try {
-      const pdfDoc = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
-      return new Array(pdfDoc.getPageCount()).fill('');
-    } catch {
-      return [''];
-    }
+  } finally {
+    await task.destroy();
   }
 }
 
@@ -197,6 +196,9 @@ export async function comparePdfDocuments(
     extractPdfPagesText(bytesB),
   ]);
 
+  if (!pagesA.join('').trim() || !pagesB.join('').trim()) {
+    throw new Error('Both PDFs need selectable text. Run OCR on scanned files before comparing.');
+  }
   const pageCountA = pagesA.length;
   const pageCountB = pagesB.length;
   const maxPages = Math.max(pageCountA, pageCountB);
@@ -229,7 +231,7 @@ export async function comparePdfDocuments(
     const totalWords = wordsA.length + wordsB.length;
     if (totalWords > 0) {
       similarity = Math.round((2 * diff.unchanged / totalWords) * 100);
-      if (similarity === 100) {
+      if (diff.additions === 0 && diff.deletions === 0) {
         status = 'identical';
       }
     } else if (p < pageCountA && p < pageCountB) {

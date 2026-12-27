@@ -1,20 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { GeistSans as geistSans } from 'geist/font/sans';
+import { GeistMono as geistMono } from 'geist/font/mono';
 import './globals.css';
 import { AppShell } from '@/components/layout/AppShell';
 import { Preloader } from '@/components/common/Preloader';
 import { PwaRegistrar } from '@/components/common/PwaRegistrar';
 import { ThemeInitializer } from '@/components/common/ThemeInitializer';
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
 
 export const metadata: Metadata = {
   title: {

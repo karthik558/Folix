@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
+import { preferenceKey, readPreferences } from '@/lib/preferences';
 import {
   Trash2,
   CheckCircle2,
@@ -17,12 +17,24 @@ export default function SettingsPage() {
   const [maxMemoryMb, setMaxMemoryMb] = useState(250);
   const [savedSuccess, setSavedSuccess] = useState(false);
 
+  React.useEffect(() => {
+    const settings = readPreferences();
+    setHighDpi(settings.highDpi);
+    setMaxMemoryMb(settings.maxMemoryMb);
+  }, []);
+
   const handleClearSession = () => {
     reset();
     alert('Active document session and temporary in-memory buffers cleared.');
   };
 
   const handleSavePreferences = () => {
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify({ highDpi, maxMemoryMb }));
+    } catch {
+      alert('Browser storage is unavailable. Settings could not be saved.');
+      return;
+    }
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
   };
@@ -68,9 +80,9 @@ export default function SettingsPage() {
 
             <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
               <div>
-                <div className="font-medium text-xs text-foreground">Max Client Memory Threshold</div>
+                <div className="font-medium text-xs text-foreground">Large upload warning</div>
                 <div className="text-[11px] text-muted-foreground mt-0.5">
-                  Warns when processing documents exceeding {maxMemoryMb} MB in browser memory.
+                  Ask before loading more than {maxMemoryMb} MB through a drop zone.
                 </div>
               </div>
               <select
@@ -97,9 +109,9 @@ export default function SettingsPage() {
 
           <div className="flex items-center justify-between p-4 rounded-md bg-secondary/40 border border-border">
             <div>
-              <div className="font-medium text-xs text-foreground">Active Workspace Session</div>
+              <div className="font-medium text-xs text-foreground">Active PDF session</div>
               <div className="text-[11px] text-muted-foreground mt-0.5">
-                Immediately clears document byte buffers, thumbnails, and history from browser RAM.
+                Clear the active PDF, thumbnails and undo history. Recent files stay on this device.
               </div>
             </div>
             <button

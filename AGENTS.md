@@ -12,3 +12,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **STRICT RULE: NEVER use the Sparkles icon (`Sparkles` from `lucide-react` or any other icon library) anywhere in this project.**
 - Do NOT use sparkle/glitter imagery for sample loaders, AI features, templates, or buttons.
 - Always use clean, professional, semantic icons instead (e.g., `FileText`, `FolderOpen`, `Play`, `CheckSquare`, `Download`, `Upload`).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

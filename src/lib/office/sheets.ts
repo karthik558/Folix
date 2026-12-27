@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 export interface CellValue {
   value: string; // Raw input (e.g., "120" or "=SUM(A1:A5)")
   computed?: string;
+  formula?: boolean;
   style?: {
     bold?: boolean;
     align?: 'left' | 'center' | 'right';
@@ -194,49 +195,22 @@ const CHART_PALETTE = [
  * Parses a single SheetJS worksheet into GridData
  */
 export function parseWorksheet(ws: XLSX.WorkSheet): { grid: GridData; rows: number; cols: number } {
-  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1 }) as any[][];
   const grid: GridData = {};
-
-  let maxRows = Math.max(aoa.length, 15);
-  let maxCols = 8;
-
-  // 1. Populate from AOA array
-  aoa.forEach((row, r) => {
-    if (Array.isArray(row)) {
-      if (row.length > maxCols) maxCols = row.length;
-      row.forEach((val, c) => {
-        const ref = toCellRef(c, r);
-        const cell = ws[ref];
-        const hasFormula = Boolean(cell && cell.f);
-        const cellVal = hasFormula ? `=${cell.f}` : val !== null && val !== undefined ? String(val) : '';
-        const computedVal = cell && cell.w !== undefined ? String(cell.w) : val !== null && val !== undefined ? String(val) : '';
-
-        grid[ref] = {
-          value: cellVal,
-          computed: computedVal,
-        };
-      });
-    }
-  });
-
-  // 2. Scan ws directly for any cells that may have formulas or keys outside AOA
-  Object.keys(ws).forEach((cellKey) => {
-    if (cellKey.startsWith('!')) return;
-    const parsed = parseCellRef(cellKey);
-    if (!parsed) return;
-
-    if (parsed.row + 1 > maxRows) maxRows = parsed.row + 1;
-    if (parsed.col + 1 > maxCols) maxCols = parsed.col + 1;
-
-    const cell = ws[cellKey];
-    if (cell && !grid[cellKey]) {
-      const hasFormula = Boolean(cell.f);
-      grid[cellKey] = {
-        value: hasFormula ? `=${cell.f}` : cell.w !== undefined ? String(cell.w) : cell.v !== undefined ? String(cell.v) : '',
-        computed: cell.w !== undefined ? String(cell.w) : cell.v !== undefined ? String(cell.v) : '',
-      };
-    }
-  });
+  let maxRows = 0;
+  let maxCols = 0;
+  // Preserve actual addresses even when the used range starts outside A1.
+  for (const ref of Object.keys(ws)) {
+    const parsed = parseCellRef(ref);
+    if (!parsed) continue;
+    const cell = ws[ref];
+    maxRows = Math.max(maxRows, parsed.row + 1);
+    maxCols = Math.max(maxCols, parsed.col + 1);
+    grid[ref] = {
+      formula: Boolean(cell.f),
+      value: cell.f ? '=' + cell.f : String(cell.v ?? ''),
+      computed: String(cell.w ?? cell.v ?? ''),
+    };
+  }
 
   return { grid, rows: Math.min(Math.max(maxRows + 2, 20), 100), cols: Math.min(Math.max(maxCols + 2, 10), 26) };
 }
@@ -248,21 +222,24 @@ export function exportWorkbookToXlsx(sheets: SheetData[]): Uint8Array {
   const wb = XLSX.utils.book_new();
 
   sheets.forEach((sheet) => {
-    const aoa: any[][] = [];
-    const maxR = sheet.rows || 20;
-    const maxC = sheet.cols || 10;
-
-    for (let r = 0; r < maxR; r++) {
-      const rowData: any[] = [];
-      for (let c = 0; c < maxC; c++) {
-        const ref = toCellRef(c, r);
-        const cell = sheet.grid[ref];
-        rowData.push(cell ? (cell.computed !== undefined ? cell.computed : cell.value) : '');
+    // The editor viewport is bounded. Keep cells outside it on export.
+    const ws: XLSX.WorkSheet = {};
+    let lastRow = 0;
+    let lastCol = 0;
+    for (const [ref, cell] of Object.entries(sheet.grid)) {
+      const pos = parseCellRef(ref);
+      if (!pos || !cell.value) continue;
+      lastRow = Math.max(lastRow, pos.row);
+      lastCol = Math.max(lastCol, pos.col);
+      if (cell.formula && cell.value.startsWith('=')) {
+        ws[ref] = { t: 'n', f: cell.value.slice(1) };
+      } else if (/^-?(0|[1-9]\d*)(\.\d+)?$/.test(cell.value) && cell.value.length <= 15) {
+        ws[ref] = { t: 'n', v: Number(cell.value) };
+      } else {
+        ws[ref] = { t: 's', v: cell.value };
       }
-      aoa.push(rowData);
     }
-
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!ref'] = 'A1:' + toCellRef(lastCol, lastRow);
     XLSX.utils.book_append_sheet(wb, ws, sheet.name || 'Sheet');
   });
 
@@ -275,18 +252,9 @@ export function exportWorkbookToXlsx(sheets: SheetData[]): Uint8Array {
 export function importWorkbookFromXlsx(
   data: ArrayBuffer | Uint8Array | string
 ): WorkbookData {
-  let wb: XLSX.WorkBook;
-  try {
-    if (typeof data === 'string') {
-      wb = XLSX.read(data, { type: 'string' });
-    } else if (data instanceof Uint8Array) {
-      wb = XLSX.read(data, { type: 'array' });
-    } else {
-      wb = XLSX.read(new Uint8Array(data), { type: 'array' });
-    }
-  } catch (e: any) {
-    wb = XLSX.read(data as any, { type: 'binary' });
-  }
+  const wb = typeof data === 'string'
+    ? XLSX.read(data, { type: 'string' })
+    : XLSX.read(data instanceof Uint8Array ? data : new Uint8Array(data), { type: 'array' });
 
   if (!wb || !wb.SheetNames || wb.SheetNames.length === 0) {
     return {

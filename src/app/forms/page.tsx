@@ -619,14 +619,14 @@ export default function FormsPage() {
               </div>
 
               {/* PDF Page Canvas Wrapper & Interactive Overlay */}
-              <div className="w-full flex justify-center overflow-auto p-2">
+              <div className="w-full flex justify-center-safe overflow-auto p-2">
                 <div
                   ref={canvasContainerRef}
                   onClick={handleCanvasClick}
                   onMouseMove={handleCanvasMouseMove}
                   style={{
-                    width: pageDims.width * scale,
-                    height: pageDims.height * scale,
+                    width: pageDims.width,
+                    height: pageDims.height,
                     cursor: placementType ? 'crosshair' : 'default',
                   }}
                   className="relative bg-white shadow-xl rounded-md border border-border select-none shrink-0 transition-shadow"
